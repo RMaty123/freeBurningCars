@@ -7,6 +7,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { hexCss } from '../game/cars';
 import { MAX_DROPS, type Car, type PickupKind, type Sim, type SimEvent } from '../game/sim';
 import type { Track } from '../game/track';
+import { SURFACES, type SurfaceId } from '../game/terrain';
 import { buildCar, CarVisual, disposeCar, setWrecked } from './carModel';
 import { ballParts, BALL_COLORS, BALL_R, HOOK_COLORS, hookHeadParts, mergeParts, MINE_COLORS, mineParts, ROCKET_COLORS } from './secModel';
 import { Effects, pointScale } from './effects';
@@ -22,7 +23,7 @@ interface CarView {
   blob: THREE.Mesh;
   wrecked: boolean;
   roll: number; pitch: number;
-  smokeAcc: number; tireAcc: number; fireAcc: number;
+  smokeAcc: number; tireAcc: number; fireAcc: number; dustAcc: number;
   /** otáčky svazku hlavní minigunu (rad/s) – roztáčí se při střelbě a pak dobíhá */
   gunSpin: number;
 }
@@ -48,6 +49,17 @@ function angDiff(a: number, b: number): number {
 const SHOT_CHASE = 0, SHOT_FLYBY = 1, SHOT_CRANE = 2;
 /** Kolik háků se naráz vykreslí – simulace jich víc než jeden na auto nepustí. */
 const MAX_HOOKS = 8;
+/** barvy prachu podle povrchu – počítají se jednou a pak se jen čtou */
+const SURF_COLORS = new Map<SurfaceId, THREE.Color>();
+function surfColor(id: SurfaceId): THREE.Color {
+  let c = SURF_COLORS.get(id);
+  if (!c) { c = new THREE.Color(SURFACES[id].dustColor); SURF_COLORS.set(id, c); }
+  return c;
+}
+/** nejvíc sopečných pum ve vzduchu naráz */
+const MAX_BOMBS = 28;
+/** poloměr výstražného kroužku pumy (m) – o kousek víc, než kam sahá výbuch */
+const BOMB_MARK_R = 10;
 /** Osa, podél které jsou postavené lano i hlavice háku. */
 const FWD = new THREE.Vector3(0, 0, 1);
 
@@ -90,6 +102,9 @@ export class GameView {
   private waveRingGeo: THREE.BufferGeometry | null = null;
   /** hlavice háků ve vzduchu a lana k nim (jedno na auto) */
   private hookHeads: THREE.InstancedMesh;
+  /** sopečné pumy a jejich výstražné kroužky na zemi */
+  private bombRocks: THREE.InstancedMesh;
+  private bombMarks: THREE.InstancedMesh;
   private ropes: THREE.Mesh[] = [];
   private pickupGroup = new THREE.Group();
   private pickupMeshes = new Map<number, THREE.Group>();
@@ -162,11 +177,26 @@ export class GameView {
       const geo = mergeParts(parts);
       if (geo) this.balls.push(new THREE.InstancedMesh(geo, mat, MAX_DROPS));
     }
+    // sopečné pumy: rozžhavený kus čediče a kroužek na zemi, kam dopadne
+    this.bombRocks = new THREE.InstancedMesh(
+      new THREE.IcosahedronGeometry(2.6, 0),
+      new THREE.MeshStandardMaterial({ color: 0x2a1a14, emissive: 0xff5208, emissiveIntensity: 2.4, roughness: 1, flatShading: true }),
+      MAX_BOMBS,
+    );
+    this.bombMarks = new THREE.InstancedMesh(
+      mergeGeometries([
+        new THREE.RingGeometry(0.62, 1, 32).rotateX(-Math.PI / 2),
+        new THREE.CircleGeometry(0.62, 32).rotateX(-Math.PI / 2).translate(0, -0.05, 0),
+      ])!,
+      new THREE.MeshBasicMaterial({ color: 0xff6a18, toneMapped: false, transparent: true, opacity: 0.34, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }),
+      MAX_BOMBS,
+    );
+
     // hlavice háku: stejný kus železa jako v nabídce
     const hookGeo = mergeParts(hookHeadParts())!;
     this.hookHeads = new THREE.InstancedMesh(hookGeo, new THREE.MeshStandardMaterial({ color: HOOK_COLORS.metal, metalness: 0.85, roughness: 0.3 }), MAX_HOOKS);
     this.hookHeads.castShadow = true;
-    for (const m of [this.bullets, this.rockets, ...this.mines, ...this.balls, this.hookHeads]) {
+    for (const m of [this.bullets, this.rockets, ...this.mines, ...this.balls, this.hookHeads, this.bombRocks, this.bombMarks]) {
       m.count = 0;
       m.frustumCulled = false;
       this.scene.add(m);
@@ -261,7 +291,7 @@ export class GameView {
       blob.visible = this.quality === 'low';
       v.root.add(blob);
       this.carGroup.add(v.root);
-      this.cars.push({ v, tag, headlight, blob, wrecked: false, roll: 0, pitch: 0, smokeAcc: 0, tireAcc: 0, fireAcc: 0, gunSpin: 0 });
+      this.cars.push({ v, tag, headlight, blob, wrecked: false, roll: 0, pitch: 0, smokeAcc: 0, tireAcc: 0, fireAcc: 0, dustAcc: 0, gunSpin: 0 });
     }
     // bedny
     this.pickupGroup.clear();
@@ -496,6 +526,20 @@ export class GameView {
         cv.tireAcc += dt * 46;
         while (cv.tireAcc > 1) { cv.tireAcc--; const sx = Math.random() < 0.5 ? -0.8 : 0.8; fx.tireSmoke(rearX - fzd * sx + fxd * 0.6, rearZ + fxd * sx + fzd * 0.6, c.vx, c.vz, c.y); }
       }
+      // prach a sprška podle povrchu – písek sype, mělčina stříká
+      const sd = SURFACES[c.surf];
+      if (!c.air && sd.dust > 0 && Math.abs(c.speed) > 5) {
+        const hard = c.drifting || c.slip > 4 ? 1.9 : 1;
+        cv.dustAcc += dt * sd.dust * Math.min(1, Math.abs(c.speed) / 26) * hard;
+        if (cv.dustAcc > 6) cv.dustAcc = 6;
+        const col = surfColor(c.surf);
+        const wet = c.surf === 'wet' || c.surf === 'water';
+        while (cv.dustAcc > 1) {
+          cv.dustAcc--;
+          const sx = Math.random() < 0.5 ? -0.85 : 0.85;
+          fx.surfaceSpray(rearX - fzd * sx, rearZ + fxd * sx, c.vx, c.vz, c.y, col.r, col.g, col.b, wet);
+        }
+      }
       const hpK = c.hp / c.stats.hp;
       if (hpK < 0.5) {
         cv.smokeAcc += dt * (hpK < 0.25 ? 30 : 14);
@@ -523,6 +567,35 @@ export class GameView {
     if (n || hadBullets) {
       this.bullets.instanceMatrix.needsUpdate = true;
       if (this.bullets.instanceColor) this.bullets.instanceColor.needsUpdate = true;
+    }
+
+    // sopečné pumy: rozžhavený kámen padá a na zemi pod ním bliká kroužek
+    let nbomb = 0;
+    for (const b of sim.bombs) {
+      if (nbomb >= MAX_BOMBS) break;
+      d.position.set(b.x, b.y, b.z);
+      d.rotation.set(b.y * 0.21, b.y * 0.13, 0);
+      d.scale.setScalar(1);
+      d.updateMatrix();
+      this.bombRocks.setMatrixAt(nbomb, d.matrix);
+      // kroužek se s blížícím dopadem stahuje a zrychluje blikání
+      const k = Math.max(0, Math.min(1, 1 - b.eta / 2.8));
+      const blink = 0.55 + 0.45 * Math.sin(this.time * (6 + k * 26));
+      const r = BOMB_MARK_R * (1.9 - 0.9 * k) * (0.88 + 0.12 * blink);
+      d.position.set(b.x, b.gy + 0.45, b.z);
+      d.rotation.set(0, 0, 0);
+      d.scale.set(r, 1, r);
+      d.updateMatrix();
+      this.bombMarks.setMatrixAt(nbomb, d.matrix);
+      nbomb++;
+      fx.bombTrail(b.x, b.y - 1.5, b.z);
+    }
+    const hadBombs = this.bombRocks.count;
+    this.bombRocks.count = nbomb;
+    this.bombMarks.count = nbomb;
+    if (nbomb || hadBombs) {
+      this.bombRocks.instanceMatrix.needsUpdate = true;
+      this.bombMarks.instanceMatrix.needsUpdate = true;
     }
 
     // paprsky laseru: vedou z ústí zbraní (u PRISM z obou dveří) a končí tam, kam dosáhly
@@ -695,7 +768,8 @@ export class GameView {
       const c = sim.cars[r.carId >= 0 ? r.carId : this.tvTarget];
       if (!c) continue;
       r.shake = Math.max(0, r.shake - dt * 2.4);
-      const sh = r.shake * r.shake;
+      // k nárazům se přidá drncání podle povrchu – na písku a lávě se kamera chvěje
+      const sh = r.shake * r.shake + c.rumble * 1.8;
       const sx = (Math.random() - 0.5) * sh, sy = (Math.random() - 0.5) * sh;
 
       if (r.carId < 0) {

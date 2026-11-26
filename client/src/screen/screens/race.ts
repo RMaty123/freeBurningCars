@@ -276,6 +276,19 @@ export class RaceScreen implements Screen {
             hud.message(e.car, label, e.kind === 'nitro' ? 'gold small' : 'good small', 1.1);
           }
           break;
+        case 'erupt':
+          // sopka se probudila – všem hráčům varování a telefon zavibruje
+          audio.boom(0.8, 3);
+          for (const c of s.cars) {
+            if (!c.pid) continue;
+            hud.message(c.id, 'SOPKA SE PROBOUZÍ', 'bad', 2.6);
+            session.buzz(this.playerOf(s, c.id), 220);
+          }
+          hud.feed('<span style="color:#ff8a3a">sopka</span><span class="x">▲</span>padá kamení');
+          break;
+        case 'sunk':
+          hud.message(e.car, e.lava ? 'UPÁLEN V LÁVĚ' : 'UTOPEN', 'bad', 2.2);
+          break;
         case 'destroyed': {
           const victim = s.cars[e.car], killer = e.by >= 0 ? s.cars[e.by] : null;
           hud.message(e.car, 'ZNIČEN!', 'bad', 2.2);
@@ -284,7 +297,8 @@ export class RaceScreen implements Screen {
             hud.message(killer.id, `ZNIČIL JSI ${victim.name}`, 'gold small', 2);
             hud.feed(`<span style="color:${hexCss(killer.tagColor)}">${esc(killer.name)}</span><span class="x">✖</span><span style="color:${hexCss(victim.tagColor)}">${esc(victim.name)}</span>`);
           } else {
-            hud.feed(`<span style="color:${hexCss(victim.tagColor)}">${esc(victim.name)}</span><span class="x">✖</span>svodidla`);
+            const what = victim.surf === 'water' ? 'moře' : victim.surf === 'lava' ? 'láva' : 'terén';
+            hud.feed(`<span style="color:${hexCss(victim.tagColor)}">${esc(victim.name)}</span><span class="x">✖</span>${what}`);
           }
           break;
         }

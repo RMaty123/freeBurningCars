@@ -8,6 +8,8 @@ import { CarStats } from './cars';
 import { BEAM_MIN_CHARGE, beamTime, type GunStats } from './guns';
 import type { SecKind, SecStats } from './secondary';
 import { Track, heightAt, lateral, locate, wrapIdx } from './track';
+import { OBSTACLES, SURFACES, buildTerrainField, type Obstacle, type SurfaceId, type TerrainField } from './terrain';
+import { TERRAINS } from './content/terrains';
 import { aiThink, AIState, newAI } from './ai';
 
 export interface CarInput {
@@ -52,6 +54,12 @@ export interface Car {
   airT: number;
   /** podélný sklon pod autem (m/m); kladný = do kopce */
   grade: number;
+  /** po čem auto zrovna jede (asfalt, písek, láva…) */
+  surf: SurfaceId;
+  /** jak to v terénu hází (0…1) – jen pro kameru, zvuk a částice */
+  rumble: number;
+  /** jak dlouho je auto ve vodě nebo v lávě (s) */
+  sink: number;
   vx: number; vz: number;
   /** rychlost dopředu a do boku (m/s) */
   speed: number;
@@ -182,6 +190,20 @@ export interface Drop {
 }
 export interface Pickup { x: number; y: number; z: number; kind: PickupKind; cooldown: number; id: number; }
 
+/**
+ * Sopečná puma. Letí z nebe na předem vybrané místo u trati – než dopadne, svítí tam
+ * na zemi kroužek, takže se tomu dá uhnout. Po dopadu vybuchne a nechá po sobě žhavý kráter.
+ */
+export interface Bomb {
+  id: number;
+  x: number; z: number; y: number;
+  vy: number;
+  /** výška terénu v cíli (m) */
+  gy: number;
+  /** kolik sekund ještě letí (pro sílu varování) */
+  eta: number;
+}
+
 export type SimEvent =
   | { t: 'count'; n: number }
   | { t: 'go' }
@@ -197,6 +219,10 @@ export type SimEvent =
   | { t: 'wave'; car: number; x: number; z: number; y?: number }
   | { t: 'charge'; car: number }
   | { t: 'jammed'; car: number }
+  /** začala erupce – sopka začala házet pumy */
+  | { t: 'erupt' }
+  /** auto sjelo do moře nebo do lávy */
+  | { t: 'sunk'; car: number; x: number; z: number; y: number; lava: boolean }
   /** laser vystřelil – `len` je, jak dlouho bude svítit (s) */
   | { t: 'beam'; car: number; len: number }
   | { t: 'destroyed'; car: number; by: number }
@@ -302,6 +328,9 @@ const CAR_OFF = 1.0;
 
 /** Tíha pro seskoky z rampy (m/s²). O chlup víc než 9,81, aby skoky byly kratší a čitelnější. */
 const AIR_G = 17;
+/** dosah a síla sopečné pumy */
+const BOMB_R = 11;
+const BOMB_DAMAGE = 30;
 /** O kolik musí vozovka pod autem utéct, aby se auto odlepilo (m). */
 const AIR_LIFT = 0.035;
 
@@ -351,6 +380,15 @@ export class Sim {
   /** rozpínající se EMP vlny */
   waves: Wave[] = [];
   pickups: Pickup[] = [];
+  /** pumy letící ze sopky (jen na tratích s hazard) */
+  bombs: Bomb[] = [];
+  /** kolik sekund ještě trvá erupce (0 = klid) a za jak dlouho přijde další */
+  erupt = 0;
+  eruptIn = 0;
+  /** terén pod tratí – když je null, je svět placatý a jede se jen po vozovce */
+  readonly terrain: TerrainField | null;
+  private bombT = 0;
+  private obstBuf: Obstacle[] = [];
   events: SimEvent[] = [];
   /** pracovní pole na řazení pořadí – ať se každý snímek nealokuje nové */
   private rankBuf: Car[] = [];
@@ -369,6 +407,9 @@ export class Sim {
 
   constructor(track: Track, entries: CarEntry[], opts: SimOptions) {
     this.track = track;
+    const tdef = track.def.terrain ? TERRAINS[track.def.terrain] : undefined;
+    this.terrain = tdef ? buildTerrainField(track, tdef) : null;
+    if (track.def.hazard) this.eruptIn = track.def.hazard.every * 0.6;
     this.laps = opts.laps;
     this.attract = !!opts.attract;
     this.rnd = mulberry(opts.seed ?? (Math.random() * 1e9) | 0);
@@ -392,6 +433,7 @@ export class Sim {
         y: track.y[ti],
         vy: 0, air: false, airT: 0,
         grade: track.grade[ti],
+        surf: track.surf[ti], rumble: 0, sink: 0,
         h: Math.atan2(track.tx[ti], track.tz[ti]),
         vx: 0, vz: 0, speed: 0, slip: 0, steer: 0, yawRate: 0, accel: 0,
         ti, lat: off, lap: -1, rank: k + 1, wrongWay: 0,
@@ -472,6 +514,7 @@ export class Sim {
       this.stepCar(c, dt);
     }
     this.collideCars();
+    this.stepVolcano(dt);
     this.stepWeapons(dt);
     this.stepPickups(dt);
     this.updateRanks();
@@ -561,13 +604,20 @@ export class Sim {
       const prevDead = c.ti;
       this.keepInside(c, dt, true);
       c.air = false; c.vy = 0;
-      c.y = heightAt(tr, c.ti, c.x, c.z);
+      c.y = this.groundUnder(c);
       c.grade = tr.grade[c.ti];
       this.lapCheck(c, prevDead); // i vrak, který se dosune přes cíl, má kolo započítané
       c.deadT -= dt;
       if (c.deadT <= 0) this.respawn(c);
       return;
     }
+
+    // ---- povrch pod koly: na písku se jede jinak než po asfaltu
+    const sd = SURFACES[this.surfaceUnder(c)];
+    c.surf = sd.id;
+    c.rumble = approach(c.rumble, c.air ? 0 : sd.bump * clamp(Math.abs(c.speed) / 20, 0, 1), 6 * dt);
+    this.stepFatal(c, sd.fatal, dt);
+    if (c.dead) return;
 
     const inp = c.input;
     let steerIn = clamp(inp.steer, -1, 1);
@@ -602,20 +652,22 @@ export class Sim {
 
     c.drifting = inp.drift && vf > 8;
 
-    const top = st.top * c.speedScale * (c.nitroOn ? BOOST_SPEED : 1);
-    const acc = st.accel * c.speedScale * (c.nitroOn ? 2.2 : 1);
+    const top = st.top * c.speedScale * (c.nitroOn ? BOOST_SPEED : 1) * sd.top;
+    const acc = st.accel * c.speedScale * (c.nitroOn ? 2.2 : 1) * sd.accel;
     let a = 0;
     if (throttle > 0) {
       const r = vf / top;
       a += r < 1 ? acc * throttle * (1 - r * r * r) : -acc * (r - 1) * 2.5;
     }
     if (brake > 0) {
-      if (vf > 0.5) a -= st.brake * brake * (c.drifting ? 0.3 : 1);
+      if (vf > 0.5) a -= st.brake * sd.brake * brake * (c.drifting ? 0.3 : 1);
       // s vypnutým motorem brzda jen brzdí – couvat se nedá
       else if (throttle < 0.1 && !c.engineOff) a -= 15 * brake * (1 + Math.max(-1, vf / 16)); // zpátečka do ~16 m/s
       else if (c.engineOff && vf < 0) a += st.brake * brake;
     }
     a -= vf * 0.1;
+    // valivý odpor povrchu: v písku a ve vodě to auto samo táhne dolů
+    if (sd.roll > 0 && Math.abs(vf) > 0.3) a -= Math.sign(vf) * sd.roll * clamp(Math.abs(vf) / 5, 0.25, 1);
     if (throttle === 0 && brake === 0) a -= Math.sign(vf) * 2.2;
     // gravitace podle sklonu: do kopce auto ztrácí, z kopce se rozjíždí (ve vzduchu ne)
     if (!c.air && (Math.abs(vf) > 1 || throttle > 0.05 || brake > 0.05)) a -= 9.81 * c.grade;
@@ -634,7 +686,7 @@ export class Sim {
     const rx = -fz, rz = fx;
     vf = c.vx * fx + c.vz * fz;
     let vl = c.vx * rx + c.vz * rz;
-    let grip = st.grip;
+    let grip = st.grip * sd.grip;
     grip *= 1 - 0.4 * clamp(Math.abs(vl) / 14, 0, 1);               // rozjetý smyk chvíli vydrží
     if (throttle > 0.5 && Math.abs(vf) > 14) grip *= 0.86;          // plný plyn rozhoupe zadek
     if (c.drifting) grip *= 0.2;
@@ -657,6 +709,7 @@ export class Sim {
 
     const prev = c.ti;
     this.keepInside(c, dt, false);
+    this.hitObstacles(c);
     this.updateHeight(c, dt);
 
     if (!tr.def.open) {
@@ -853,13 +906,147 @@ export class Sim {
   }
 
   /**
+   * Co má auto pod koly. Na vozovce (a ve volném úseku na jeho "stopě") rozhoduje trať,
+   * jakmile auto vyjede dál, ptáme se terénu. Ve vzduchu se povrch neřeší.
+   */
+  private surfaceUnder(c: Car): SurfaceId {
+    const tr = this.track;
+    if (c.air) return 'road';
+    const t = this.terrain;
+    if (!t) return tr.surf[c.ti];
+    if (Math.abs(c.lat) <= tr.halfWidth + 1.2) return tr.surf[c.ti];
+    return t.surfaceAt(c.x, c.z);
+  }
+
+  /**
+   * Výška země: na vozovce silnice, mimo ni terén (mezi tím se to prolne).
+   * Ve volném úseku se jede po terénu i uprostřed stopy – trať je tam jen vodicí linka,
+   * takže val i rokle u skoku vycházejí přímo z krajiny.
+   */
+  private groundXZ(ti: number, lat: number, x: number, z: number): number {
+    const tr = this.track;
+    const road = heightAt(tr, ti, x, z);
+    const t = this.terrain;
+    if (!t) return road;
+    const k = Math.max(clamp(tr.wild[ti] * 1.6 - 0.1, 0, 1), clamp((Math.abs(lat) - tr.wallDist) / 7, 0, 1));
+    if (k <= 0) return road;
+    return road + (t.heightAt(x, z) - road) * k;
+  }
+
+  private groundUnder(c: Car): number {
+    return this.groundXZ(c.ti, c.lat, c.x, c.z);
+  }
+
+  /** Hluboká voda a láva: chvilku se dá přežít, pak je po autě. */
+  private stepFatal(c: Car, fatal: 'drown' | 'burn' | undefined, dt: number) {
+    if (!fatal || c.air || c.invuln > 0) { c.sink = Math.max(0, c.sink - dt * 2); return; }
+    c.sink += dt;
+    if (fatal === 'burn') this.damage(c, 70 * dt, -1);
+    if (c.dead) return;
+    if (c.sink > (fatal === 'burn' ? 1.6 : 1.1)) {
+      this.events.push({ t: 'sunk', car: c.id, x: c.x, z: c.z, y: c.y, lava: fatal === 'burn' });
+      c.sink = 0;
+      this.destroy(c);
+    }
+  }
+
+  /**
+   * Náraz do pevné překážky v terénu. Balvan auto odrazí a ubere život, keř jen zabrzdí.
+   * Překážky bere ze stejného seznamu, ze kterého se staví modely – nic neviditelného.
+   */
+  private hitObstacles(c: Car) {
+    const t = this.terrain;
+    if (!t || c.air || t.obstacles.length === 0) return;
+    for (const o of t.near(c.x, c.z, this.obstBuf)) {
+      const dx = c.x - o.x, dz = c.z - o.z;
+      const rr = o.r + CAR_R;
+      const d2 = dx * dx + dz * dz;
+      if (d2 > rr * rr) continue;
+      if (c.y - o.y > 2.5) continue;                 // přeletěl ji
+      const def = OBSTACLES[o.kind];
+      const d = Math.sqrt(d2) || 0.001;
+      const nx = dx / d, nz = dz / d;
+      c.x += nx * (rr - d) * def.hard;
+      c.z += nz * (rr - d) * def.hard;
+      const vn = -(c.vx * nx + c.vz * nz);           // rychlost, kterou do ní jede
+      if (vn <= 0) continue;
+      c.vx += nx * vn * (1 + def.hard) * def.hard;
+      c.vz += nz * vn * (1 + def.hard) * def.hard;
+      const slow = 1 - 0.45 * (1 - def.hard);        // měkké keře hlavně brzdí
+      c.vx *= slow; c.vz *= slow;
+      if (vn > 5 && c.wallT <= 0) {
+        c.wallT = 0.14;
+        if (def.damage > 0 && !c.dead) this.damage(c, def.damage * clamp(vn / 26, 0.35, 1.4), -1);
+        this.events.push({ t: 'wall', car: c.id, x: o.x, z: o.z, y: c.y, force: vn * def.hard });
+      }
+    }
+  }
+
+  /**
+   * Sopka. Jednou za čas se probudí a na daný úsek trati začne pršet kamení. Každá puma
+   * se nejdřív ohlásí kroužkem na zemi, takže se tomu dá vyhnout – kdo jede naslepo, schytá to.
+   */
+  private stepVolcano(dt: number) {
+    const h = this.track.def.hazard;
+    const tr = this.track;
+    if (h && this.phase === 'racing') {
+      if (this.erupt > 0) {
+        this.erupt -= dt;
+        this.bombT -= dt;
+        while (this.bombT <= 0) {
+          this.bombT += 0.5;
+          const d = h.from + this.rnd() * (h.to - h.from);
+          const i = wrapIdx(tr, Math.round(d / tr.step));
+          const lat = (this.rnd() * 2 - 1) * Math.max(2, tr.corridor[i] - 2.5);
+          const x = tr.x[i] + tr.nx[i] * lat, z = tr.z[i] + tr.nz[i] * lat;
+          const gy = this.groundXZ(i, lat, x, z);
+          this.bombs.push({ id: this.nextId++, x, z, y: gy + 74, vy: -8, gy, eta: 2.4 });
+        }
+      } else {
+        this.eruptIn -= dt;
+        if (this.eruptIn <= 0) {
+          this.erupt = h.length;
+          this.eruptIn = h.every;
+          this.bombT = 0;
+          this.events.push({ t: 'erupt' });
+        }
+      }
+    }
+    for (let k = this.bombs.length - 1; k >= 0; k--) {
+      const b = this.bombs[k];
+      b.vy -= AIR_G * dt;
+      b.y += b.vy * dt;
+      b.eta = Math.max(0, (b.y - b.gy) / Math.max(1, -b.vy));
+      if (b.y > b.gy) continue;
+      this.bombs.splice(k, 1);
+      this.events.push({ t: 'boom', x: b.x, z: b.z, y: b.gy, size: 2.4 });
+      for (const c of this.cars) {
+        if (c.dead || c.finished) continue;
+        const dx = c.x - b.x, dz = c.z - b.z;
+        const d = Math.hypot(dx, dz);
+        if (d > BOMB_R) continue;
+        const f = 1 - d / BOMB_R;
+        this.damage(c, BOMB_DAMAGE * f, -1);
+        const nx = d > 0.3 ? dx / d : 0, nz = d > 0.3 ? dz / d : 1;
+        c.vx += nx * 13 * f; c.vz += nz * 13 * f;
+        if (!c.air) { c.air = true; c.airT = 0; c.vy = 5 * f; }
+      }
+    }
+  }
+
+  /**
    * Drží auto na vozovce a řeší seskoky. Když se vozovka pod autem propadne rychleji,
    * než by auto samo padalo (hrana rampy, prudký zlom), auto se odlepí, letí po balistické
    * křivce a dopadne tam, kde ho zem dohoní. Svislá rychlost na zemi vychází ze sklonu trati.
    */
   private updateHeight(c: Car, dt: number) {
     const tr = this.track;
-    const g = heightAt(tr, c.ti, c.x, c.z);
+    const g = this.groundUnder(c);
+    // sklon se měří přímo pod koly, ne ze středu trati – v terénu auto kopíruje svah
+    const fxh = Math.sin(c.h), fzh = Math.cos(c.h);
+    const slope = this.terrain
+      ? clamp((this.groundXZ(c.ti, c.lat, c.x + fxh * 2.5, c.z + fzh * 2.5) - g) / 2.5, -1.2, 1.2)
+      : tr.grade[c.ti];
     if (c.air) {
       c.airT += dt;
       c.vy -= AIR_G * dt;
@@ -876,14 +1063,14 @@ export class Sim {
       }
     } else {
       // hrana skokanského můstku: trať se za námi zvedala a teď před námi prudce padá
-      if (this.jumpEdge(c, g)) {
+      if (tr.wild[c.ti] < 0.9 && this.jumpEdge(c, g)) {
         c.air = true;
         c.airT = 0;
         c.vy = this.rampLaunchSpeed(c);
         c.y = g + Math.max(0, c.vy) * dt;
       } else {
         const yFly = c.y + c.vy * dt - 0.5 * AIR_G * dt * dt;
-        if (yFly > g + AIR_LIFT && tr.grade[c.ti] < -0.02) {
+        if (yFly > g + AIR_LIFT && slope < -0.02) {
           // hrana: neseme si svislou rychlost z rampy a letíme
           c.air = true;
           c.airT = 0;
@@ -891,12 +1078,12 @@ export class Sim {
           c.vy -= AIR_G * dt;
         } else {
           c.y = g;
-          c.vy = c.speed * tr.grade[c.ti];
+          c.vy = c.speed * slope;
         }
       }
     }
     // ve vzduchu se karoserie naklápí podle letu, na zemi podle sklonu vozovky
-    c.grade = c.air ? clamp(c.vy / Math.max(8, Math.abs(c.speed)), -0.45, 0.45) : tr.grade[c.ti];
+    c.grade = c.air ? clamp(c.vy / Math.max(8, Math.abs(c.speed)), -0.45, 0.45) : clamp(slope, -0.6, 0.6);
   }
 
   /**
@@ -929,7 +1116,8 @@ export class Sim {
     const i = c.ti;
     c.lat = lateral(tr, i, c.x, c.z);
     if (tr.def.open) return; // volná jízda: žádná svodidla ani hranice, plac nikde nekončí
-    const limit = tr.wallDist - 1.05;
+    const wildK = tr.wild[i];
+    const limit = tr.corridor[i] - 1.05;
     if (Math.abs(c.lat) <= limit) return;
     const sgn = Math.sign(c.lat);
     const nx = tr.nx[i] * sgn, nz = tr.nz[i] * sgn; // směr ven
@@ -941,7 +1129,7 @@ export class Sim {
       c.vx -= nx * vn * 1.25; c.vz -= nz * vn * 1.25;
       const fr = 1 - Math.min(0.35, vn * 0.012);
       c.vx *= fr; c.vz *= fr;
-      if (!wreck) {
+      if (!wreck && wildK < 0.5) {
         // Do svodidel se auto jen otře – žádné poškození, jen ztráta rychlosti a jiskry.
         if (vn > 2.5 && c.wallT <= 0) {
           c.wallT = 0.12;
@@ -949,7 +1137,7 @@ export class Sim {
         }
       }
     }
-    if (!wreck) {
+    if (!wreck && wildK < 0.5) {
       // arkádová pomoc: srovnej auto podél zdi, ať se nezasekne čumákem ve svodidlech
       const fx = Math.sin(c.h), fz = Math.cos(c.h);
       const dir = fx * tr.tx[i] + fz * tr.tz[i] >= -0.2 ? 1 : -1;
@@ -1422,6 +1610,8 @@ export class Sim {
     c.engineOff = false;
     c.invuln = 2.5;
     c.lastHitBy = -1;
+    c.sink = 0;
+    c.surf = tr.surf[ti];
     c.ai.stuckT = 0;
     this.events.push({ t: 'respawn', car: c.id });
   }

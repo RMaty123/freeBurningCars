@@ -6,6 +6,7 @@
  * které loví, nebo náhodný bod kus dál – a pořád po sobě střílí.
  */
 import { maxCornerSpeed, type Car, type Sim } from './sim';
+import { SURFACES } from './terrain';
 import { wrapIdx } from './track';
 
 export interface AIState {
@@ -25,6 +26,9 @@ export interface AIState {
   roamT: number;
   /** jak ochotně se pouští do honičky (0.5–1) */
   hunt: number;
+  /** ve volném úseku: vybraná stopa (m od osy) a kdy ji hledat znovu */
+  wildLane: number;
+  wildT: number;
 }
 
 export function newAI(rnd: () => number, skill: number): AIState {
@@ -43,10 +47,14 @@ export function newAI(rnd: () => number, skill: number): AIState {
     roamZ: 0,
     roamT: 0,
     hunt: 0.5 + rnd() * 0.5,
+    wildLane: 0,
+    wildT: 0,
   };
 }
 
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
+/** pracovní pole pro hledání překážek – ať se každý snímek nealokuje nové */
+const OBST_BUF: import('./terrain').Obstacle[] = [];
 function angDiff(a: number, b: number): number {
   let d = a - b;
   while (d > Math.PI) d -= 2 * Math.PI;
@@ -70,7 +78,27 @@ export function aiThink(sim: Sim, c: Car, dt: number) {
     ai.laneT = 2 + sim.rnd() * 4;
     ai.lane = (sim.rnd() * 2 - 1) * tr.halfWidth * 0.6;
   }
-  let lane = ai.lane;
+  // Volný úsek: AI si hledá nejlepší stopu v terénu – u vody je písek udusaný a rychlejší.
+  ai.wildT -= dt;
+  const wild = tr.wild[c.ti];
+  if (wild > 0.4 && ai.wildT <= 0 && sim.terrain) {
+    ai.wildT = 1.1;
+    const half = (tr.corridor[c.ti] - 6) * 0.62;      // k samému kraji se AI nepouští
+    let best = -9, bestLat = 0;
+    for (let k = -3; k <= 3; k++) {
+      const lat = (k / 3) * half;
+      let score = sim.rnd() * 0.05 - Math.abs(lat) * 0.002;
+      for (const ahead of [14, 30, 48]) {
+        const i2 = wrapIdx(tr, c.ti + ahead);
+        const x = tr.x[i2] + tr.nx[i2] * lat, z = tr.z[i2] + tr.nz[i2] * lat;
+        const sfc = SURFACES[sim.terrain.surfaceAt(x, z)];
+        score += sfc.fatal ? -5 : sfc.top / 3;
+      }
+      if (score > best) { best = score; bestLat = lat; }
+    }
+    ai.wildLane = bestLat;
+  }
+  let lane = wild > 0.4 ? ai.lane * (1 - wild) + ai.wildLane * wild : ai.lane;
   // vyhni se pomalejšímu autu / vraku před sebou
   let block = Infinity;
   for (const o of sim.cars) {
@@ -83,7 +111,22 @@ export function aiThink(sim: Sim, c: Car, dt: number) {
       lane = o.lat + (o.lat > 0 ? -4.6 : 4.6);
     }
   }
-  lane = clamp(lane, -(tr.halfWidth - 1.8), tr.halfWidth - 1.8);
+  const laneMax = Math.max(tr.halfWidth, tr.corridor[c.ti] * 0.78) - 1.8;
+  lane = clamp(lane, -laneMax, laneMax);
+
+  // --- kameny a sudy v terénu: AI si je ohlídá jen hrubě, ať do nich pořád nebourá
+  if (wild > 0.3 && sim.terrain) {
+    const i0 = c.ti;
+    for (const o of sim.terrain.near(c.x + fx * 14, c.z + fz * 14, OBST_BUF)) {
+      const dx = o.x - c.x, dz = o.z - c.z;
+      const ahead = dx * fx + dz * fz;
+      if (ahead < 1 || ahead > 9 + Math.abs(c.speed) * 0.55) continue;
+      const ol = (o.x - tr.x[i0]) * tr.nx[i0] + (o.z - tr.z[i0]) * tr.nz[i0];
+      const gap = o.r + 3.4;
+      if (Math.abs(ol - lane) > gap) continue;
+      lane = ol > lane ? ol - gap : ol + gap;
+    }
+  }
 
   // --- řízení: miř na bod kus před sebou
   const la = 9 + Math.abs(c.speed) * 0.42;
@@ -93,8 +136,9 @@ export function aiThink(sim: Sim, c: Car, dt: number) {
   let steer = clamp(-diff * 2.8, -1, 1);
 
   // --- rychlost: projdi křivost před sebou a spočítej, jak rychle se dá ještě ubrzdit
-  let target = c.stats.top * 1.5;
-  const aLat = 4.2 * c.stats.grip * ai.skill; // kolik bočního zrychlení si AI dovolí (arkádově hodně)
+  const sfc = SURFACES[c.surf];
+  let target = c.stats.top * 1.5 * sfc.top;
+  const aLat = 4.2 * c.stats.grip * ai.skill * sfc.grip; // kolik bočního zrychlení si AI dovolí (arkádově hodně)
   const dec = c.stats.brake * 0.75;
   const K = Math.round((24 + Math.abs(c.speed) * 2.2) / tr.step);
   for (let j = 1; j < K; j += 2) {

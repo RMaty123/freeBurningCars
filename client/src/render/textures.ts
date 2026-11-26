@@ -37,7 +37,7 @@ export function roadTexture(theme: ThemeId, shoulderFrac: number, lanes = 2): TH
   const W = 512, H = 512;
   const [c, g] = canvas(W, H);
   const rnd = mulberry(7);
-  const asphalt = theme === 'city' ? '#23252c' : theme === 'desert' ? '#3a3531' : theme === 'airport' ? '#26282c' : '#34363a';
+  const asphalt = theme === 'city' ? '#23252c' : theme === 'desert' ? '#3a3531' : theme === 'airport' ? '#26282c' : theme === 'island' ? '#3c3a35' : '#34363a';
   g.fillStyle = asphalt;
   g.fillRect(0, 0, W, H);
   speckle(g, W, H, 9000, rnd, 0.09, 0.22);
@@ -93,7 +93,7 @@ export function groundTexture(theme: ThemeId): THREE.CanvasTexture {
   const S = 512;
   const [c, g] = canvas(S, S);
   const rnd = mulberry(21);
-  const base = theme === 'desert' ? '#b9824f' : theme === 'city' ? '#1a1c22' : theme === 'airport' ? '#191c1f' : '#3f6b32';
+  const base = theme === 'desert' ? '#b9824f' : theme === 'city' ? '#1a1c22' : theme === 'airport' ? '#191c1f' : theme === 'island' ? '#d9c79a' : '#3f6b32';
   g.fillStyle = base;
   g.fillRect(0, 0, S, S);
   const blobs = theme === 'desert' ? ['#c9955d', '#a8703f', '#d0a070'] : theme === 'city' ? ['#20232b', '#15171c', '#262a33'] : theme === 'airport' ? ['#20242a', '#131619', '#2a2e33'] : ['#4a7a38', '#35602b', '#5a8a3e'];
@@ -166,7 +166,7 @@ export function wallTexture(theme: ThemeId): THREE.CanvasTexture {
   g.fillStyle = theme === 'city' ? '#2c2f3a' : theme === 'airport' ? '#7f7e76' : '#b9b6ad';
   g.fillRect(0, 0, W, H);
   speckle(g, W, H, 1500, rnd, 0.12, 0.2);
-  const colors = theme === 'city' ? ['#11131a', '#11131a'] : theme === 'desert' ? ['#d9412b', '#f2efe6'] : theme === 'airport' ? ['#d8b437', '#26251f'] : ['#1f6fd6', '#f2efe6'];
+  const colors = theme === 'city' ? ['#11131a', '#11131a'] : theme === 'desert' ? ['#d9412b', '#f2efe6'] : theme === 'airport' ? ['#d8b437', '#26251f'] : theme === 'island' ? ['#17a39b', '#f4eddc'] : ['#1f6fd6', '#f2efe6'];
   g.fillStyle = colors[0]; g.fillRect(0, 8, W / 2, 26);
   g.fillStyle = colors[1]; g.fillRect(W / 2, 8, W / 2, 26);
   g.fillStyle = 'rgba(0,0,0,0.45)';

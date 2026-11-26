@@ -13,7 +13,8 @@
     "prod": "cross-env NODE_ENV=production tsx server/index.ts",
     "typecheck": "tsc --noEmit",
     "test:sim": "tsx scripts/simtest.ts",
-    "check:tracks": "tsx scripts/trackcheck.ts"
+    "check:tracks": "tsx scripts/trackcheck.ts",
+    "gen:elev": "tsx scripts/elevations.ts"
   },
   "engines": {
     "node": ">=18"

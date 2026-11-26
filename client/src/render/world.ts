@@ -7,6 +7,10 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Track, ThemeId, distToTrack } from '../game/track';
 import { mulberry } from '../game/sim';
+import { buildTerrainField, type TerrainField } from '../game/terrain';
+import { TERRAINS } from '../game/content/terrains';
+import { CHANNEL, ICX, ICZ, LAVA, SEA, VCX, VCZ, channelLava } from '../game/content/terrains';
+import { buildTerrainMesh } from './terrain';
 import { PAD_TILE, arrowTexture, bannerTexture, buildingTexture, checkerTexture, garageWallTexture, groundTexture, hazardTexture, padTexture, roadTexture, wallTexture } from './textures';
 import { makeGlowPoints } from './effects';
 
@@ -44,6 +48,15 @@ export const THEMES: Record<ThemeId, Theme> = {
     hemiSky: 0xcfe2ff, hemiGround: 0x4f6f3f, hemiIntensity: 1.1,
     fog: 0xcfe3f6, fogNear: 160, fogFar: 1150,
     exposure: 1.0, env: 1.0, dust: 0x9a8f78,
+  },
+  island: {
+    night: false,
+    // Pozdní odpoledne v tropech: slunce nízko nad mořem, teplé světlo, nad sopkou opar.
+    skyTop: 0x1f5fa8, skyHorizon: 0xf6b980, skyBottom: 0x7fb5d6,
+    sunColor: 0xffd9a8, sunDir: new THREE.Vector3(-0.72, 0.34, 0.14).normalize(), sunIntensity: 3.1, sunDisc: 1.2,
+    hemiSky: 0x9fd0f0, hemiGround: 0x6b5a42, hemiIntensity: 1.1,
+    fog: 0xcfd9dd, fogNear: 300, fogFar: 1600,
+    exposure: 0.98, env: 1.1, dust: 0xd8c7a8,
   },
   airport: {
     night: true,
@@ -86,7 +99,7 @@ export interface World {
  * Pás podél trati mezi dvěma bočními odchylkami (a výškami nad vozovkou).
  * Výška vozovky se bere z trati, takže pásy samy kopírují stoupání a klesání.
  */
-function strip(tr: Track, offA: number, yA: number, offB: number, yB: number, tile: number, alongU = false): THREE.BufferGeometry {
+function strip(tr: Track, offA: number, yA: number, offB: number, yB: number, tile: number, alongU = false, scale?: (i: number) => number): THREE.BufferGeometry {
   const n = tr.n;
   const reps = Math.max(1, Math.round(tr.length / tile));
   const pos = new Float32Array((n + 1) * 6), uv = new Float32Array((n + 1) * 4);
@@ -95,9 +108,15 @@ function strip(tr: Track, offA: number, yA: number, offB: number, yB: number, ti
     const i = r % n;
     const v = (r / n) * reps;
     const base = tr.y[i];
-    pos.set([tr.x[i] + tr.nx[i] * offA, base + yA, tr.z[i] + tr.nz[i] * offA, tr.x[i] + tr.nx[i] * offB, base + yB, tr.z[i] + tr.nz[i] * offB], r * 6);
+    // `scale` umí pás na kusech trati stáhnout k nule – tak končí asfalt před pláží
+    const k = scale ? scale(i) : 1;
+    const a2 = offA * k, b2 = offB * k, ya = yA * k, yb = yB * k;
+    pos.set([tr.x[i] + tr.nx[i] * a2, base + ya, tr.z[i] + tr.nz[i] * a2, tr.x[i] + tr.nx[i] * b2, base + yb, tr.z[i] + tr.nz[i] * b2], r * 6);
     if (alongU) uv.set([v, 0, v, 1], r * 4); else uv.set([0, v, 1, v], r * 4);
-    if (r < n) { const a = r * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    // zúžený pás se nekreslí vůbec – jinak po trati zůstane tenká čára asfaltu
+    if (r < n && (!scale || (k > 0.03 && scale((r + 1) % n) > 0.03))) {
+      const a = r * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+    }
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -1034,7 +1053,490 @@ function addAirport(group: THREE.Group, tr: Track, rnd: () => number) {
  * Mostní konstrukce pod vyvýšenou vozovkou: spodní deska, vnější hrany a pilíře.
  * Na rovinatých tratích se hned skončí, takže si ostatní mapy ničeho nevšimnou.
  */
+/**
+ * Sopečný ostrov – mapa, kde většinu zážitku dělá terén, ne vozovka.
+ *
+ * Výšky bere ze sdíleného `TerrainField`, takže kámen, palma i molo stojí přesně tam,
+ * kde je i pro fyziku. Pevné překážky se nerozhazují tady: berou se z `field.obstacles`,
+ * což je ten samý seznam, do kterého auta narážejí.
+ */
+function addIsland(
+  group: THREE.Group, tr: Track, rnd: () => number, ground: THREE.Mesh, field: TerrainField,
+): (t: number, cx: number, cz: number) => void {
+  ground.visible = false;                 // rovná zem se nehodí, všechno obstará terén
+  const box = new THREE.BoxGeometry(1, 1, 1);
+  const ico = new THREE.IcosahedronGeometry(1, 0);
+  const glows: { x: number; y: number; z: number; size: number; color: THREE.Color; alpha?: number }[] = [];
+  const hAt = (x: number, z: number) => field.heightAt(x, z);
+
+  group.add(buildTerrainMesh(field));
+
+  // ---------------------------------------------------------------- moře
+  const seaMat = new THREE.MeshStandardMaterial({
+    color: 0x2e8ca6, roughness: 0.12, metalness: 0.5, transparent: true, opacity: 0.9,
+  });
+  const sea = new THREE.Mesh(new THREE.CircleGeometry(2800, 64).rotateX(-Math.PI / 2), seaMat);
+  sea.position.set(ICX, SEA, ICZ);
+  group.add(sea);
+  // pěna na čáře příboje – hledá se tam, kde inland() mění znaménko
+  {
+    const pts: number[] = [];
+    for (let k = 0; k < 1400; k++) {
+      const a = (k / 1400) * Math.PI * 2;
+      // čáru příboje hledáme přímo ve výškách terénu, ať pěna leží tam, kde je vidět písek
+      let lo = 200, hi = 1340;
+      if (hAt(ICX + Math.cos(a) * lo, ICZ + Math.sin(a) * lo) < 0) continue;
+      for (let it = 0; it < 20; it++) {
+        const mid = (lo + hi) / 2;
+        if (hAt(ICX + Math.cos(a) * mid, ICZ + Math.sin(a) * mid) > 0) lo = mid; else hi = mid;
+      }
+      const r = (lo + hi) / 2;
+      pts.push(ICX + Math.cos(a) * r, 0.32, ICZ + Math.sin(a) * r);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+    group.add(new THREE.Points(g, new THREE.PointsMaterial({
+      color: 0xffffff, size: 4.2, transparent: true, opacity: 0.5, depthWrite: false,
+    })));
+  }
+
+  // ---------------------------------------------------------------- lávové jezero v kráteru
+  const lavaMat = new THREE.MeshStandardMaterial({
+    color: 0x8a2505, emissive: 0xf74505, emissiveIntensity: 0.62, roughness: 0.72, metalness: 0,
+  });
+  const lake = new THREE.Mesh(new THREE.CircleGeometry(104, 40).rotateX(-Math.PI / 2), lavaMat);
+  lake.position.set(VCX, LAVA, VCZ);
+  group.add(lake);
+  const crustMat = new THREE.MeshStandardMaterial({ color: 0x14100e, roughness: 1, flatShading: true });
+  const crust: Inst[] = [];
+  for (let k = 0; k < 54; k++) {
+    const a = rnd() * Math.PI * 2, d = rnd() * 98;
+    crust.push({ x: VCX + Math.cos(a) * d, y: LAVA + 0.12, z: VCZ + Math.sin(a) * d, sx: 12 + rnd() * 26, sy: 0.3, sz: 10 + rnd() * 22, rot: rnd() * 3 });
+  }
+  group.add(instanced(box, crustMat, crust, false));
+  for (let k = 0; k < 26; k++) {
+    const a = rnd() * Math.PI * 2, d = rnd() * 98;
+    glows.push({ x: VCX + Math.cos(a) * d, y: LAVA + 2, z: VCZ + Math.sin(a) * d, size: 26 + rnd() * 20, color: new THREE.Color(3, 1.1, 0.25), alpha: 0.5 });
+  }
+
+  // ---------------------------------------------------------------- žhavá rokle pod skokem
+  const channelMat = new THREE.MeshStandardMaterial({
+    color: 0x7d2104, emissive: 0xf03c04, emissiveIntensity: 0.55, roughness: 0.75,
+  });
+  {
+    const c = CHANNEL;
+    const slabs: Inst[] = [], scab: Inst[] = [];
+    for (let x = c.x0; x < c.x1; x += 24) {
+      const y = channelLava(x + 12);
+      // láva leží jen tam, kde je rokle opravdu zaříznutá pod okolní terén
+      const rim = Math.min(hAt(x + 12, c.z - 40), hAt(x + 12, c.z + 40));
+      if (y > rim - 3 || y < 2) continue;
+      slabs.push({ x: x + 12, y, z: c.z, sx: 25, sy: 1.2, sz: c.half * 1.7, rot: 0 });
+      // ztuhlé kry plavou po hladině
+      for (let k = 0; k < 2; k++) {
+        scab.push({
+          x: x + 4 + rnd() * 16, y: y + 0.7, z: c.z + (rnd() - 0.5) * c.half * 1.3,
+          sx: 4 + rnd() * 9, sy: 0.5, sz: 3 + rnd() * 7, rot: rnd() * 3,
+        });
+      }
+      glows.push({ x: x + 12, y: y + 3, z: c.z, size: 22, color: new THREE.Color(2.4, 0.9, 0.22), alpha: 0.4 });
+    }
+    group.add(instanced(box, channelMat, slabs, false));
+    group.add(instanced(box, new THREE.MeshStandardMaterial({ color: 0x14100e, roughness: 1, flatShading: true }), scab, false));
+  }
+
+  // ---------------------------------------------------------------- pevné překážky (sdílené s fyzikou)
+  {
+    const rockMat = new THREE.MeshStandardMaterial({ color: 0x6d6257, roughness: 1, flatShading: true });
+    const blackMat = new THREE.MeshStandardMaterial({ color: 0x2b2724, roughness: 1, flatShading: true });
+    const bushMat = new THREE.MeshStandardMaterial({ color: 0x356b2c, roughness: 1, flatShading: true });
+    const rustMat = new THREE.MeshStandardMaterial({ color: 0x9a5a35, roughness: 0.9, metalness: 0.2 });
+    const crateMat = new THREE.MeshStandardMaterial({ color: 0x8a6240, roughness: 0.95 });
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x7a6342, roughness: 1 });
+    const rocks: Inst[] = [], darks: Inst[] = [], bushes: Inst[] = [], barrels: Inst[] = [], crates: Inst[] = [], trunks: Inst[] = [];
+    for (const o of field.obstacles) {
+      const s = o.r;
+      if (o.kind === 'rock') (o.y > 12 ? darks : rocks).push({ x: o.x, y: o.y + s * 0.55, z: o.z, sx: s * 1.15, sy: s * 1.3, sz: s * 1.15, rot: o.rot });
+      else if (o.kind === 'bush') bushes.push({ x: o.x, y: o.y + s * 0.8, z: o.z, sx: s * 1.2, sy: s * 1.5, sz: s * 1.2, rot: o.rot });
+      else if (o.kind === 'barrel') barrels.push({ x: o.x, y: o.y + 0.75, z: o.z, sx: s, sy: 1.5, sz: s, rot: o.rot });
+      else if (o.kind === 'crate') crates.push({ x: o.x, y: o.y + s * 0.7, z: o.z, sx: s * 1.4, sy: s * 1.4, sz: s * 1.4, rot: o.rot });
+      else if (o.kind === 'palm') trunks.push({ x: o.x, y: o.y + 5, z: o.z, sx: 0.6, sy: 10, sz: 0.6, rot: o.rot });
+    }
+    group.add(instanced(ico, rockMat, rocks, true));
+    group.add(instanced(ico, blackMat, darks, true));
+    group.add(instanced(ico, bushMat, bushes, true));
+    group.add(instanced(new THREE.CylinderGeometry(0.6, 0.6, 1, 8), rustMat, barrels, true));
+    group.add(instanced(box, crateMat, crates, true));
+    group.add(instanced(new THREE.CylinderGeometry(0.42, 0.62, 1, 6), trunkMat, trunks, true));
+  }
+
+  // ---------------------------------------------------------------- palmy, keře a kameny v krajině
+  const palmTrunk = new THREE.MeshStandardMaterial({ color: 0x7a6342, roughness: 1 });
+  const palmLeaf = new THREE.MeshStandardMaterial({ color: 0x2f7a34, roughness: 0.9, side: THREE.DoubleSide });
+  const bushMat = new THREE.MeshStandardMaterial({ color: 0x356b2c, roughness: 1, flatShading: true });
+  const stoneMat = new THREE.MeshStandardMaterial({ color: 0x6d6257, roughness: 1, flatShading: true });
+  const blackMat = new THREE.MeshStandardMaterial({ color: 0x262320, roughness: 1, flatShading: true });
+  /** nejbližší vzdálenost od osy trati i s koridorem – nic nesmí stát v cestě */
+  const roadDist = (x: number, z: number) => {
+    let best = Infinity, bi = 0;
+    for (let i = 0; i < tr.n; i += 2) {
+      const d = (tr.x[i] - x) ** 2 + (tr.z[i] - z) ** 2;
+      if (d < best) { best = d; bi = i; }
+    }
+    return Math.sqrt(best) - tr.corridor[bi] + tr.wallDist;
+  };
+  // praskliny ve vychladlé lávě a struska kolem kráteru
+  {
+    const crackMat = new THREE.MeshStandardMaterial({ color: 0x8e2a04, emissive: 0xff5208, emissiveIntensity: 0.75, roughness: 0.8 });
+    const cracks: Inst[] = [];
+    for (let k = 0; k < 520; k++) {
+      const x = 230 + rnd() * 330, z = 60 + rnd() * 440;
+      const y = hAt(x, z);
+      const rv = Math.hypot(x - VCX, z - VCZ);
+      if (y < 4 || rv < 190 || rv > 440 || roadDist(x, z) < 11) continue;
+      // na svahu by dlouhá placka trčela do vzduchu – praskliny patří na rovinu
+      if (Math.abs(hAt(x + 7, z) - y) + Math.abs(hAt(x, z + 7) - y) > 2.6) continue;
+      cracks.push({ x, y: y + 0.12, z, sx: 0.4 + rnd() * 1.3, sy: 0.08, sz: 5 + rnd() * 11, rot: rnd() * 3 });
+      if (rnd() < 0.22) glows.push({ x, y: y + 0.8, z, size: 6, color: new THREE.Color(2.2, 0.7, 0.2), alpha: 0.4 });
+    }
+    group.add(instanced(box, crackMat, cracks, false));
+    const cinderMat = new THREE.MeshStandardMaterial({ color: 0x15120f, roughness: 1, flatShading: true });
+    const cind: Inst[] = [];
+    for (let k = 0; k < 1100; k++) {
+      const a = rnd() * Math.PI * 2, d = 190 + rnd() * 250;
+      const x = VCX + Math.cos(a) * d, z = VCZ + Math.sin(a) * d;
+      const y = hAt(x, z);
+      if (y < 5 || roadDist(x, z) < 13) continue;
+      cind.push({ x, y: y + 0.5, z, sx: 0.8 + rnd() * 2.4, sy: 0.6 + rnd() * 1.6, sz: 0.8 + rnd() * 2.4, rot: rnd() * 3 });
+    }
+    group.add(instanced(ico, cinderMat, cind, true));
+  }
+
+  {
+    const trunks: Inst[] = [], leaves: Inst[] = [], bushes: Inst[] = [], stones: Inst[] = [], cinders: Inst[] = [];
+    const leafGeo = new THREE.PlaneGeometry(9.5, 2.8).rotateX(Math.PI / 2).rotateZ(-0.22).translate(4.4, -0.5, 0);
+    // dvě vrstvy zeleně: řídká po celém ostrově a hustý pás kolem trati, kde je na ni vidět
+    const spots: [number, number][] = [];
+    for (let k = 0; k < 6000; k++) spots.push([ICX - 1000 + rnd() * 2000, ICZ - 1000 + rnd() * 2000]);
+    for (let k = 0; k < 9000; k++) {
+      const i = Math.floor(rnd() * tr.n);
+      const side = rnd() < 0.5 ? 1 : -1;
+      const d = 22 + rnd() * rnd() * 150;
+      spots.push([tr.x[i] + tr.nx[i] * d * side, tr.z[i] + tr.nz[i] * d * side]);
+    }
+    for (const [x, z] of spots) {
+      const y = hAt(x, z);
+      if (y < 1.4) continue;
+      if (roadDist(x, z) < 20) continue;
+      const rv = Math.hypot(x - VCX, z - VCZ);
+      if (rv < 340) {                                 // na sopce roste leda kámen
+        if (rnd() < 0.3) cinders.push({ x, y: y + 0.8, z, sx: 1.4 + rnd() * 4, sy: 1 + rnd() * 2.6, sz: 1.4 + rnd() * 4, rot: rnd() * 3 });
+        continue;
+      }
+      const slope = Math.abs(hAt(x + 6, z) - y) + Math.abs(hAt(x, z + 6) - y);
+      if (slope > 8) { if (rnd() < 0.3) stones.push({ x, y: y + 1, z, sx: 2 + rnd() * 4, sy: 1.6 + rnd() * 3, sz: 2 + rnd() * 4, rot: rnd() * 3 }); continue; }
+      if (y < 4.2 || rnd() < 0.42) {
+        const hgt = 9 + rnd() * 8;
+        trunks.push({ x, y: y + hgt / 2, z, sx: 0.55, sy: hgt, sz: 0.55, rot: (rnd() - 0.5) * 0.5 });
+        for (let l = 0; l < 6; l++) leaves.push({ x, y: y + hgt, z, sx: 1, sy: 1, sz: 1, rot: (l / 6) * Math.PI * 2 + rnd() });
+      } else {
+        bushes.push({ x, y: y + 1.6 + rnd() * 2, z, sx: 3 + rnd() * 4, sy: 3 + rnd() * 5, sz: 3 + rnd() * 4, rot: rnd() * 3 });
+      }
+    }
+    group.add(instanced(new THREE.CylinderGeometry(0.42, 0.62, 1, 6), palmTrunk, trunks, true));
+    group.add(instanced(leafGeo, palmLeaf, leaves, false));
+    group.add(instanced(ico, bushMat, bushes, true));
+    group.add(instanced(ico, stoneMat, stones, true));
+    group.add(instanced(ico, blackMat, cinders, true));
+  }
+
+  const wood = new THREE.MeshStandardMaterial({ color: 0x8a6240, roughness: 0.95 });
+  const darkWood = new THREE.MeshStandardMaterial({ color: 0x5b3f2a, roughness: 0.95 });
+  const thatch = new THREE.MeshStandardMaterial({ color: 0xbe9a52, roughness: 1, flatShading: true });
+  const metal = new THREE.MeshStandardMaterial({ color: 0x9aa2a8, roughness: 0.5, metalness: 0.6 });
+  const rust = new THREE.MeshStandardMaterial({ color: 0x9a5a35, roughness: 0.9, metalness: 0.2 });
+  const stoneOld = new THREE.MeshStandardMaterial({ color: 0x8b8a72, roughness: 1, flatShading: true });
+  const warm = new THREE.Color(2.6, 1.7, 0.8);
+
+  // ---------------------------------------------------------------- pláž: slunečníky, mola a vrak
+  {
+    const umbrella = new THREE.ConeGeometry(3.4, 1.6, 8);
+    const umbMats = [0xe8573f, 0xefc53f, 0x3fb0c8].map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9, flatShading: true }));
+    const umbs: Inst[][] = umbMats.map(() => []);
+    const loungers: Inst[] = [], poles: Inst[] = [], dinghy: Inst[] = [];
+    let placed = 0;
+    for (let k = 0; k < 2600 && placed < 70; k++) {
+      const x = -520 + rnd() * 240, z = -470 + rnd() * 940;
+      const y = hAt(x, z);
+      if (y < 1 || y > 6 || roadDist(x, z) < 16) continue;
+      umbs[k % umbMats.length].push({ x, y: y + 3.4, z, sx: 1, sy: 1, sz: 1, rot: rnd() });
+      poles.push({ x, y: y + 1.7, z, sx: 0.16, sy: 3.4, sz: 0.16, rot: 0 });
+      loungers.push({ x: x + 2.5, y: y + 0.35, z: z + 1.2, sx: 2.2, sy: 0.3, sz: 0.9, rot: rnd() * 3 });
+      if (rnd() < 0.2) dinghy.push({ x: x - 6, y: y + 0.6, z: z + 4, sx: 5.5, sy: 1.3, sz: 2, rot: rnd() * 3 });
+      placed++;
+    }
+    umbs.forEach((list, i) => list.length && group.add(instanced(umbrella, umbMats[i], list, true)));
+    group.add(instanced(box, darkWood, poles, false));
+    group.add(instanced(box, new THREE.MeshStandardMaterial({ color: 0xe9e2d2, roughness: 0.9 }), loungers, true));
+    group.add(instanced(box, wood, dinghy, true));
+
+    // dřevěné vlnolamy kolmo k vodě – ukazují, kudy vede rychlá stopa u příboje
+    const groyne: Inst[] = [];
+    for (let z = -430; z < 420; z += 96) {
+      for (let k = 0; k < 16; k++) {
+        const x = -400 - k * 1.7;
+        const y = hAt(x, z);
+        if (y < -2.5) break;
+        groyne.push({ x, y: y + 0.9 - k * 0.02, z, sx: 0.5, sy: 2.4, sz: 0.5, rot: 0 });
+      }
+    }
+    group.add(instanced(box, darkWood, groyne, false));
+
+    // maják na severozápadním mysu
+    const lx = -470, lz = -470;
+    const ly = hAt(lx, lz);
+    const tower = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 5, 26, 14), new THREE.MeshStandardMaterial({ color: 0xf0ece0, roughness: 0.9 }));
+    tower.position.set(lx, ly + 13, lz);
+    tower.castShadow = true;
+    group.add(tower);
+    for (let k = 0; k < 3; k++) {
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(3.9 - k * 0.25, 4.2 - k * 0.25, 3, 14), new THREE.MeshStandardMaterial({ color: 0xcf3b2a, roughness: 0.9 }));
+      band.position.set(lx, ly + 4 + k * 8, lz);
+      group.add(band);
+    }
+    const lamp = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.6, 3.4, 12), new THREE.MeshStandardMaterial({ color: 0x2a2f33, roughness: 0.5, metalness: 0.6 }));
+    lamp.position.set(lx, ly + 27.6, lz);
+    group.add(lamp);
+    const beacon = new THREE.Group();
+    beacon.name = 'beacon';
+    beacon.position.set(lx, ly + 27.6, lz);
+    const bulb = new THREE.Mesh(
+      new THREE.SphereGeometry(1.5, 10, 8),
+      new THREE.MeshStandardMaterial({ color: 0xfff0c0, emissive: 0xffdd90, emissiveIntensity: 3 }),
+    );
+    bulb.position.set(1.6, 0, 0);
+    beacon.add(bulb);
+    group.add(beacon);
+    glows.push({ x: lx, y: ly + 27.6, z: lz, size: 7, color: new THREE.Color(3, 2.6, 1.6) });
+
+    // vrak lodi v příboji u jižní pláže
+    const wx = -404, wz = 300;
+    const wreck = new THREE.Group();
+    const hull = new THREE.Mesh(new THREE.BoxGeometry(44, 11, 13), new THREE.MeshStandardMaterial({ color: 0x6d4a33, roughness: 1 }));
+    hull.position.y = 3;
+    const broken = new THREE.Mesh(new THREE.BoxGeometry(14, 9, 12), rust);
+    broken.position.set(24, 4, 0);
+    broken.rotation.z = 0.5;
+    const mast2 = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.7, 26, 6), darkWood);
+    mast2.position.set(-6, 14, 0);
+    mast2.rotation.z = 0.6;
+    wreck.add(hull, broken, mast2);
+    wreck.position.set(wx, hAt(wx, wz) + 1.5, wz);
+    wreck.rotation.y = 1.25;
+    wreck.rotation.z = 0.12;
+    group.add(wreck);
+  }
+
+  // ---------------------------------------------------------------- rybářská vesnice
+  {
+    const roofCols = [0xd7452f, 0x2f8fb8, 0xe0a52c, 0x3f9152, 0xc96bb0];
+    const roofMats = roofCols.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85, flatShading: true }));
+    const roofs: Inst[][] = roofMats.map(() => []);
+    const walls: Inst[] = [], stilts: Inst[] = [], stalls: Inst[] = [], barrels: Inst[] = [];
+    let n = 0;
+    for (let k = 0; k < 400 && n < 30; k++) {
+      const x = -340 + rnd() * 250, z = -510 + rnd() * 150;
+      const d = roadDist(x, z);
+      if (d < 15 || d > 56) continue;
+      const y = hAt(x, z);
+      if (y < 1.5 || y > 30) continue;
+      const w = 7 + rnd() * 5, dpt = 6 + rnd() * 4, hgt = 4 + rnd() * 2.5;
+      const rot = rnd() * 3;
+      walls.push({ x, y: y + hgt / 2 + 1.4, z, sx: w, sy: hgt, sz: dpt, rot });
+      roofs[k % roofMats.length].push({ x, y: y + hgt + 2.4, z, sx: w * 0.82, sy: 2.6, sz: dpt * 0.82, rot });
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+        stilts.push({ x: x + sx * w * 0.35, y: y + 0.7, z: z + sz * dpt * 0.35, sx: 0.45, sy: 2.8, sz: 0.45, rot });
+      }
+      if (rnd() < 0.5) glows.push({ x, y: y + hgt + 1.2, z, size: 3.4, color: warm, alpha: 0.6 });
+      if (rnd() < 0.5) {
+        const sx2 = x + (rnd() - 0.5) * 14, sz2 = z + (rnd() - 0.5) * 14;
+        stalls.push({ x: sx2, y: hAt(sx2, sz2) + 1.4, z: sz2, sx: 3.6, sy: 2.6, sz: 2.6, rot: rnd() * 3 });
+        barrels.push({ x: sx2 + 2.5, y: hAt(sx2, sz2) + 0.7, z: sz2 + 1.5, sx: 1, sy: 1.4, sz: 1, rot: 0 });
+      }
+      n++;
+    }
+    group.add(instanced(box, wood, walls, true));
+    group.add(instanced(box, darkWood, stilts, false));
+    group.add(instanced(box, thatch, stalls, true));
+    group.add(instanced(new THREE.CylinderGeometry(0.6, 0.6, 1, 8), rust, barrels, true));
+    roofs.forEach((list, i) => list.length && group.add(instanced(new THREE.ConeGeometry(0.78, 1, 4), roofMats[i], list, true)));
+
+    // girlandy světel nad ulicí
+    const lineMat = new THREE.MeshStandardMaterial({ color: 0x3a3630, roughness: 1 });
+    for (let i = 0; i < tr.n; i++) {
+      const x = tr.x[i], z = tr.z[i];
+      if (x < -340 || x > -110 || z < -500 || z > -400) continue;
+      if (i % 26) continue;
+      const w = tr.wallDist + 3.4;
+      const y = tr.y[i] + 6.4;
+      for (const sgn of [1, -1]) {
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 7, 6), darkWood);
+        pole.position.set(x + tr.nx[i] * w * sgn, tr.y[i] + 3.5, z + tr.nz[i] * w * sgn);
+        group.add(pole);
+      }
+      const rope = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, w * 2), lineMat);
+      rope.position.set(x, y, z);
+      rope.rotation.y = Math.atan2(tr.tx[i], tr.tz[i]);
+      group.add(rope);
+      for (let b2 = -3; b2 <= 3; b2++) {
+        const t = b2 / 3.4;
+        glows.push({
+          x: x + tr.nx[i] * w * t, y: y - 0.6 - 0.5 * (1 - t * t), z: z + tr.nz[i] * w * t,
+          size: 2.2, color: new THREE.Color(2.8, 1.9 - Math.abs(b2) * 0.1, 0.9), alpha: 0.95,
+        });
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------- chrámové ruiny a vodopád v džungli
+  {
+    const TX = -120, TZ = -300;
+    const ty = hAt(TX, TZ);
+    const steps: Inst[] = [], pillars: Inst[] = [], blocks: Inst[] = [];
+    for (let k = 0; k < 5; k++) {
+      const w = 34 - k * 6;
+      steps.push({ x: TX, y: ty + 2 + k * 4, z: TZ, sx: w, sy: 4, sz: w, rot: 0.3 });
+    }
+    for (let k = 0; k < 14; k++) {
+      const a = (k / 14) * Math.PI * 2, d = 30 + rnd() * 16;
+      const px = TX + Math.cos(a) * d, pz = TZ + Math.sin(a) * d;
+      if (roadDist(px, pz) < 16) continue;
+      const hgt = 3 + rnd() * 6;
+      pillars.push({ x: px, y: hAt(px, pz) + hgt / 2, z: pz, sx: 2, sy: hgt, sz: 2, rot: rnd() * 3 });
+    }
+    for (let k = 0; k < 40; k++) {
+      const a = rnd() * Math.PI * 2, d = 24 + rnd() * 60;
+      const px = TX + Math.cos(a) * d, pz = TZ + Math.sin(a) * d;
+      if (roadDist(px, pz) < 15) continue;
+      blocks.push({ x: px, y: hAt(px, pz) + 0.8, z: pz, sx: 2 + rnd() * 3, sy: 1.4, sz: 2 + rnd() * 3, rot: rnd() * 3 });
+    }
+    group.add(instanced(box, stoneOld, steps, true));
+    group.add(instanced(box, stoneOld, pillars, true));
+    group.add(instanced(box, stoneOld, blocks, true));
+    glows.push({ x: TX, y: ty + 23, z: TZ, size: 5, color: warm, alpha: 0.6 });
+
+    // vodopád ze skály do tůně u cesty
+    const WX = 40, WZ = -300;
+    const wy = hAt(WX, WZ);
+    const fallMat = new THREE.MeshStandardMaterial({ color: 0xcfe6ee, roughness: 0.25, transparent: true, opacity: 0.65, side: THREE.DoubleSide });
+    const fall = new THREE.Mesh(new THREE.PlaneGeometry(13, 34), fallMat);
+    fall.position.set(WX, wy + 6, WZ);
+    group.add(fall);
+    const pool = new THREE.Mesh(new THREE.CircleGeometry(17, 20).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x3f9fae, roughness: 0.15, metalness: 0.4 }));
+    pool.position.set(WX, wy - 10.4, WZ + 12);
+    group.add(pool);
+    for (let k = 0; k < 8; k++) {
+      glows.push({ x: WX + (rnd() - 0.5) * 14, y: wy - 10 + rnd() * 5, z: WZ + 8 + rnd() * 8, size: 10, color: new THREE.Color(1.6, 1.9, 2), alpha: 0.2 });
+    }
+  }
+
+  // ---------------------------------------------------------------- přístav
+  {
+    for (let i = 0; i < tr.n; i += 9) {
+      const x = tr.x[i], z = tr.z[i];
+      if (z < 410 || z > 455 || x < -150 || x > 330) continue;
+      const bollard = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.5, 1.1, 8), metal);
+      bollard.position.set(x + tr.nx[i] * (tr.wallDist + 4), tr.y[i] + 0.5, z + tr.nz[i] * (tr.wallDist + 4));
+      group.add(bollard);
+    }
+    const crane = new THREE.Group();
+    crane.position.set(120, hAt(120, 480), 480);
+    const legs: Inst[] = [];
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) legs.push({ x: sx * 7, y: 11, z: sz * 7, sx: 1.2, sy: 22, sz: 1.2, rot: 0 });
+    crane.add(instanced(box, rust, legs, true));
+    const boom = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.2, 54), rust);
+    boom.position.set(0, 23.5, 12);
+    crane.add(boom);
+    const cab = new THREE.Mesh(new THREE.BoxGeometry(5, 4, 6), metal);
+    cab.position.set(0, 21, -6);
+    crane.add(cab);
+    group.add(crane);
+    glows.push({ x: 120, y: hAt(120, 480) + 26, z: 480, size: 3, color: new THREE.Color(2.8, 0.5, 0.4) });
+
+    const contCols = [0xc0442e, 0x2f6fa8, 0x3f8d4e, 0xd8a33a];
+    const contMats = contCols.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85, metalness: 0.15 }));
+    const conts: Inst[][] = contMats.map(() => []);
+    for (let k = 0; k < 160; k++) {
+      const x = -40 + rnd() * 320, z = 452 + rnd() * 46;
+      if (roadDist(x, z) < 16 || hAt(x, z) < 1.5) continue;
+      const lvl = rnd() < 0.4 ? 1 : 0;
+      conts[k % contMats.length].push({ x, y: hAt(x, z) + 1.4 + lvl * 2.8, z, sx: 12, sy: 2.7, sz: 2.6, rot: rnd() < 0.5 ? 0 : 1.57 });
+    }
+    conts.forEach((list, i) => list.length && group.add(instanced(box, contMats[i], list, true)));
+
+    // rybářské lodě v zátoce
+    for (let k = 0; k < 6; k++) {
+      const bx = -40 + k * 62 + rnd() * 20, bz = 530 + rnd() * 50;
+      if (hAt(bx, bz) > -1) continue;
+      const boat = new THREE.Group();
+      const hull = new THREE.Mesh(new THREE.BoxGeometry(18, 4, 6), k % 2 ? wood : new THREE.MeshStandardMaterial({ color: 0xdedad0, roughness: 0.8 }));
+      const house = new THREE.Mesh(new THREE.BoxGeometry(5, 3.4, 4.4), thatch);
+      house.position.set(-3, 3.6, 0);
+      const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.25, 13, 6), darkWood);
+      mast.position.set(3, 8, 0);
+      boat.add(hull, house, mast);
+      boat.position.set(bx, 0.6, bz);
+      boat.rotation.y = rnd() * 0.6 - 0.3;
+      group.add(boat);
+      glows.push({ x: bx + 3, y: 13, z: bz, size: 2.4, color: new THREE.Color(2.6, 2.2, 1.4), alpha: 0.8 });
+    }
+  }
+
+  // ---------------------------------------------------------------- sopka: sloup dýmu a pára z průduchů
+  const plume = new THREE.Group();
+  {
+    const smokeMat = new THREE.MeshStandardMaterial({ color: 0x8b847d, roughness: 1, transparent: true, opacity: 0.15, flatShading: true, depthWrite: false });
+    for (let k = 0; k < 26; k++) {
+      const t = k / 26;
+      const puff = new THREE.Mesh(new THREE.IcosahedronGeometry(14 + t * 70, 1), smokeMat);
+      puff.position.set(VCX + (rnd() - 0.5) * 120 * t, LAVA + 24 + t * 230, VCZ + (rnd() - 0.5) * 120 * t);
+      plume.add(puff);
+    }
+    group.add(plume);
+    const steamMat = new THREE.MeshBasicMaterial({ color: 0xd8d2c8, transparent: true, opacity: 0.1, depthWrite: false });
+    for (let k = 0; k < 16; k++) {
+      const a = rnd() * Math.PI * 2, d = 190 + rnd() * 170;
+      const sx2 = VCX + Math.cos(a) * d, sz2 = VCZ + Math.sin(a) * d;
+      if (roadDist(sx2, sz2) < 14) continue;
+      const col = new THREE.Mesh(new THREE.ConeGeometry(2.6, 20, 8, 1, true), steamMat);
+      col.position.set(sx2, hAt(sx2, sz2) + 10, sz2);
+      group.add(col);
+    }
+  }
+
+  group.add(makeGlowPoints(glows));
+
+  // ---------------------------------------------------------------- animace
+  const beaconPivot = group.children.find((c) => c.name === 'beacon') as THREE.Group | undefined;
+  return (t: number) => {
+    sea.position.y = SEA + Math.sin(t * 0.6) * 0.18;
+    lavaMat.emissiveIntensity = 0.55 + Math.sin(t * 1.7) * 0.16;
+    channelMat.emissiveIntensity = 0.5 + Math.sin(t * 2.3 + 1) * 0.18;
+    plume.children.forEach((c, i) => {
+      const o = c as THREE.Mesh;
+      o.position.y += 0.11 + i * 0.008;
+      o.position.x += 0.08 + i * 0.014;
+      if (o.position.y > LAVA + 270) { o.position.y = LAVA + 24; o.position.x = VCX + (rnd() - 0.5) * 30; }
+    });
+    if (beaconPivot) beaconPivot.rotation.y = t * 0.6;
+  };
+}
+
+
 function addSupports(group: THREE.Group, tr: Track) {
+  // Na tratích s terénem silnice kopíruje krajinu – most na pilířích by ji jen zakryl
+  // (a nad roklí u skoku je prázdno naschvál).
+  if (tr.def.terrain) return;
   let raised = false;
   for (let i = 0; i < tr.n; i += 3) if (tr.y[i] > 0.8) { raised = true; break; }
   if (!raised) return;
@@ -1078,7 +1580,11 @@ export function buildWorld(tr: Track): World {
   const open = !!tr.def.open; // otevřený plac: bez svodidel a scenérie, zem jde do nekonečna
   const theme = open ? PAD_THEME : THEMES[themeId];
   const group = new THREE.Group();
+  let camX = 0, camZ = 0; // poslední pozice kamery (popel a vlny se podle ní posouvají)
   const rnd = mulberry(tr.def.id.length * 977 + tr.n);
+  // terén (když ho trať má) – stejná data, ze kterých počítá fyzika
+  const tdef = tr.def.terrain ? TERRAINS[tr.def.terrain] : undefined;
+  const field = tdef ? buildTerrainField(tr, tdef) : null;
 
   // obloha + světla
   const sky = makeSky(theme, open);
@@ -1116,7 +1622,8 @@ export function buildWorld(tr: Track): World {
   if (!open) {
     const shoulder = (tr.wallDist - tr.halfWidth) / (2 * tr.wallDist);
     const roadMat = new THREE.MeshStandardMaterial({ map: roadTexture(themeId, shoulder, tr.def.lanes), roughness: themeId === 'city' ? 0.55 : 0.85, metalness: themeId === 'city' ? 0.25 : 0.0 });
-    const road = new THREE.Mesh(strip(tr, tr.wallDist, 0, -tr.wallDist, 0, 12), roadMat);
+    // Ve volném úseku asfalt prostě dojde – pás se zúží do ztracena a dál je jen terén.
+    const road = new THREE.Mesh(strip(tr, tr.wallDist, 0, -tr.wallDist, 0, 12, false, (i) => 1 - tr.wild[i]), roadMat);
     road.receiveShadow = true;
     group.add(road);
     addSupports(group, tr);
@@ -1126,9 +1633,11 @@ export function buildWorld(tr: Track): World {
   const wd = tr.wallDist;
   const neon: { m: THREE.MeshBasicMaterial; c: THREE.Color }[] = [];
   if (!open) {
+    // ve volném úseku svodidla mizí (hranici tam dělá moře, láva a skály)
+    const sw = (i: number) => 1 - tr.wild[i];
     const wallGeo = mergeGeometries([
-      strip(tr, wd, 0, wd + 0.16, 1.05, 8, true), strip(tr, wd + 0.16, 1.05, wd + 0.56, 1.05, 8, true), strip(tr, wd + 0.56, 1.05, wd + 0.72, 0, 8, true),
-      strip(tr, -wd, 0, -wd - 0.16, 1.05, 8, true), strip(tr, -wd - 0.16, 1.05, -wd - 0.56, 1.05, 8, true), strip(tr, -wd - 0.56, 1.05, -wd - 0.72, 0, 8, true),
+      strip(tr, wd, 0, wd + 0.16, 1.05, 8, true, sw), strip(tr, wd + 0.16, 1.05, wd + 0.56, 1.05, 8, true, sw), strip(tr, wd + 0.56, 1.05, wd + 0.72, 0, 8, true, sw),
+      strip(tr, -wd, 0, -wd - 0.16, 1.05, 8, true, sw), strip(tr, -wd - 0.16, 1.05, -wd - 0.56, 1.05, 8, true, sw), strip(tr, -wd - 0.56, 1.05, -wd - 0.72, 0, 8, true, sw),
     ])!;
     const wall = new THREE.Mesh(wallGeo, new THREE.MeshStandardMaterial({ map: wallTexture(themeId), roughness: 0.9, side: THREE.DoubleSide }));
     wall.castShadow = true;
@@ -1185,16 +1694,21 @@ export function buildWorld(tr: Track): World {
   gate.add(checker);
   group.add(gate);
 
-  // scenérie (na otevřeném placu žádná – holá plocha a jednoduchá obloha nic nezatěžují)
+  // scenérie (na otevřeném placu žádná – holá plocha a jednoduchá obloha nic nezatěžují).
+  // Téma si může vrátit funkci, která se volá každý snímek (maják, láva, moře).
+  let themeTick: ((time: number, camX: number, camZ: number) => void) | null = null;
   if (open) { /* nic */ }
   else if (themeId === 'desert') { addDesert(group, tr, rnd); addClouds(group, tr, rnd, 0xffc0a0); }
   else if (themeId === 'forest') { addForest(group, tr, rnd); addClouds(group, tr, rnd, 0xffffff); }
   else if (themeId === 'airport') { addAirport(group, tr, rnd); }
+  else if (themeId === 'island' && field) { themeTick = addIsland(group, tr, rnd, ground, field); addClouds(group, tr, rnd, 0xfff1dc); }
   else { addCity(group, tr, rnd); }
 
   return {
     group, theme, sun, sky,
     follow(x: number, z: number) {
+      camX = x;
+      camZ = z;
       if (!open) return;
       ground.position.x = Math.round(x / GTILE) * GTILE;
       ground.position.z = Math.round(z / GTILE) * GTILE;
@@ -1205,6 +1719,7 @@ export function buildWorld(tr: Track): World {
         const k = 0.85 + 0.15 * Math.sin(time * 3 + i * 2);
         n.m.color.copy(n.c).multiplyScalar(k);
       });
+      themeTick?.(time, camX, camZ);
     },
     dispose() {
       group.traverse((o) => {

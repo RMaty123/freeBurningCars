@@ -211,6 +211,22 @@ export class Effects {
     p.drag = 1.2; p.a = 0.28;
   }
 
+  /**
+   * Prach nebo sprška zpod kol. Barvu dává povrch – písek sype žlutý mrak,
+   * mělčina stříká bílou vodu, vychladlá láva šedočerný popel.
+   */
+  surfaceSpray(x: number, z: number, vx: number, vz: number, baseY: number, r: number, g: number, b: number, wet: boolean) {
+    const p = this.smoke.spawn();
+    p.life = p.max = wet ? rr(0.3, 0.55) : rr(0.5, 1.0);
+    p.x = x + rr(-0.3, 0.3); p.y = baseY + 0.2; p.z = z + rr(-0.3, 0.3);
+    p.vx = vx * (wet ? 0.3 : 0.12) + rr(-1, 1);
+    p.vy = wet ? rr(1.6, 3.4) : rr(0.5, 1.6);
+    p.vz = vz * (wet ? 0.3 : 0.12) + rr(-1, 1);
+    p.s0 = wet ? 0.3 : 0.6; p.s1 = wet ? rr(0.8, 1.5) : rr(1.7, 2.8);
+    p.r = r; p.g = g; p.b = b; p.r1 = r; p.g1 = g; p.b1 = b;
+    p.drag = wet ? 2.6 : 1.4; p.a = wet ? 0.3 : 0.22;
+  }
+
   /** Kouř (a při velkém poškození oheň) z motoru. */
   damageSmoke(x: number, y: number, z: number, vx: number, vz: number, severe: boolean) {
     this.puff(x + rr(-0.2, 0.2), y, z + rr(-0.2, 0.2), vx * 0.3 + rr(-0.5, 0.5), rr(1.5, 3), vz * 0.3 + rr(-0.5, 0.5), rr(1.0, 1.7), rr(0.6, 1.1), severe ? rr(0.04, 0.12) : rr(0.25, 0.4), severe ? 0.7 : 0.45);
@@ -220,6 +236,12 @@ export class Effects {
   wreckFire(x: number, y: number, z: number) {
     this.fire(x + rr(-0.8, 0.8), y, z + rr(-0.8, 0.8), rr(-0.5, 0.5), rr(2, 4.5), rr(-0.5, 0.5), rr(1.4, 2.6), rr(0.35, 0.7));
     if (R() < 0.5) this.puff(x + rr(-0.6, 0.6), y + 1, z + rr(-0.6, 0.6), rr(-0.5, 0.5), rr(2.5, 5), rr(-0.5, 0.5), rr(2, 3.4), rr(1.2, 2.2), rr(0.03, 0.1), 0.7);
+  }
+
+  /** Ohnivá stopa za padající sopečnou pumou. */
+  bombTrail(x: number, y: number, z: number) {
+    this.fire(x + rr(-0.8, 0.8), y, z + rr(-0.8, 0.8), rr(-1, 1), rr(1, 3), rr(-1, 1), rr(1.4, 2.4), rr(0.3, 0.6));
+    if (R() < 0.5) this.puff(x, y + 1, z, rr(-0.6, 0.6), rr(1, 2.4), rr(-0.6, 0.6), 2.2, 3.4, 0.22, 0.5);
   }
 
   /** Plamen z výfuku při nitru. */

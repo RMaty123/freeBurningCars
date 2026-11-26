@@ -6,7 +6,32 @@
  * Auta si pamatují index nejbližšího vzorku, z toho se počítá pořadí, kola i náraz do svodidel.
  */
 
-export type ThemeId = 'desert' | 'city' | 'forest' | 'airport';
+import type { SurfaceId } from './terrain';
+
+export type ThemeId = 'desert' | 'city' | 'forest' | 'airport' | 'island';
+
+/**
+ * Úsek, kde končí asfalt i svodidla a jede se po terénu (pláž, lávové pole).
+ * `from`/`to` jsou metry po trati od startu, `width` je šířka koridoru, ve kterém se
+ * ještě dá jezdit – skutečnou hranici ale většinou udělá sama krajina (moře, láva, skály).
+ */
+export interface WildZone {
+  from: number;
+  to: number;
+  width: number;
+  surface: SurfaceId;
+}
+
+/** Nebezpečí svázané s tratí – zatím jen pumy ze sopky nad daným úsekem. */
+export interface Hazard {
+  kind: 'volcano';
+  /** úsek trati (m), na který padají pumy */
+  from: number;
+  to: number;
+  /** jak často erupce přijde a jak dlouho trvá (s) */
+  every: number;
+  length: number;
+}
 
 export interface TrackDef {
   id: string;
@@ -25,6 +50,12 @@ export interface TrackDef {
   open?: boolean;
   /** řídicí body [x, z] v metrech; křivka se uzavírá sama */
   points: [number, number][];
+  /** terén pod tratí (klíč do content/terrains.ts); když chybí, je svět placatý */
+  terrain?: string;
+  /** úseky bez asfaltu a bez svodidel */
+  wild?: WildZone[];
+  /** nebezpečí trati */
+  hazard?: Hazard;
   /**
    * Výška řídicích bodů v metrech (stejný počet jako `points`). Když chybí, je trať rovná.
    * Mezi body se výška vyhladí stejnou Catmull-Rom křivkou jako půdorys, takže rampy
@@ -58,9 +89,20 @@ export interface Track {
   halfWidth: number;
   /** vzdálenost svodidel od středu */
   wallDist: number;
+  /** 0 = normální silnice se svodidly, 1 = volný terén (mezi tím se to plynule mění) */
+  wild: Float32Array;
+  /** poloviční šířka koridoru, ve kterém se dá jezdit (m) */
+  corridor: Float32Array;
+  /** povrch vozovky v daném vzorku */
+  surf: SurfaceId[];
 }
 
+/** jak dlouhý je náběh a doběh volného úseku (m) – ať asfalt nekončí useknutý */
+export const WILD_RAMP = 34;
+
 const STEP = 2;
+
+const smoothK = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 
 function catmull(p0: number, p1: number, p2: number, p3: number, t: number): number {
   const t2 = t * t, t3 = t2 * t;
@@ -145,7 +187,30 @@ export function buildTrack(def: TrackDef): Track {
     grade[i] = s / 5;
   }
   const halfWidth = def.width / 2;
-  return { def, n, step, length, x, z, y, grade, tx, tz, nx, nz, curv, halfWidth, wallDist: halfWidth + 1.6 };
+  const wallDist = halfWidth + 1.6;
+  // 5) volné úseky: kde končí asfalt, kde mizí svodidla a kam až se smí jezdit
+  const wild = new Float32Array(n);
+  const corridor = new Float32Array(n);
+  const surf: SurfaceId[] = new Array(n).fill('road');
+  for (let i = 0; i < n; i++) corridor[i] = wallDist;
+  for (const w of def.wild ?? []) {
+    for (let i = 0; i < n; i++) {
+      const d = i * step;
+      // jak hluboko je vzorek v zóně (kladné) nebo jak daleko před ní (záporné); trať je kruh
+      const ring = (a: number, b: number) => {
+        const raw = Math.abs(a - b);
+        return Math.min(raw, length - raw);
+      };
+      const inside = d >= w.from && d <= w.to;
+      const edge = inside ? Math.min(d - w.from, w.to - d) : -Math.min(ring(d, w.from), ring(d, w.to));
+      const k = edge >= WILD_RAMP ? 1 : edge <= -WILD_RAMP ? 0 : smoothK((edge + WILD_RAMP) / (2 * WILD_RAMP));
+      if (k <= wild[i]) continue;
+      wild[i] = k;
+      corridor[i] = wallDist + (w.width / 2 - wallDist) * k;
+      if (k > 0.5) surf[i] = w.surface;
+    }
+  }
+  return { def, n, step, length, x, z, y, grade, tx, tz, nx, nz, curv, halfWidth, wallDist, wild, corridor, surf };
 }
 
 /**

@@ -139,6 +139,38 @@ Okolí má vlastní letištní siluetu, aby se Ghost Runway nepletla s Neon City
 
 Převýšení je opět čistě data: v definici trati je pole `elevation` se stejně dlouhým seznamem výšek, jako má `points`. Když chybí, je trať rovná. Výška se mezi body vyhladí stejnou Catmull-Rom křivkou jako půdorys, takže rampy nemají zlomy; vozovka, svodidla, pilíře, kamery, střely, miny i efekty si výšku berou z trati. Do kopce auto ztrácí, z kopce se rozjíždí a na hraně můstku se odlepí – o délce letu rozhoduje sklon, po kterém na hranu vyjelo. Po dopadu se zvedne prach a zatřese kamerou. Geometrii všech tratí (délku, výšky, sklony a nejmenší vzdálenost protisměrných úseků) vypíše `npm run check:tracks`.
 
+### Cinder Bay – terén místo vozovky
+
+**Cinder Bay** je sopečný ostrov a je to první trať, kde většinu zážitku dělá krajina, ne asfalt. Výšky trati nejsou psané ručně: počítají se z terénu, takže silnice leží na svahu, a ne na náspu. Dvě části trati vozovku nemají vůbec.
+
+| Úsek | Co tě tam čeká |
+|---|---|
+| Pláž (120–660 m) | Žádný asfalt, 70 m široký pás písku. Vlevo příboj, vpravo duny. V písku stojí balvany, sudy a vytažené loďky, na mělčině dřevěné vlnolamy. |
+| Rybářská vesnice | Úzká ulice mezi domky na kůlech, nad hlavou girlandy světel. |
+| Džungle | Stoupání hustým porostem kolem chrámových ruin a vodopádu. |
+| Okraj kaldery (77–95 m) | Jízda po hraně, lávové jezero asi 35 m pod tebou. Sem padají sopečné pumy. |
+| Lávové pole (1960–2215 m) | Zase bez svodidel: vychladlá černá láva, žhnoucí praskliny, val a za ním **rokle plná lávy**, kterou musíš přeletět. |
+| Přístav a jižní pláž | Molo s jeřábem a kontejnery, zátoka s loděmi, vrak lodi v příboji a návrat na start. |
+
+**Povrchy.** Auto ví, po čem jede, a podle toho se chová (`game/terrain.ts`):
+
+| Povrch | Přilnavost | Nejvyšší rychlost | Valivý odpor |
+|---|---|---|---|
+| asfalt | 100 % | 100 % | – |
+| mokrý písek u vody | 88 % | 82 % | střední |
+| písek | 62 % | 74 % | velký |
+| vychladlá láva | 82 % | 90 % | malý, ale hrbolatá |
+| tráva | 56 % | 64 % | velký |
+| moře / láva | jízda na pár vteřin, pak je po autě | | |
+
+Z toho plyne hlavní rozhodnutí na pláži: **u vody je písek udusaný a jede se po něm skoro o desetinu rychleji** než po sypkém uprostřed. Kdo si troufne blíž k příboji, získá – kdo to přežene, skončí v moři. AI jezdí opatrněji a drží se dál od vody, takže tahle stopa je výhoda pro člověka.
+
+**Pevné překážky.** Balvany, keře, sudy a bedny ve volných úsecích nejsou kulisa: jsou v jednom seznamu, ze kterého se staví modely i fyzika. Do balvanu se auto odrazí a přijde o život, keřem jen prorazí a ztratí rychlost.
+
+**Sopka.** Zhruba každých 38 s se sopka probudí a asi 13 s hází kameny na úsek od džungle po lávové pole. Každá puma se nejdřív ohlásí **žhnoucím kroužkem na zemi** – čím blíž je dopad, tím rychleji bliká a tím menší je. Dopad ubere život a odhodí auto.
+
+**Jak si přidat vlastní terén.** Výšky trati se po každé změně krajiny přepočítají příkazem `npm run gen:elev` (výpis se zkopíruje do pole `elevation`). Terén sám je čistá matematika v `game/content/terrains.ts`: funkce výšky, funkce povrchu, barva vrcholů a generátor překážek. Trať na něj ukáže klíčem `terrain`, volné úseky vypíše v `wild` a sopku zapne v `hazard`. Vykreslování (`render/terrain.ts`) i simulace čtou stejné výškové pole, takže se obraz a fyzika nemůžou rozejít.
+
 ### Primární zbraně (FIRE 1)
 
 Po výběru auta přijde **výběr zbraně** – na telefonu mřížka s náhledy, na obrazovce model zbraně a její ukazatele. Zbraň si vybírá každý hráč zvlášť, boti ji dostanou na střídačku.
@@ -255,13 +287,16 @@ client/src/game/             čistá herní logika bez grafiky
     content/cars.ts          DATA: seznam aut (sem se přidávají nová)
     content/guns.ts          DATA: seznam zbraní FIRE 1 (sem se přidávají nové)
     content/secondaries.ts   DATA: seznam zbraní FIRE 2 (rakety, miny)
+    content/terrains.ts      DATA: krajina pod tratí (výška, povrchy, překážky)
     cars.ts                  typy pro auta, paleta barev
     guns.ts                  typy pro zbraně FIRE 1 (+ pravidla paprsku)
     secondary.ts             typy pro zbraně FIRE 2
-    track.ts                 geometrie trati (křivka, vzorky, nejbližší bod)
+    track.ts                 geometrie trati (křivka, vzorky, volné úseky)
+    terrain.ts               výškové pole a povrchy – sdílené s vykreslováním
     sim.ts                   fyzika, zbraně, bedny, kola, pořadí
     ai.ts                    AI soupeři
 client/src/render/           Three.js (svět, modely aut, částice, textury, kamery, split-screen)
+    terrain.ts               síť terénu z výškového pole
     gunModel.ts              procedurální modely zbraní FIRE 1 do nabídky
     secModel.ts              modely rakety, miny a míčků (nabídka i to, co leží na trati)
     showroom.ts              garáž pro výběr aut i zbraní + náhledy pro telefon
@@ -332,6 +367,7 @@ Ovladač → server → obrazovka → simulace. Na každém kroku se škrtalo, c
 | `npm run dev` | vývojový server (Vite, změny v kódu se projeví hned) |
 | `npm run test:sim` | odjede závody AI se všemi auty na všech tratích bez grafiky a zkontroluje, že dojedou |
 | `npm run check:tracks` | vypíše délku, výšky, největší sklon a nejmenší vzdálenost úseků všech tratí |
+| `npm run gen:elev` | přepočítá výšky trati Cinder Bay z terénu (po změně tvaru ostrova) |
 | `npm run typecheck` | kontrola typů TypeScriptu |
 | `npm run build` + `npm run prod` | sestavení do `dist/` a spuštění bez Vite |
 
