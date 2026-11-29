@@ -70,12 +70,28 @@ export interface Screen {
 const ATTACK_SECS = SECONDARIES.filter((s) => !s.self);
 const SUPPORT_SECS = SECONDARIES.filter((s) => s.self);
 
+/**
+ * Přezdívka hráče na klávesnici. Drží se v prohlížeči, ať se nemusí psát pokaždé znovu –
+ * telefon si jméno řekne při připojení, PC ho jinak nemá odkud vzít.
+ */
+const NAME_KEY = 'fbc-name';
+
+function loadName(): string {
+  try { return localStorage.getItem(NAME_KEY) ?? ''; } catch { return ''; }
+}
+
+export function saveName(name: string) {
+  try {
+    if (name) localStorage.setItem(NAME_KEY, name); else localStorage.removeItem(NAME_KEY);
+  } catch { /* vypnuté úložiště nevadí, jméno vydrží aspoň do konce sezení */ }
+}
+
 export class App {
   readonly view: GameView;
   readonly hud = new Hud();
   readonly audio = new GameAudio();
   readonly session: Session;
-  readonly settings = { trackIdx: 0, laps: 3, diff: 1, bots: TOTAL_CARS - 1, tilt: false, cheats: false };
+  readonly settings = { trackIdx: 0, laps: 3, diff: 1, bots: TOTAL_CARS - 1, tilt: false, cheats: false, kbdName: loadName() };
   /** právě běžící simulace (závod, nebo ukázka AI na pozadí menu) */
   sim: Sim | null = null;
   phase: Phase = 'lobby';

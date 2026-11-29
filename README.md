@@ -29,7 +29,7 @@ Pak na PC otevři **http://localhost:3000** (Chrome nebo Edge).
 4. **Výběr auta** → každý hráč má na obrazovce vlastní panel s 3D autem a jeho staty. Na telefonu ťukneš na auto v nabídce a pak ho musíš **POTVRDIT** (ZMĚNIT AUTO potvrzení zruší). Až mají potvrzeno všichni, začne závod.
 5. Po závodě se hra vrací na výběr tratě.
 
-Bez telefonu: **ENTER** přidá hráče na klávesnici, další **ENTER** otevře výběr tratě a pak výběr auta (všude ←/→, ENTER potvrdí, ESC zpět).
+Bez telefonu: **ENTER** přidá hráče na klávesnici, další **ENTER** otevře výběr tratě a pak výběr auta (všude ←/→, ENTER potvrdí, ESC zpět). Klávesou **N** si hráč na klávesnici nastaví **přezdívku** – uloží se do prohlížeče, takže příště se už psát nemusí.
 
 ### Adresa v QR kódu a přepínání sítí
 
@@ -119,7 +119,7 @@ V lobby navíc: `L` kola, `B` počet AI, `O` obtížnost, `T` typ hry (tlačítk
 
 Levá ruka tak drží celé ovládání na **Q W A S D** – palec má volný mezerník jako druhou možnost pro střelbu.
 
-**V lobby (klávesnice na PC):** `L` počet kol · `B` počet AI soupeřů · `O` obtížnost AI · `G` kvalita grafiky · `M` zvuk
+**V lobby (klávesnice na PC):** `N` přezdívka · `L` počet kol · `B` počet AI soupeřů · `O` obtížnost AI · `G` kvalita grafiky · `M` zvuk
 
 Počet AI soupeřů jde nastavit od 0 (pak jedou jen připojení hráči) až po tolik, kolik se jich vejde vedle hráčů do osmi aut – na telefonu prvního hráče tlačítky − / + u **SOUPEŘI (AI)**, na PC klávesou `B`. Když se připojí další hráč a místo už není, počet AI se sám sníží.
 
@@ -259,6 +259,7 @@ Co se změní:
 
 * **Výběr auta** ukáže u těchhle vozů odznak **2× FIRE 2**.
 * **Výběr zbraně FIRE 2** si vyžádá dvě: na telefonu se ťukáním přidávají a ubírají (třetí ťuknutí vymění tu starší), na PC jezdí šipky kurzorem a `MEZERNÍK` zbraň přidá nebo ubere. Potvrdit jde až s oběma.
+* Na PC je u těchhle aut výběr přestavěný, ať je na první pohled jasné, co se vybírá: nadpis říká **VYBER DVĚ ZBRANĚ**, pod modelem jsou **dvě políčka – LEVÁ PŮLKA a PRAVÁ PŮLKA** (přesně jak sedí na tlačítku FIRE 2 na telefonu) a pod nimi **pásek s celou nabídkou**. Vybrané zbraně v něm svítí a nesou značku `L` / `P`, kurzor má bílý rámeček se šipkou.
 * **Tlačítko FIRE 2 na telefonu se rozdělí na dvě půlky** – vlevo první zbraň, vpravo druhá, každá s vlastním počitadlem nábojů. Platí to v obou rozloženích padu (tlačítka i náklon) a rozsvěcí se vždycky jen ta půlka, kterou držíš.
 * **Na klávesnici** je druhá zbraň na `R` (první zůstává na `E` / `F`).
 * **HUD na PC** přidá druhou ikonu s počitadlem nad tu první.

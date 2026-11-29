@@ -352,3 +352,37 @@ kbd {
 
 /* zapnuté cheaty v menu svítí, ať je na první pohled jasné, že se nehraje načisto */
 .opt b.on { color: #7cffa8; }
+
+/* ---------- přezdívka hráče na klávesnici (lobby, klávesa N) */
+.name-ask { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.72); z-index: 40; }
+.name-ask[hidden] { display: none; }
+.name-box { background: #15171c; border: 2px solid #ffb300; border-radius: 1.4vh; padding: 3vh 4vh; text-align: center; box-shadow: 0 2vh 6vh rgba(0, 0, 0, 0.7); }
+.name-box h3 { margin: 0 0 1.6vh; font-family: var(--display); font-style: italic; font-size: 4vh; letter-spacing: 0.08em; color: #ffb300; }
+.name-box input { width: 30vh; padding: 1.2vh 1.6vh; font-family: var(--wide); font-size: 3.4vh; text-align: center; text-transform: uppercase; letter-spacing: 0.1em; background: #0c0d11; color: #fff; border: 2px solid #3a3f47; border-radius: 0.8vh; outline: none; }
+.name-box input:focus { border-color: #ffb300; }
+.name-box p { margin: 1.6vh 0 0; font-size: 2vh; color: #9aa0aa; }
+
+/* ---------- výběr dvou zbraní FIRE 2 (šrot: RUST BOX, BUBBLE, SCRAPPER) */
+.ws-slots { display: flex; gap: calc(var(--u) * 1); margin-bottom: calc(var(--u) * 1); }
+.ws-slot {
+  flex: 1; min-width: 0; text-align: center; padding: calc(var(--u) * 0.6) calc(var(--u) * 0.8);
+  background: rgba(0, 0, 0, 0.55); border: 2px solid var(--pc); border-radius: calc(var(--u) * 0.8);
+}
+.ws-slot em { display: block; font-style: normal; font-size: calc(var(--u) * 1.6); letter-spacing: 0.12em; color: #9aa0aa; }
+.ws-slot b { display: block; font-size: calc(var(--u) * 2.4); letter-spacing: 0.04em; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ws-slot.empty { border-style: dashed; border-color: #5a6068; }
+.ws-slot.empty b { color: #6f757d; }
+/* pásek s celou nabídkou: vybrané svítí, kurzor má rámeček */
+.ws-strip { display: flex; flex-wrap: wrap; justify-content: center; gap: calc(var(--u) * 0.5); margin-bottom: calc(var(--u) * 1); }
+.ws-chip {
+  padding: calc(var(--u) * 0.3) calc(var(--u) * 0.9); border-radius: calc(var(--u) * 0.6);
+  background: rgba(0, 0, 0, 0.55); border: 2px solid transparent;
+  font-size: calc(var(--u) * 1.8); letter-spacing: 0.06em; color: #9aa0aa;
+}
+.ws-chip.on { background: var(--pc); color: #0c0d11; font-weight: 800; }
+.ws-chip.cur { border-color: #fff; color: #fff; box-shadow: 0 0 0 calc(var(--u) * 0.3) rgba(255, 255, 255, 0.35); }
+.ws-chip.cur::before { content: '▸ '; color: #fff; }
+.ws-chip.on.cur { color: #0c0d11; }
+.ws-chip.on.cur::before { color: #0c0d11; }
+.ws-chip i { font-style: normal; margin-right: 0.4em; opacity: 0.75; }
+.cs-panel.two .cs-car { color: #ffb300; }

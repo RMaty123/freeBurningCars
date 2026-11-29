@@ -38,7 +38,7 @@
       <div class="card players">
         <h2>2 · HRÁČI</h2>
         <ul id="slots"></ul>
-        <p class="hint kbd">Bez telefonu: <kbd>ENTER</kbd> · <kbd>A</kbd><kbd>D</kbd> zatáčení · <kbd>S</kbd> brzda · <kbd>Q</kbd> střelba · <kbd>W</kbd> drift · <kbd>E</kbd> raketa / mina · <kbd>X</kbd> motor (plac / cheaty) · <kbd>Y</kbd> pomocné brzdy (cheaty, za jízdy)</p>
+        <p class="hint kbd">Bez telefonu: <kbd>ENTER</kbd> · <kbd>N</kbd> přezdívka · <kbd>A</kbd><kbd>D</kbd> zatáčení · <kbd>S</kbd> brzda · <kbd>Q</kbd> střelba · <kbd>W</kbd> drift · <kbd>E</kbd> zbraň FIRE 2 · <kbd>R</kbd> druhá zbraň FIRE 2 · <kbd>X</kbd> motor (plac / cheaty) · <kbd>Y</kbd> pomocné brzdy (cheaty, za jízdy)</p>
       </div>
 
       <div class="card race">
@@ -48,6 +48,14 @@
         <div class="opt"><span>ZATÁČENÍ</span><b id="steer-mode">tlačítka</b><small><kbd>T</kbd> změnit (jen tady) · náklon = telefon na šířku a naklání se jako volant</small></div>
         <div class="opt"><span>CHEATY</span><b id="cheats">vypnuté</b><small><kbd>C</kbd> změnit · motor START/STOP všude + povolí pomocné brzdy za jízdy (<kbd>Y</kbd> / tlačítko na padu)</small></div>
         <div id="start-hint" class="start-hint">Čekám na hráče…</div>
+      </div>
+    </div>
+    <!-- přezdívka hráče na klávesnici: otevře se klávesou N -->
+    <div id="name-ask" class="name-ask" hidden>
+      <div class="name-box">
+        <h3>PŘEZDÍVKA</h3>
+        <input id="name-input" maxlength="12" autocomplete="off" spellcheck="false" placeholder="HRÁČ 1" />
+        <p><kbd>ENTER</kbd> potvrdit · <kbd>ESC</kbd> zrušit</p>
       </div>
     </div>
     <footer><span id="fs-hint">⛶ klikni nebo stiskni klávesu → celá obrazovka · </span><kbd>G</kbd> kvalita grafiky · <kbd>M</kbd> zvuk · <kbd>ESC</kbd> zpět / ukončit závod</footer>

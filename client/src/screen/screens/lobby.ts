@@ -4,7 +4,7 @@
  */
 import { PLAYER_COLORS, hexCss } from '../../game/cars';
 import type { CtrlMsg } from '../../shared/protocol';
-import { $, App, DIFFS, MAX_BOTS, MAX_CARS, Screen, esc } from '../app';
+import { $, App, DIFFS, MAX_BOTS, MAX_CARS, Screen, esc, saveName } from '../app';
 import { KBD, MAX_PLAYERS, NetOption, Player, RoomInfo } from '../session';
 
 /** jak dlouho běží jedna trať jako kulisa na úvodní obrazovce (s); 0 = nestřídat */
@@ -19,6 +19,8 @@ export class LobbyScreen implements Screen {
   private netIdx = 0;
   /** rozbalený seznam síťovek pod QR kódem */
   private netOpen = false;
+  /** políčko na přezdívku je napojené (stačí jednou) */
+  private nameBound = false;
 
   constructor(private app: App) {}
 
@@ -38,6 +40,7 @@ export class LobbyScreen implements Screen {
   }
 
   exit() {
+    $('name-ask').hidden = true;
     $('lobby').hidden = true;
     this.app.view.menuCam = false;
   }
@@ -120,13 +123,54 @@ export class LobbyScreen implements Screen {
     app.session.changed();
   }
 
+  /** Napojí políčko na přezdívku (jednou za život obrazovky). */
+  private bindName() {
+    if (this.nameBound) return;
+    this.nameBound = true;
+    const input = $('name-input') as HTMLInputElement;
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); this.closeName(true); }
+      else if (e.key === 'Escape') { e.preventDefault(); this.closeName(false); }
+    });
+    input.addEventListener('blur', () => { if (!$('name-ask').hidden) this.closeName(true); });
+  }
+
+  /** Otevře políčko na přezdívku (klávesa N). Hra mezitím klávesy neposlouchá. */
+  private askName() {
+    const { app } = this;
+    this.bindName();
+    const input = $('name-input') as HTMLInputElement;
+    input.value = app.settings.kbdName;
+    $('name-ask').hidden = false;
+    // zaostřit až po doběhnutí téhle klávesy, ať do políčka nespadne
+    setTimeout(() => { input.focus(); input.select(); }, 0);
+  }
+
+  private closeName(save: boolean) {
+    const { app } = this;
+    const input = $('name-input') as HTMLInputElement;
+    $('name-ask').hidden = true;
+    input.blur();
+    if (!save) return;
+    const name = input.value.trim().slice(0, 12);
+    app.settings.kbdName = name;
+    saveName(name);
+    // hráč na klávesnici ještě nemusí být ve hře – pak ho jméno rovnou přivede
+    if (app.session.keyboard) app.session.renameKeyboard(name);
+    else if (app.session.addKeyboard(name)) app.audio.ui();
+    app.audio.ui();
+    app.session.changed();
+  }
+
   key(e: KeyboardEvent) {
     const { app } = this;
     const s = app.session, kp = s.keyboard;
+    // bez preventDefault by se do políčka rovnou propsalo i to "n", kterým se otevřelo
+    if (e.code === 'KeyN') { e.preventDefault(); this.askName(); return; }
     if (e.code === 'Enter') {
       // první ENTER přidá hráče na klávesnici, další pokračuje na výběr tratě
       if (!kp) {
-        if (s.addKeyboard()) { app.audio.ui(); app.toast('Klávesnice připojena · ENTER pokračovat na výběr tratě'); }
+        if (s.addKeyboard(app.settings.kbdName)) { app.audio.ui(); app.toast('Klávesnice připojena · N přezdívka · ENTER pokračovat na výběr tratě'); }
       } else this.proceed();
     } else if (e.code === 'Escape') {
       s.removeKeyboard();

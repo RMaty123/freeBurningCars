@@ -116,6 +116,11 @@ export class WeaponSelectScreen implements Screen {
         <div class="cs-stamp">PŘIPRAVEN</div>
         <div class="cs-plate">
           <div class="cs-car"></div>
+          <div class="ws-slots" hidden>
+            <div class="ws-slot" data-s="0"><em>LEVÁ PŮLKA</em><b>—</b></div>
+            <div class="ws-slot" data-s="1"><em>PRAVÁ PŮLKA</em><b>—</b></div>
+          </div>
+          <div class="ws-strip" hidden></div>
           <div class="cs-name"></div>
           <div class="cs-status"></div>
         </div>`;
@@ -141,12 +146,37 @@ export class WeaponSelectScreen implements Screen {
       if (panel.shown === key) return;
       panel.shown = key;
       const q = (s: string) => panel.el.querySelector(s) as HTMLElement;
-      q('.cs-car').textContent = sel.map((k) => this.step.name(k)).join(' + ');
+      const two = slots > 1;
+      panel.el.classList.toggle('two', two);
+      q('.cs-car').textContent = two ? 'DVĚ ZBRANĚ FIRE 2' : this.step.name(sel[0]);
+      // U šrotu je vidět, co sedí v levé a co v pravé půlce tlačítka FIRE 2,
+      // a pod tím celá nabídka s kurzorem – ať je výběr čitelný na první pohled.
+      q('.ws-slots').hidden = !two;
+      q('.ws-strip').hidden = !two;
+      if (two) {
+        panel.el.querySelectorAll<HTMLElement>('.ws-slot').forEach((box, k) => {
+          const pick = sel[k];
+          (box.querySelector('b') as HTMLElement).textContent = pick === undefined ? '— prázdné —' : this.step.name(pick);
+          box.classList.toggle('empty', pick === undefined);
+        });
+        const strip = q('.ws-strip');
+        const cur = p.pid === KBD ? this.cursor : -1;
+        const want = `${sel.join('+')}|${cur}`;
+        if (strip.dataset.k !== want) {
+          strip.dataset.k = want;
+          strip.innerHTML = SECONDARIES.map((it, k) => {
+            const at = sel.indexOf(k);
+            const cls = ['ws-chip', at >= 0 ? 'on' : '', k === cur ? 'cur' : ''].filter(Boolean).join(' ');
+            const mark = at >= 0 ? `<i>${at === 0 ? 'L' : 'P'}</i>` : '';
+            return `<span class="${cls}">${mark}${it.name}</span>`;
+          }).join('');
+        }
+      }
       panel.el.classList.toggle('ready', p.ready);
       const need = slots - sel.length;
       q('.cs-status').textContent = p.ready ? '✔ POTVRZENO'
         : p.pid !== KBD ? (need > 0 ? `vyber ještě ${need} · na telefonu` : 'vybírá na telefonu…')
-          : slots > 1 ? `kurzor: ${this.step.name(this.cursor)} · MEZERNÍK přidej/uber · ENTER potvrď`
+          : two ? '←/→ kurzor · MEZERNÍK přidá / ubere · ENTER potvrď'
             : '←/→ vyber · ENTER potvrď';
     });
     const all = this.allReady();
@@ -155,6 +185,8 @@ export class WeaponSelectScreen implements Screen {
     if (!all) this.startT = -1;
     const waiting = players.filter((p) => !p.ready).map((p) => p.name);
     const btn = this.kind === 'gun' ? 'FIRE 1' : 'FIRE 2';
+    const anyTwo = players.some((p) => this.slots(p) > 1);
+    $('ws-title').textContent = anyTwo ? 'VYBER DVĚ ZBRANĚ · FIRE 2' : this.step.title;
     $('ws-hint').textContent = all
       ? 'VŠICHNI POTVRDILI!'
       : `POTVRĎTE ZBRAŇ (TLAČÍTKO ${btn}) · ČEKÁ SE NA: ${waiting.join(', ')}`;

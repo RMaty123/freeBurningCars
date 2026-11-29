@@ -171,13 +171,21 @@ export class Session {
   }
 
   // ------------------------------------------------------------ změny
-  addKeyboard(): Player | undefined {
+  addKeyboard(name?: string): Player | undefined {
     const slot = this.freeSlot();
     if (this.keyboard || slot < 0) return undefined;
-    const p = this.makePlayer(KBD, 'HRÁČ ' + (slot + 1), slot);
+    const p = this.makePlayer(KBD, name?.trim() || 'HRÁČ ' + (slot + 1), slot);
     this.players.set(KBD, p);
     this.changed();
     return p;
+  }
+
+  /** Přejmenuje hráče na klávesnici (prázdné jméno vrátí výchozí HRÁČ n). */
+  renameKeyboard(name: string) {
+    const p = this.keyboard;
+    if (!p) return;
+    p.name = name.trim() || 'HRÁČ ' + (p.slot + 1);
+    this.changed();
   }
 
   removeKeyboard() {

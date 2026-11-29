@@ -35,6 +35,8 @@ $('boot').remove();
 const SCROLL_KEYS = ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Backspace'];
 window.addEventListener('keydown', (e) => {
   app.audio.unlock();
+  // když se píše do políčka (přezdívka), klávesy patří jemu a ne hře
+  if ((e.target as HTMLElement | null)?.tagName === 'INPUT') return;
   if (e.code !== 'Escape' && e.code !== 'F11') goFullscreen();
   if (SCROLL_KEYS.includes(e.code)) e.preventDefault();
   if (e.repeat) return;
