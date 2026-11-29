@@ -25,7 +25,9 @@ export const SEA = 0;
 /** čára příboje na západní pláži (osa trati je na x = -378) */
 export const WEST = -409;
 /** žhavá rokle napříč sjezdem, kterou trať přeletí (dno je plné lávy) */
-export const CHANNEL = { z: 300, half: 21, x0: 250, x1: 600, depth: 20 };
+export const CHANNEL = { z: 307, half: 12, x0: 282, x1: 502 };
+/** hrany rokle (z) a výška jejího plochého dna */
+const GORGE = { a: 296, b: 334, near: 1, far: 16, floor: 22 };
 
 const smoothstep = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const hash = (x: number, z: number) => {
@@ -68,8 +70,12 @@ function beachShelf(x: number, z: number): number {
 
 /**
  * Lávový proud: od kráteru stéká po východním boku dolů k moři. Díky němu sedí sjezd
- * po vychladlé lávě na skutečném svahu, a ne na náspu. Zhruba v polovině se zvedne val
- * ztuhlé lávy a hned za ním se země propadne do žhavého kanálu – odtud ten skok.
+ * po vychladlé lávě na skutečném svahu, a ne na náspu.
+ *
+ * Profil je schválně zadaný jako řada bodů, ne součet funkcí – u sjezdu, po kterém se
+ * jede 180 km/h, musí být vidět na metry, kde je terasa, kde prudká pasáž a kde hrana
+ * nad roklí. Žádný úsek nesmí být strmější než 23 %, jinak auto na mřížce terénu
+ * nabere rychlost, kterou už neuřídí, a místo skoku se zapíchne do stěny.
  */
 /**
  * Jak silně je dané místo lávovým proudem (0 = jungle, 1 = černá vychladlá láva).
@@ -80,15 +86,57 @@ export function lavaField(x: number, z: number): number {
     * smoothstep((z - 120) / 70) * smoothstep((520 - z) / 70);
 }
 
-function lavaFlow(x: number, z: number): number {
-  const t = Math.min(1, Math.max(0, (z - 110) / 300));
-  const ridge = 7 * Math.exp(-(((z - 256) / 26) ** 2));
-  // rokle má ploché dno a strmé stěny – pomalé auto do ní spadne, rychlé ji přeletí
-  const gorge = CHANNEL.depth * Math.max(0, 1 - ((z - CHANNEL.z) / 24) ** 4);
-  return 74 - 58 * t + ridge - gorge + 2.2 * noise(x, z, 38);
+/** Osa proudu: [z, výška]. Mezi body se jede po přímce, zlomy se pak zaoblí. */
+const FLOW: [number, number][] = [
+  [100, 76], [130, 72], [175, 64.5], [215, 57.5], [238, 55.5], [262, 50],
+  // rozjezd ke skoku: dvě mírné terasy, ať auto letí dopředu a ne nosem dolů
+  [286, 48.3], [296, 47.8],
+  // přes rokli vede myšlená spojnice hran – po ní leží i vodicí linka trati
+  [334, 40], [375, 33], [405, 27], [440, 22], [520, 15],
+];
+
+function flowLine(z: number): number {
+  if (z <= FLOW[0][0]) return FLOW[0][1];
+  for (let i = 1; i < FLOW.length; i++) {
+    const [z1, h1] = FLOW[i];
+    if (z <= z1) {
+      const [z0, h0] = FLOW[i - 1];
+      return h0 + (h1 - h0) * ((z - z0) / (z1 - z0));
+    }
+  }
+  return FLOW[FLOW.length - 1][1];
 }
 
-export function islandHeight(x: number, z: number): number {
+/** Zlomy mezi terasami se zaoblí – na hraně zlomu by auto vyskakovalo do vzduchu. */
+function flowBase(z: number): number {
+  return (flowLine(z - 7) + 2 * flowLine(z) + flowLine(z + 7)) / 4;
+}
+
+/**
+ * Jak hluboko se v daném z zařezává rokle (0 = mimo, 1 = ploché dno).
+ * Blízká stěna je svislá – to je ta hrana, ze které se letí. Odvrácená stoupá
+ * mírněji, aby dopad na druhé straně nebyl do zdi.
+ */
+function gorgeCut(z: number): number {
+  if (z <= GORGE.a || z >= GORGE.b) return 0;
+  return Math.min(1, Math.min((z - GORGE.a) / GORGE.near, (GORGE.b - z) / GORGE.far));
+}
+
+/**
+ * Výška lávového proudu. `smooth` vrátí profil bez rokle – podle něj se pokládá vodicí
+ * linka trati, takže silnice rokli přemostí a nesnaží se do ní slézt.
+ */
+function lavaFlow(x: number, z: number, smooth = false): number {
+  const base = flowBase(z);
+  // šum se u skoku vypne, ať je hrana i dopadová plocha čistá
+  const rough = smoothstep((Math.abs(z - 315) - 24) / 28);
+  const h = base + 1.4 * rough * (noise(x, z, 38) - 0.5) * 2;
+  if (smooth) return h;
+  const k = gorgeCut(z);
+  return k > 0 ? h * (1 - k) + GORGE.floor * k : h;
+}
+
+export function islandHeight(x: number, z: number, smooth = false): number {
   const s = inland(x, z);
   // u břehu se dno zvedne k nule přesně tam, kde inland() říká pobřeží
   const base = s >= 0 ? 2.6 * smoothstep(s / 34) : -26 * smoothstep(-s / 150);
@@ -123,7 +171,7 @@ export function islandHeight(x: number, z: number): number {
   if (bk > 0) h = h * (1 - bk) + beachShelf(x, z) * bk;
   // východní bok: lávový proud od kráteru k moři
   const fk = lavaField(x, z);
-  if (fk > 0) h = h * (1 - fk) + lavaFlow(x, z) * fk;
+  if (fk > 0) h = h * (1 - fk) + lavaFlow(x, z, smooth) * fk;
   return h;
 }
 
@@ -131,21 +179,26 @@ export function islandHeight(x: number, z: number): number {
 export function inChannel(x: number, z: number): number {
   const c = CHANNEL;
   if (x < c.x0 || x > c.x1) return 0;
+  // rokle existuje jen tam, kde je lávové pole – po stranách se vytrácí i s ním
+  if (lavaField(x, z) < 0.5) return 0;
   return Math.max(0, 1 - Math.abs(z - c.z) / c.half);
 }
 
-/** Hladina lávy v rokli v daném místě (dno + pár metrů). */
-export function channelLava(x: number): number {
-  return lavaFlow(x, CHANNEL.z) + 2.2;
+/** Hladina lávy v rokli (dno + pár metrů). */
+export function channelLava(_x: number): number {
+  return GORGE.floor + 2.2;
 }
 
 function islandSurface(x: number, z: number, y: number): SurfaceId {
   if (y < SEA - 1.1) return 'water';        // hluboká voda – tam se auto utopí
   const rv = Math.hypot(x - VCX, z - VCZ);
   if (rv < 104 && y < LAVA + 6) return 'lava';          // jezero v kaldeře
-  if (inChannel(x, z) > 0) return 'lava';               // kanál pod skokem
+  // kanál pod skokem – ale jen u dna, na stěnách rokle se dá ještě jezdit
+  if (inChannel(x, z) > 0 && y < channelLava(x) + 5) return 'lava';
   if (y < 0.9) return 'wet';                            // příboj a mokrý písek
   if (rv < 400 && y > 12) return 'rock';                // vychladlá láva na sopce
+  // lávové pole je černý basalt i pod koly – a sahá dál než sám kužel sopky
+  if (y > 4.2 && lavaField(x, z) > 0.35) return 'rock';
   if (y < 4.2) return 'sand';
   return 'grass';
 }
@@ -191,14 +244,20 @@ function islandObstacles(tr: Track, rnd: () => number, hAt: (x: number, z: numbe
     out.push({ x, z, kind, r: OBSTACLES[kind].r * scale, rot: rnd() * Math.PI * 2, scale, y: hAt(x, z) });
   };
   for (let i = 0; i < tr.n; i++) {
-    if (tr.wild[i] < 0.45) continue;
+    // jen v plně otevřené části – v náběhu je koridor ještě úzký a kámen by stál v cestě
+    if (tr.wild[i] < 0.8) continue;
     if (i % 3) continue;
     const half = tr.corridor[i];
+    /** vnitřní polovina koridoru zůstává čistá, ať se dá projet i naslepo */
+    const clear = Math.max(8, half * 0.5);
     for (let k = 0; k < 3; k++) {
       if (rnd() > 0.34) continue;
       const lat = (rnd() * 2 - 1) * half;
-      if (Math.abs(lat) < 7) continue;                       // osa trati musí zůstat průjezdná
+      if (Math.abs(lat) < clear) continue;
       const x = tr.x[i] + tr.nx[i] * lat, z = tr.z[i] + tr.nz[i] * lat;
+      // rozjezd ke skoku, hrana a dopadová plocha zůstanou čisté – balvan na hraně
+      // rokle je jen zlomyslnost, ne výzva
+      if (z > 276 && z < 348 && x > CHANNEL.x0 && x < CHANNEL.x1) continue;
       const y = hAt(x, z);
       if (y < 0.6) continue;                                 // v moři ne
       const s = islandSurface(x, z, y);
@@ -217,7 +276,7 @@ export const ISLAND: TerrainDef = {
   surface: islandSurface,
   color: islandColor,
   size: 2700, seg: 270, cx: 90, cz: 20,
-  flat: 4, blend: 20,
+  flat: 4, blend: 32, bridge: false,
   obstacles: islandObstacles,
 };
 

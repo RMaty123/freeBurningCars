@@ -9,7 +9,7 @@ import { Track, ThemeId, distToTrack } from '../game/track';
 import { mulberry } from '../game/sim';
 import { buildTerrainField, type TerrainField } from '../game/terrain';
 import { TERRAINS } from '../game/content/terrains';
-import { CHANNEL, ICX, ICZ, LAVA, SEA, VCX, VCZ, channelLava } from '../game/content/terrains';
+import { CHANNEL, ICX, ICZ, LAVA, SEA, VCX, VCZ, channelLava, inChannel, lavaField } from '../game/content/terrains';
 import { buildTerrainMesh } from './terrain';
 import { PAD_TILE, arrowTexture, bannerTexture, buildingTexture, checkerTexture, garageWallTexture, groundTexture, hazardTexture, padTexture, roadTexture, wallTexture } from './textures';
 import { makeGlowPoints } from './effects';
@@ -1128,9 +1128,11 @@ function addIsland(
     const slabs: Inst[] = [], scab: Inst[] = [];
     for (let x = c.x0; x < c.x1; x += 24) {
       const y = channelLava(x + 12);
-      // láva leží jen tam, kde je rokle opravdu zaříznutá pod okolní terén
+      // láva leží jen tam, kde je rokle opravdu zaříznutá: dno pod hladinou a
+      // okraje nad ní. Po stranách se rokle vytrácí a deska by visela v džungli.
       const rim = Math.min(hAt(x + 12, c.z - 40), hAt(x + 12, c.z + 40));
-      if (y > rim - 3 || y < 2) continue;
+      if (y > rim - 3 || y < 2 || hAt(x + 12, c.z) > y - 0.5) continue;
+      if (inChannel(x + 12, c.z) <= 0) continue;   // stejná rokle, jakou vidí fyzika
       slabs.push({ x: x + 12, y, z: c.z, sx: 25, sy: 1.2, sz: c.half * 1.7, rot: 0 });
       // ztuhlé kry plavou po hladině
       for (let k = 0; k < 2; k++) {
@@ -1229,7 +1231,8 @@ function addIsland(
       if (y < 1.4) continue;
       if (roadDist(x, z) < 20) continue;
       const rv = Math.hypot(x - VCX, z - VCZ);
-      if (rv < 340) {                                 // na sopce roste leda kámen
+      // na sopce a na vychladlé lávě roste leda kámen – a do žhavé rokle nic
+      if (rv < 340 || lavaField(x, z) > 0.3) {
         if (rnd() < 0.3) cinders.push({ x, y: y + 0.8, z, sx: 1.4 + rnd() * 4, sy: 1 + rnd() * 2.6, sz: 1.4 + rnd() * 4, rot: rnd() * 3 });
         continue;
       }

@@ -341,6 +341,12 @@ const BOMB_R = 11;
 const BOMB_DAMAGE = 30;
 /** O kolik musí vozovka pod autem utéct, aby se auto odlepilo (m). */
 const AIR_LIFT = 0.035;
+/** Na jak dlouhém úseku se měří sklon rozjezdu před skokem (m) */
+const EDGE_BACK = 4;
+/** O kolik se musí sklon pod autem zlomit dolů proti rozjezdu, aby to byla hrana */
+const EDGE_BREAK = 0.45;
+/** Strop svislé rychlosti, kterou dá terén autu (m/s) – ať hrana nedělá raketu */
+const LAUNCH_VY = 13;
 
 /**
  * Arkádové zatáčení: volant funguje naplno jen do rychlosti "steerRef" auta,
@@ -923,7 +929,9 @@ export class Sim {
     if (c.air) return 'road';
     const t = this.terrain;
     if (!t) return tr.surf[c.ti];
-    if (Math.abs(c.lat) <= tr.halfWidth + 1.2) return tr.surf[c.ti];
+    // ve volném úseku žádná vozovka není, takže i ve stopě trati platí terén –
+    // bez toho se dalo projet roklí plnou lávy a auto si myslelo, že jede po skále
+    if (tr.wild[c.ti] < 0.5 && Math.abs(c.lat) <= tr.halfWidth + 1.2) return tr.surf[c.ti];
     return t.surfaceAt(c.x, c.z);
   }
 
@@ -937,7 +945,9 @@ export class Sim {
     const road = heightAt(tr, ti, x, z);
     const t = this.terrain;
     if (!t) return road;
-    const k = Math.max(clamp(tr.wild[ti] * 1.6 - 0.1, 0, 1), clamp((Math.abs(lat) - tr.wallDist) / 7, 0, 1));
+    // váha musí sedět s tím, jak je terén srovnaný k vozovce (TerrainField.height),
+    // jinak auto v náběhu volného úseku jede o metr jinde, než kde je vidět země
+    const k = Math.max(tr.wild[ti], clamp((Math.abs(lat) - tr.wallDist) / 7, 0, 1));
     if (k <= 0) return road;
     return road + (t.heightAt(x, z) - road) * k;
   }
@@ -975,12 +985,18 @@ export class Sim {
       const def = OBSTACLES[o.kind];
       const d = Math.sqrt(d2) || 0.001;
       const nx = dx / d, nz = dz / d;
-      c.x += nx * (rr - d) * def.hard;
-      c.z += nz * (rr - d) * def.hard;
+      // stojící auto se vytlačí úplně, ať se o balvan nezaklíní a nezůstane viset
+      const push = (rr - d) * (Math.abs(c.speed) < 3 ? 1 : def.hard);
+      c.x += nx * push;
+      c.z += nz * push;
       const vn = -(c.vx * nx + c.vz * nz);           // rychlost, kterou do ní jede
       if (vn <= 0) continue;
-      c.vx += nx * vn * (1 + def.hard) * def.hard;
-      c.vz += nz * vn * (1 + def.hard) * def.hard;
+      // Náraz hlavně zastaví pohyb do překážky a jen kousek odrazí. Dřív se přičítal
+      // dvojnásobek nárazové rychlosti, takže balvan auto vystřelil pozpátku rychleji,
+      // než do něj přijelo – ze skály byla trampolína.
+      const take = Math.min(vn, 40) * (1 + 0.2 * def.hard) * def.hard;
+      c.vx += nx * take;
+      c.vz += nz * take;
       const slow = 1 - 0.45 * (1 - def.hard);        // měkké keře hlavně brzdí
       c.vx *= slow; c.vz *= slow;
       if (vn > 5 && c.wallT <= 0) {
@@ -1051,10 +1067,14 @@ export class Sim {
   private updateHeight(c: Car, dt: number) {
     const tr = this.track;
     const g = this.groundUnder(c);
-    // sklon se měří přímo pod koly, ne ze středu trati – v terénu auto kopíruje svah
+    // Sklon se měří přímo pod koly, ne ze středu trati – v terénu auto kopíruje svah.
+    // Dívá se přesně tak daleko, kam auto za jeden snímek dojede. Delší dohled dělal
+    // nepříjemnou věc: svislá rychlost odpovídala klesání, které teprve přijde, takže
+    // auto na každém sjezdu samo poskakovalo ve vzduchu místo aby se drželo při zemi.
     const fxh = Math.sin(c.h), fzh = Math.cos(c.h);
+    const look = Math.max(0.6, Math.abs(c.speed) * dt);
     const slope = this.terrain
-      ? clamp((this.groundXZ(c.ti, c.lat, c.x + fxh * 2.5, c.z + fzh * 2.5) - g) / 2.5, -1.2, 1.2)
+      ? clamp((this.groundXZ(c.ti, c.lat, c.x + fxh * look, c.z + fzh * look) - g) / look, -1.2, 1.2)
       : tr.grade[c.ti];
     if (c.air) {
       c.airT += dt;
@@ -1064,19 +1084,42 @@ export class Sim {
         const impact = -c.vy;
         c.y = g;
         c.air = false;
-        c.vy = 0;
+        // Po dopadu se auto hned přilepí ke sklonu, po kterém jede. S nulou by na sjezdu
+        // okamžitě vzlétlo znovu (země se propadá rychleji, než ho stihne stáhnout tíha)
+        // a celý kopec by se jelo poskakováním metr nad vozovkou.
+        c.vy = Math.min(0, c.speed * slope);
         // tvrdý dopad trochu přibrzdí, ale nerozbije auto – je to arkádovka
         if (impact > 10) { c.vx *= 0.94; c.vz *= 0.94; }
         if (c.airT > 0.18) this.events.push({ t: 'land', car: c.id, x: c.x, z: c.z, y: g, force: impact });
         c.airT = 0;
       }
     } else {
-      // hrana skokanského můstku: trať se za námi zvedala a teď před námi prudce padá
-      if (tr.wild[c.ti] < 0.9 && this.jumpEdge(c, g)) {
+      // Hrana skokanského můstku na placatých tratích (rampa na letišti). Na tratích
+      // s terénem se tohle nepoužívá: tam vzlet vychází sám z toho, jak rychle se země
+      // propadá – a tenhle odhad by na zvlněném sjezdu házel auto do vzduchu pořád.
+      if (!this.terrain && this.jumpEdge(c, g)) {
         c.air = true;
         c.airT = 0;
         c.vy = this.rampLaunchSpeed(c);
         c.y = g + Math.max(0, c.vy) * dt;
+      } else if (this.terrain) {
+        // V terénu se o vzlet rozhoduje podle zlomu: dokud svah plyne, auto po něm
+        // jede, i když je sjezd prudký. Porovnávat volný pád s klesáním země se nedá –
+        // na sjezdu -20 % při 200 km/h se země propadá 11 m/s a tíha to nikdy nedohoní,
+        // takže auto letělo celý kopec dva metry nad zemí.
+        // sklon rozjezdu se měří na čtyřech metrech za autem: na metr pod koly
+        // by u hrany vycházel sklon samotné stěny a auto by se vrhlo nosem dolů
+        const back = this.slopeBehind(c, g, EDGE_BACK);
+        if (Math.abs(c.speed) > 6 && slope < back - EDGE_BREAK) {
+          // hrana rokle nebo duny: nese si svislou rychlost z rozjezdu, ne ze stěny
+          c.air = true;
+          c.airT = 0;
+          c.y = g;
+          c.vy = clamp(c.speed * back, -LAUNCH_VY, LAUNCH_VY);
+        } else {
+          c.y = g;
+          c.vy = clamp(c.speed * slope, -LAUNCH_VY, LAUNCH_VY);
+        }
       } else {
         const yFly = c.y + c.vy * dt - 0.5 * AIR_G * dt * dt;
         if (yFly > g + AIR_LIFT && slope < -0.02) {
@@ -1093,6 +1136,12 @@ export class Sim {
     }
     // ve vzduchu se karoserie naklápí podle letu, na zemi podle sklonu vozovky
     c.grade = c.air ? clamp(c.vy / Math.max(8, Math.abs(c.speed)), -0.45, 0.45) : clamp(slope, -0.6, 0.6);
+  }
+
+  /** Sklon, po kterém auto právě přijelo (měří se za ním, ne před ním). */
+  private slopeBehind(c: Car, g: number, dist: number): number {
+    const fx = Math.sin(c.h) * Math.sign(c.speed || 1), fz = Math.cos(c.h) * Math.sign(c.speed || 1);
+    return clamp((g - this.groundXZ(c.ti, c.lat, c.x - fx * dist, c.z - fz * dist)) / dist, -1.2, 1.2);
   }
 
   /**

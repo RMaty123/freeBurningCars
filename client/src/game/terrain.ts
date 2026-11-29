@@ -98,6 +98,12 @@ export interface TerrainDef {
   size: number; seg: number; cx: number; cz: number;
   /** srovnaný pás za krajnicí a jak dlouho se pak terén vrací (m) */
   flat: number; blend: number;
+  /**
+   * Nechat silnici viset nad terénem, když je o hodně výš (most, estakáda). Výchozí je true.
+   * Tratě, kde silnice všude kopíruje krajinu, to vypnou – jinak se vozovka od země odlepí
+   * a jede se po neviditelném mostě.
+   */
+  bridge?: boolean;
   /** pevné překážky; generují se jednou a stejně pro fyziku i pro modely */
   obstacles?: (tr: Track, rnd: () => number, hAt: (x: number, z: number) => number) => Obstacle[];
 }
@@ -175,9 +181,13 @@ export class TerrainField {
       const inner = tr.wallDist + def.flat;
       const outer = inner + def.blend;
       if (d > outer) return nat;
-      const bridge = smooth((ry - nat - 3) / 6);   // most / molo: silnice se do terénu nezařezává
-      // ve volných úsecích se nesrovnává vůbec – tam silnice sama kopíruje krajinu
-      const w = (1 - bridge) * (1 - wild) * (1 - smooth((d - inner) / (outer - inner)));
+      // most / molo: silnice se do terénu nezařezává (jen tam, kde to trať chce)
+      const bridge = def.bridge === false ? 0 : smooth((ry - nat - 3) / 6);
+      // Terén se přestane srovnávat až úplně na konci náběhu volného úseku. Dřív to dělalo
+      // ošklivou věc: asfalt se ještě kreslil, ale země kolem už byla v původní výšce,
+      // takže vozovka mizela v kopci.
+      const open = smooth((wild - 0.7) / 0.3);
+      const w = (1 - bridge) * (1 - open) * (1 - smooth((d - inner) / (outer - inner)));
       return nat * (1 - w) + (ry - 0.3) * w;
     };
 
@@ -192,7 +202,15 @@ export class TerrainField {
     this.grid = g;
   }
 
-  /** Výška terénu – bilineárně mezi uzly, přesně jak vypadá vykreslená síť. */
+  /**
+   * Výška terénu – počítá se po trojúhelnících, přesně jak je síť vykreslená.
+   *
+   * Pozor na detail, který stál pár hodin ladění: bilineární průměr čtyř rohů NENÍ to samé
+   * jako plocha dvou trojúhelníků, ze kterých je buňka složená. Na svazích se obojí lišilo
+   * až o dva metry a auto se podle toho buď brodilo v zemi, nebo nad ní viselo.
+   * PlaneGeometry dělí buňku úhlopříčkou z rohu (ix, iz+1) do (ix+1, iz) – a přesně tak se
+   * tady výška skládá.
+   */
   heightAt(x: number, z: number): number {
     const seg = this.seg, s = this.step;
     let fx = (x - this.x0) / s, fz = (z - this.z0) / s;
@@ -203,7 +221,9 @@ export class TerrainField {
     const w = seg + 1;
     const h00 = this.grid[iz * w + ix], h10 = this.grid[iz * w + ix + 1];
     const h01 = this.grid[(iz + 1) * w + ix], h11 = this.grid[(iz + 1) * w + ix + 1];
-    return (h00 * (1 - tx) + h10 * tx) * (1 - tz) + (h01 * (1 - tx) + h11 * tx) * tz;
+    return tx + tz <= 1
+      ? h00 + (h10 - h00) * tx + (h01 - h00) * tz
+      : h11 + (h01 - h11) * (1 - tx) + (h10 - h11) * (1 - tz);
   }
 
   /** Výška uzlu mřížky (pro stavbu sítě). */
