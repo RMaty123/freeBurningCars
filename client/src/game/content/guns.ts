@@ -1,21 +1,21 @@
 /**
- * Nabídka primárních zbraní (FIRE 1).
+ * Primary weapon catalogue (FIRE 1).
  *
- * Přidat zbraň = přidat položku do `GUNS`. Nikde jinde se nic měnit nemusí:
- * simulace si bere čísla odsud, menu na PC i na telefonu si nabídku postaví samo
- * a model do nabídky se poskládá podle `shape` (render/gunModel.ts).
+ * Adding a weapon = adding an entry to `GUNS`. Nothing else needs changing:
+ * the simulation reads its numbers from here, the PC and phone menus build themselves from it
+ * and the menu model is assembled from `shape` (render/gunModel.ts).
  *
- * Vyvážení (poškození za sekundu, když všechno sedí):
- *   VULCAN   1.7 / 0.034 s ≈ 34 dps – rotační minigun: 20 ran za sekundu, drobné rány, kratší dostřel
- *   BREAKER  13  / 0.40 s  ≈ 32 dps – málo ran, každá bolí, delší dostřel, slabší doměřování
- *   PRISM    110 dmg za zásah – dvě děla na dveřích, nabíjí se držením. Dosah 58 m:
- *            měřením vyšlo, že dál než 75 m paprsek stejně nikdy netrefí (90 % zásahů do 56 m),
- *            takže delší dosah byl jen nápis – teď musí zbraň blíž, aby na něco dosáhla.
- *            Stačí po někom paprskem řeznout a je po něm; těžká auta (120+ hp)
- *            to přežijí a padnou druhou ranou. Zato se musí nejdřív nabít.
- *   PULSE    22 dmg v kruhu 42 m – dobíjí se sám 5 s a zasaženým autům na 1,5 s zblázní volant.
- *            Navíc má každé zasažené auto 15% šanci, že to rovnou roztrhá – se 40 % byla
- *            vlna skoro tak smrtící jako PRISM (13,6 vs 15,3 zničení/min), ale bez míření.
+ * Balance (damage per second when everything lands):
+ *   VULCAN   1.7 / 0.034 s ≈ 34 dps – rotary minigun: 20 rounds a second, small hits, shorter range
+ *   BREAKER  13  / 0.40 s  ≈ 32 dps – few rounds, each one hurts, longer range, weaker leading
+ *   PRISM    110 dmg per hit – two cannons on the doors, charged by holding. Range 58 m:
+ *            measurements showed the beam never hits beyond 75 m anyway (90 % of hits within 56 m),
+ *            so a longer range was just a number – now the weapon has to get closer to reach anything.
+ *            One swipe of the beam is usually enough; heavy cars (120+ hp)
+ *            survive it and go down to the second shot. But it has to be charged first.
+ *   PULSE    22 dmg in a 42 m ring – recharges itself in 5 s and scrambles the steering of hit cars for 1.5 s.
+ *            On top of that every hit car has a 15 % chance of being torn apart outright – at 40 % the
+ *            wave was almost as lethal as PRISM (13.6 vs 15.3 kills/min), and without any aiming.
  */
 import type { GunStats } from '../guns';
 
@@ -23,7 +23,7 @@ export const GUNS: GunStats[] = [
   {
     id: 'vulcan',
     name: 'VULCAN',
-    tagline: 'Rotační minigun. Roztočí hlavně a zasype cíl olovem.',
+    tagline: 'Rotary minigun. Spins up the barrels and buries the target in lead.',
     kind: 'bullet', mount: 'hood',
     color: 0xffe6a0,
     cd: 0.034, dmg: 1.7, speed: 165, range: 95, spread: 0.015, tracer: 1,
@@ -36,7 +36,7 @@ export const GUNS: GunStats[] = [
   {
     id: 'breaker',
     name: 'BREAKER',
-    tagline: 'Pomalý těžký kulomet. Každá rána pořádně ubere.',
+    tagline: 'Slow heavy machine gun. Every round takes a proper bite.',
     kind: 'bullet', mount: 'hood',
     color: 0xffa23c,
     cd: 0.4, dmg: 13, speed: 125, range: 110, spread: 0.018, tracer: 1.7,
@@ -49,14 +49,14 @@ export const GUNS: GunStats[] = [
   {
     id: 'prism',
     name: 'PRISM',
-    tagline: 'Dvě děla na dveřích. Koho paprsek škrtne, ten většinou končí.',
+    tagline: 'Two cannons on the doors. Whoever the beam grazes is usually done.',
     kind: 'beam', mount: 'side', twin: true,
     color: 0x6ff0ff,
     cd: 0.8, dmg: 110, speed: 0, range: 58, spread: 0, tracer: 1,
     cone: 0, aim: 0, aimMax: 0,
     chargeMax: 5, beamPer: 1, beamR: 0.55, rehit: 0.7,
     shape: {
-      // přesně ta dvě děla, co auto nosí na dveřích
+      // exactly the two cannons the car carries on its doors
       metal: 0xb6bcc4, accent: 0x23262c, body: [0.62, 0.22, 0.22],
       barrel: 0.6, bore: 0.1, pods: 2, glow: 0x6ff0ff,
     },
@@ -64,10 +64,10 @@ export const GUNS: GunStats[] = [
   {
     id: 'pulse',
     name: 'PULSE',
-    tagline: 'EMP vlna do všech stran. Zblázní volant – a každé druhé auto rovnou roztrhá.',
+    tagline: 'An EMP wave in every direction. Scrambles the steering – and tears every other car apart.',
     kind: 'emp', mount: 'hood',
     color: 0x4fc3ff,
-    // `range` je tady poloměr vlny, ne dostřel hlavně; `cd` je jen krátká pauza po výstřelu
+    // `range` here is the radius of the wave, not a barrel range; `cd` is only a short pause after firing
     cd: 0.6, dmg: 22, speed: 0, range: 42, spread: 0, tracer: 1,
     cone: 0, aim: 0, aimMax: 0,
     chargeMax: 5, jam: 3, jamStep: 0.5, waveTime: 0.55, kill: 0.15,
@@ -78,10 +78,10 @@ export const GUNS: GunStats[] = [
   },
 ];
 
-/** Výchozí zbraň (ta, kterou má hráč, než si vybere). */
+/** The default weapon (the one a player has before choosing). */
 export const DEFAULT_GUN = 0;
 
-/** Zbraň podle indexu – mimo rozsah vrátí výchozí (přijde-li nesmysl z telefonu). */
+/** Weapon by index – out of range returns the default (in case the phone sends nonsense). */
 export function gunAt(idx: number): GunStats {
   return GUNS[idx] ?? GUNS[DEFAULT_GUN];
 }

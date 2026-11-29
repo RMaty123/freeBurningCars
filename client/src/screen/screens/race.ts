@@ -1,6 +1,6 @@
 /**
- * Závod – odpočet, samotná jízda a tabulka výsledků.
- * enter() postaví závod z aktuálního nastavení (trať, kola, hráči a jejich auta) a po výsledcích se vrací na výběr tratě.
+ * The race – the countdown, the driving itself and the results table.
+ * enter() builds the race from the current settings (track, laps, players and their cars) and after the results it returns to the track picker.
  */
 import { PLAYER_COLORS, hexCss } from '../../game/cars';
 import { CAR_TYPES, carColor, secSlots } from '../../game/content/cars';
@@ -12,9 +12,9 @@ import { CtrlMsg, EMPTY_INPUT, InputState } from '../../shared/protocol';
 import { $, App, DIFFS, MAX_CARS, Screen, esc } from '../app';
 import { KBD, Player } from '../session';
 
-/** body za 1.–6. místo (+1 za každé zničené auto) */
+/** points for 1st–6th place (+1 for every car wrecked) */
 const POINTS = [10, 8, 6, 5, 4, 3];
-/** jak dlouho zůstane tabulka výsledků, než hra sama pokračuje (s) */
+/** how long the results table stays before the game moves on by itself (s) */
 const RESULTS_TIME = 30;
 
 export class RaceScreen implements Screen {
@@ -23,7 +23,7 @@ export class RaceScreen implements Screen {
 
   constructor(private app: App) {}
 
-  // ------------------------------------------------------------ start / konec
+  // ------------------------------------------------------------ start / end
   enter() {
     const { app } = this;
     const humans = app.session.active();
@@ -31,17 +31,17 @@ export class RaceScreen implements Screen {
 
     const idx = app.settings.trackIdx;
     app.loadWorld(idx);
-    // každé auto jezdí ve své barvě (i dvě stejná auta); hráč se pozná podle jmenovky a HUD ve své slotové barvě
+    // every car races in its own colour (even two identical cars); a player is told apart by the name tag and the HUD in their slot colour
     const entries: CarEntry[] = humans.map((p) => ({
       name: p.name, color: carColor(p.carIdx), tagColor: PLAYER_COLORS[p.slot],
       typeIdx: p.carIdx, stats: CAR_TYPES[p.carIdx], gun: gunAt(p.gunIdx), sec: secAt(p.secIdx),
-      // druhý slot FIRE 2 mají jen auta, která na něj mají místo
+      // only cars with room for it get the second FIRE 2 slot
       sec2: secSlots(p.carIdx) > 1 && p.secIdx2 >= 0 ? secAt(p.secIdx2) : null,
       assist: p.assist && app.settings.cheats, human: true, pid: p.pid,
-      // náklon telefonu dává plynulé hodnoty, klávesnice pořád jen -1/0/1
+      // phone tilt gives smooth values, the keyboard only ever -1/0/1
       analog: app.settings.tilt && p.pid !== KBD,
     }));
-    // AI soupeři: kolik si hráči nastavili v lobby (0 = jedou jen lidi), ať se vejdou na start
+    // AI rivals: as many as the players set in the lobby (0 = humans only), as long as they fit on the grid
     const bots = Math.max(0, Math.min(app.settings.bots, MAX_CARS - humans.length));
     entries.push(...app.aiEntries(bots, Math.floor(Math.random() * 6)));
     const sim = new Sim(app.track(idx), entries, { laps: app.settings.laps, aiSkill: DIFFS[app.settings.diff].skill });
@@ -75,7 +75,7 @@ export class RaceScreen implements Screen {
     this.resultsT = RESULTS_TIME;
     app.audio.setEngines([]);
     app.hud.show(false);
-    // za tabulkou výsledků auta volně dojíždějí
+    // behind the results table the cars coast around freely
     sim.attract = true;
     sim.phase = 'racing';
 
@@ -91,29 +91,29 @@ export class RaceScreen implements Screen {
         <td>${best}</td><td>${c.kills}×</td><td>+${pts}${p ? `<small>celkem ${p.points}</small>` : ''}</td></tr>`;
     });
     $('results-body').innerHTML = html;
-    $('results-track').textContent = `${sim.track.def.name} · ${sim.laps} ${sim.laps === 1 ? 'kolo' : sim.laps < 5 ? 'kola' : 'kol'}`;
+    $('results-track').textContent = `${sim.track.def.name} · ${sim.laps} ${sim.laps === 1 ? 'lap' : 'laps'}`;
     $('results').hidden = false;
     app.audio.finish();
     app.session.pushStates();
   }
 
-  /** Po výsledcích: další trať v pořadí a zpět na výběr. */
+  /** After the results: the next track in order and back to the picker. */
   private next() {
     this.app.settings.trackIdx = (this.app.settings.trackIdx + 1) % TRACKS.length;
     this.app.show('track');
   }
 
   private abort() {
-    this.app.toast('Závod ukončen');
+    this.app.toast('Race ended');
     this.app.show('track');
   }
 
   // ------------------------------------------------------------ Screen
-  refresh() { /* během závodu není co překreslovat */ }
+  refresh() { /* nothing to redraw during a race */ }
 
   command(p: Player, m: CtrlMsg) {
     const sim = this.app.sim;
-    // pomocné brzdy si přepíná každý hráč sám, klidně i uprostřed závodu
+    // every player switches the braking assist for themselves, even mid-race
     if (m.type === 'assist') {
       if (!this.app.settings.cheats) return;
       p.assist = !p.assist;
@@ -123,7 +123,7 @@ export class RaceScreen implements Screen {
       this.app.session.changed();
       return;
     }
-    // vypínač motoru – každý hráč si vypíná jen svoje auto
+    // the engine switch – every player only switches their own car off
     if (m.type === 'engine' && this.engineSwitch()) {
       const car = sim?.carByPid(p.pid);
       if (car) car.engineOff = !m.on;
@@ -134,16 +134,16 @@ export class RaceScreen implements Screen {
   }
 
   /**
-   * Smí se teď přepínat motor? Normálně jen na testovacím placu – se zapnutými cheaty všude.
-   * Platí stejně pro tlačítko na telefonu i pro klávesu X.
+   * Can the engine be switched right now? Normally only on the test ground – with cheats on, everywhere.
+   * The same rule applies to the phone button and to the X key.
    */
   private engineSwitch(): boolean {
     return !!this.app.sim?.track.def.open || this.app.settings.cheats;
   }
 
   key(e: KeyboardEvent) {
-    // X = vypínač motoru (na placu vždycky, jinde jen se zapnutými cheaty)
-    // Y = pomocné brzdy pro hráče na klávesnici
+    // X = the engine switch (always on the test ground, elsewhere only with cheats on)
+    // Y = braking assist for the keyboard player
     if (e.code === 'KeyY') {
       const kp = this.app.session.keyboard;
       if (kp && this.app.settings.cheats) this.command(kp, { type: 'assist' });
@@ -162,7 +162,7 @@ export class RaceScreen implements Screen {
   }
 
   playerJoined(p: Player, isNew: boolean) {
-    // návrat do rozjetého závodu: auto si zase převezme člověk; nový hráč počká na další závod
+    // coming back to a running race: a human takes their car back; a new player waits for the next race
     const car = this.app.sim?.carByPid(p.pid);
     if (car) { car.human = true; p.waiting = false; }
     else if (isNew) p.waiting = true;
@@ -171,7 +171,7 @@ export class RaceScreen implements Screen {
   playerLeft(p: Player): boolean {
     const car = this.app.sim?.carByPid(p.pid);
     if (!car) return false;
-    car.human = false; // než se vrátí, řídí za něj AI
+    car.human = false; // until they come back, the AI drives for them
     return true;
   }
 
@@ -181,16 +181,16 @@ export class RaceScreen implements Screen {
     return {
       s: (k('ArrowRight', 'KeyD') ? 1 : 0) - (k('ArrowLeft', 'KeyA') ? 1 : 0),
       b: k('ArrowDown', 'KeyS') ? 1 : 0,
-      // Q a W jsou hlavní (levá ruka drží Q W A S D), MEZERNÍK a SHIFT zůstávají jako druhá možnost
+      // Q and W are the main ones (the left hand rests on Q W A S D), SPACE and SHIFT stay as the alternative
       f: k('KeyQ', 'Space'),
       r: k('KeyE', 'KeyF'),
-      // druhý slot FIRE 2 mají jen auta se dvěma zbraněmi – ostatním klávesa nic nedělá
+      // only cars with two weapons have the second FIRE 2 slot – for the others the key does nothing
       r2: k('KeyR'),
       d: k('KeyW', 'ShiftLeft', 'ShiftRight'),
     };
   }
 
-  /** Vstupy hráčů → auta. */
+  /** Player inputs → cars. */
   beforeStep() {
     const { app } = this;
     const sim = app.sim;
@@ -203,7 +203,7 @@ export class RaceScreen implements Screen {
       const i = p.input;
       car.input.steer = +i.s || 0;
       car.input.brake = +i.b || 0;
-      // plyn drží hra sama; pustí ho jen při brzdění (pak jde i couvat) a s vypnutým motorem vůbec
+      // the throttle is held by the game itself; it only lets go while braking (then reverse works too) and not at all with the engine off
       car.input.throttle = car.engineOff || car.input.brake > 0 ? 0 : 1;
       car.input.fire = !!i.f;
       car.input.secondary = !!i.r;
@@ -219,7 +219,7 @@ export class RaceScreen implements Screen {
     if (app.phase === 'results') {
       this.resultsT -= dt;
       const m = app.session.master();
-      $('results-hint').textContent = !m || m.pid === KBD ? `ENTER = pokračovat (${Math.ceil(this.resultsT)})` : `${m.name}: zmáčkni POKRAČOVAT (${Math.ceil(this.resultsT)})`;
+      $('results-hint').textContent = !m || m.pid === KBD ? `ENTER = continue (${Math.ceil(this.resultsT)})` : `${m.name}: press CONTINUE (${Math.ceil(this.resultsT)})`;
       if (this.resultsT <= 0) this.next();
       return;
     }
@@ -228,7 +228,7 @@ export class RaceScreen implements Screen {
       const car = sim.carByPid(p.pid);
       if (car) app.audio.updateEngine(car.id, car.speed, car.stats.top, car.input.throttle, car.nitroOn, car.dead || car.engineOff);
     }
-    // stav pro displej ovladače
+    // state for the controller display
     this.hudSendT -= dt;
     if (this.hudSendT <= 0) {
       this.hudSendT = 0.25;
@@ -247,12 +247,12 @@ export class RaceScreen implements Screen {
         });
       }
     }
-    // pojistka: fáze se řídí simulací, i kdyby událost 'go' někde zapadla
+    // insurance: the phase follows the simulation, even if a 'go' event got lost somewhere
     if (app.phase === 'countdown' && sim.phase !== 'countdown') { app.phase = 'race'; app.session.pushStates(); }
     if (sim.phase === 'over' && app.phase === 'race') this.finish();
   }
 
-  // ------------------------------------------------------------ události ze simulace
+  // ------------------------------------------------------------ events from the simulation
   private playerOf(s: Sim, carId: number): Player | undefined {
     const pid = s.cars[carId]?.pid;
     return pid ? this.app.session.players.get(pid) : undefined;
@@ -278,15 +278,15 @@ export class RaceScreen implements Screen {
         case 'crash': for (const id of [e.a, e.b]) session.buzz(this.playerOf(s, id), 60); break;
         case 'wall': if (e.force > 5) session.buzz(this.playerOf(s, e.car), 50); break;
         case 'barrier':
-          // narazil jsem do cizí zábrany – ať je jasné, proč to najednou nejede
+          // I hit someone else's blocker – make it clear why it suddenly stopped going
           if (e.force > 6 && s.cars[e.car].pid) {
-            hud.message(e.car, 'ZÁBRANA', 'bad small', 0.9);
+            hud.message(e.car, 'BLOCKER', 'bad small', 0.9);
             session.buzz(this.playerOf(s, e.car), 45);
           }
           break;
         case 'launch':
           if ((e.kind === 'shield' || e.kind === 'block') && s.cars[e.car].pid) {
-            hud.message(e.car, e.kind === 'shield' ? 'ŠTÍT' : 'ZÁBRANA', 'gold small', 1.1);
+            hud.message(e.car, e.kind === 'shield' ? 'SHIELD' : 'BLOCKER', 'gold small', 1.1);
           }
           break;
         case 'pickup':
@@ -296,27 +296,27 @@ export class RaceScreen implements Screen {
           }
           break;
         case 'erupt':
-          // sopka se probudila – všem hráčům varování a telefon zavibruje
+          // the volcano woke up – a warning for every player and a buzz on the phone
           audio.boom(0.8, 3);
           for (const c of s.cars) {
             if (!c.pid) continue;
-            hud.message(c.id, 'SOPKA SE PROBOUZÍ', 'bad', 2.6);
+            hud.message(c.id, 'THE VOLCANO IS WAKING', 'bad', 2.6);
             session.buzz(this.playerOf(s, c.id), 220);
           }
-          hud.feed('<span style="color:#ff8a3a">sopka</span><span class="x">▲</span>padá kamení');
+          hud.feed('<span style="color:#ff8a3a">volcano</span><span class="x">▲</span>rocks are falling');
           break;
         case 'sunk':
-          hud.message(e.car, e.lava ? 'UPÁLEN V LÁVĚ' : 'UTOPEN', 'bad', 2.2);
+          hud.message(e.car, e.lava ? 'BURNED IN THE LAVA' : 'DROWNED', 'bad', 2.2);
           break;
         case 'destroyed': {
           const victim = s.cars[e.car], killer = e.by >= 0 ? s.cars[e.by] : null;
-          hud.message(e.car, 'ZNIČEN!', 'bad', 2.2);
+          hud.message(e.car, 'WRECKED!', 'bad', 2.2);
           session.buzz(this.playerOf(s, e.car), 400);
           if (killer) {
-            hud.message(killer.id, `ZNIČIL JSI ${victim.name}`, 'gold small', 2);
+            hud.message(killer.id, `YOU WRECKED ${victim.name}`, 'gold small', 2);
             hud.feed(`<span style="color:${hexCss(killer.tagColor)}">${esc(killer.name)}</span><span class="x">✖</span><span style="color:${hexCss(victim.tagColor)}">${esc(victim.name)}</span>`);
           } else {
-            const what = victim.surf === 'water' ? 'moře' : victim.surf === 'lava' ? 'láva' : 'terén';
+            const what = victim.surf === 'water' ? 'the sea' : victim.surf === 'lava' ? 'the lava' : 'the terrain';
             hud.feed(`<span style="color:${hexCss(victim.tagColor)}">${esc(victim.name)}</span><span class="x">✖</span>${what}`);
           }
           break;
@@ -325,13 +325,13 @@ export class RaceScreen implements Screen {
           if (s.cars[e.car].pid) {
             audio.lap();
             const last = e.lap === s.laps;
-            hud.message(e.car, last ? 'POSLEDNÍ KOLO!' : `KOLO ${e.lap}/${s.laps}`, last ? 'gold' : '', 2);
+            hud.message(e.car, last ? 'FINAL LAP!' : `LAP ${e.lap}/${s.laps}`, last ? 'gold' : '', 2);
           }
           break;
         case 'finish': {
           const c = s.cars[e.car];
-          if (c.pid) { audio.finish(); hud.message(e.car, `CÍL · ${e.place}. MÍSTO`, 'gold', 6); }
-          hud.feed(`🏁 <span style="color:${hexCss(c.tagColor)}">${esc(c.name)}</span> – ${e.place}. místo`);
+          if (c.pid) { audio.finish(); hud.message(e.car, `FINISH · PLACE ${e.place}`, 'gold', 6); }
+          hud.feed(`🏁 <span style="color:${hexCss(c.tagColor)}">${esc(c.name)}</span> – place ${e.place}`);
           break;
         }
       }

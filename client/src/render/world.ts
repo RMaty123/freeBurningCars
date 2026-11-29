@@ -1,7 +1,7 @@
 /**
- * Svět: vozovka, svodidla, cílová brána, obloha, světla a scenérie podle prostředí
- * (pouštní kaňon při západu slunce / noční město / alpský les).
- * Všechno je generované procedurálně z definice trati.
+ * The world: the roadway, guardrails, the finish gate, the sky, lights and scenery by setting
+ * (a desert canyon at sunset / a night city / an alpine forest).
+ * Everything is generated procedurally from the track definition.
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -51,7 +51,7 @@ export const THEMES: Record<ThemeId, Theme> = {
   },
   island: {
     night: false,
-    // Pozdní odpoledne v tropech: slunce nízko nad mořem, teplé světlo, nad sopkou opar.
+    // Late afternoon in the tropics: the sun low over the sea, warm light, haze above the volcano.
     skyTop: 0x1f5fa8, skyHorizon: 0xf6b980, skyBottom: 0x7fb5d6,
     sunColor: 0xffd9a8, sunDir: new THREE.Vector3(-0.72, 0.34, 0.14).normalize(), sunIntensity: 3.1, sunDisc: 1.2,
     hemiSky: 0x9fd0f0, hemiGround: 0x6b5a42, hemiIntensity: 1.1,
@@ -60,7 +60,7 @@ export const THEMES: Record<ThemeId, Theme> = {
   },
   airport: {
     night: true,
-    // chladná noc nad letištěm: modrozelený obzor a žádné fialové město pod ním
+    // a cold night over the airport: a blue-green horizon and no purple city below it
     skyTop: 0x010309, skyHorizon: 0x103540, skyBottom: 0x030a10,
     sunColor: 0xa9c6ff, sunDir: new THREE.Vector3(0.42, 0.66, 0.4).normalize(), sunIntensity: 1.2, sunDisc: 0.28,
     hemiSky: 0x35586a, hemiGround: 0x0b1014, hemiIntensity: 1.22,
@@ -70,8 +70,8 @@ export const THEMES: Record<ThemeId, Theme> = {
 };
 
 /**
- * Testovací plac má vlastní „počasí“: čistý modrý den s daleko viditelným obzorem.
- * Textury (asfalt, šachovnice, brána) se berou dál podle tématu trati.
+ * The test ground has its own "weather": a clear blue day with the horizon visible far away.
+ * The textures (asphalt, chequers, the gate) still follow the track's theme.
  */
 const PAD_THEME: Theme = {
   night: false,
@@ -87,17 +87,17 @@ export interface World {
   theme: Theme;
   sun: THREE.DirectionalLight;
   sky: THREE.Mesh;
-  /** u otevřených tratí posune zem za kameru (jinak nic nedělá) */
+  /** on open tracks it moves the ground behind the camera (otherwise it does nothing) */
   follow(x: number, z: number): void;
   update(time: number): void;
   dispose(): void;
 }
 
-// ---------------------------------------------------------------- pomocné funkce
+// ---------------------------------------------------------------- helpers
 
 /**
- * Pás podél trati mezi dvěma bočními odchylkami (a výškami nad vozovkou).
- * Výška vozovky se bere z trati, takže pásy samy kopírují stoupání a klesání.
+ * A strip along the track between two lateral offsets (and heights above the roadway).
+ * The roadway height is taken from the track, so the strips follow the climbs and descents by themselves.
  */
 function strip(tr: Track, offA: number, yA: number, offB: number, yB: number, tile: number, alongU = false, scale?: (i: number) => number): THREE.BufferGeometry {
   const n = tr.n;
@@ -108,12 +108,12 @@ function strip(tr: Track, offA: number, yA: number, offB: number, yB: number, ti
     const i = r % n;
     const v = (r / n) * reps;
     const base = tr.y[i];
-    // `scale` umí pás na kusech trati stáhnout k nule – tak končí asfalt před pláží
+    // `scale` can pull the strip down to zero on parts of the track – that is how the asphalt ends before the beach
     const k = scale ? scale(i) : 1;
     const a2 = offA * k, b2 = offB * k, ya = yA * k, yb = yB * k;
     pos.set([tr.x[i] + tr.nx[i] * a2, base + ya, tr.z[i] + tr.nz[i] * a2, tr.x[i] + tr.nx[i] * b2, base + yb, tr.z[i] + tr.nz[i] * b2], r * 6);
     if (alongU) uv.set([v, 0, v, 1], r * 4); else uv.set([0, v, 1, v], r * 4);
-    // zúžený pás se nekreslí vůbec – jinak po trati zůstane tenká čára asfaltu
+    // a strip narrowed to nothing is not drawn at all – otherwise a thin line of asphalt would stay on the track
     if (r < n && (!scale || (k > 0.03 && scale((r + 1) % n) > 0.03))) {
       const a = r * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
     }
@@ -127,9 +127,9 @@ function strip(tr: Track, offA: number, yA: number, offB: number, yB: number, ti
 }
 
 /**
- * Pás podél zvoleného úseku trati (od indexu i0 do i1) – stejná geometrie jako `strip`,
- * ale jen pro kus trati. Používá se na zdi a stropy garážových koridorů, kde by pás
- * přes celou trať neměl smysl.
+ * A strip along a chosen section of the track (from index i0 to i1) – the same geometry as `strip`,
+ * but only for a piece of the track. Used for the walls and ceilings of the garage corridors, where a strip
+ * across the whole track would make no sense.
  */
 function trackRibbon(tr: Track, i0: number, i1: number, offA: number, yA: number, offB: number, yB: number, tile = 8, alongU = false, topFn?: (i: number) => number): THREE.BufferGeometry {
   const len = Math.max(2, i1 - i0 + 1);
@@ -140,7 +140,7 @@ function trackRibbon(tr: Track, i0: number, i1: number, offA: number, yA: number
     const i = i0 + k;
     const v = (k / (len - 1)) * reps;
     const base = tr.y[i];
-    // topFn umí druhou hranu pásu zvednout do pevné výšky (zdi šachet otoček)
+    // topFn can lift the second edge of the strip to a fixed height (the walls of the hairpin shafts)
     const top = topFn ? topFn(i) : base + yB;
     pos.set([tr.x[i] + tr.nx[i] * offA, base + yA, tr.z[i] + tr.nz[i] * offA, tr.x[i] + tr.nx[i] * offB, top, tr.z[i] + tr.nz[i] * offB], k * 6);
     if (alongU) uv.set([v, 0, v, 1], k * 4); else uv.set([0, v, 1, v], k * 4);
@@ -169,7 +169,7 @@ function paint(g: THREE.BufferGeometry, c: THREE.Color | number, fn?: (x: number
   return out;
 }
 
-/** Zdeformuje vrcholy podle jejich polohy (sdílené vrcholy se pohnou stejně → žádné díry). */
+/** Deforms vertices by their position (shared vertices move the same way → no holes). */
 function jitter(g: THREE.BufferGeometry, amount: number): THREE.BufferGeometry {
   const p = g.attributes.position;
   for (let i = 0; i < p.count; i++) {
@@ -198,12 +198,12 @@ function instanced(geo: THREE.BufferGeometry, mat: THREE.Material, items: Inst[]
   m.castShadow = shadow;
   m.receiveShadow = false;
   m.instanceMatrix.needsUpdate = true;
-  // instance jsou rozeseté po celé mapě – ořezávání celého objektu by je schovávalo
+  // the instances are scattered over the whole map – culling the whole object would hide them
   m.frustumCulled = false;
   return m;
 }
 
-/** Náhodné body v pásu vzdáleností od trati. */
+/** Random points in a band of distances from the track. */
 function scatter(tr: Track, rnd: () => number, count: number, minD: number, maxD: number, cb: (x: number, z: number, d: number) => void) {
   let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
   for (let i = 0; i < tr.n; i++) {
@@ -267,14 +267,14 @@ function makeSky(theme: Theme, simple = false): THREE.Mesh {
         #include <colorspace_fragment>
       }`,
   });
-  if (simple) mat.defines = { SIMPLE_SKY: '' }; // holý přechod bez slunce – nejlevnější obloha
+  if (simple) mat.defines = { SIMPLE_SKY: '' }; // a bare gradient with no sun – the cheapest sky
   const m = new THREE.Mesh(new THREE.SphereGeometry(1800, simple ? 12 : 32, simple ? 6 : 16), mat);
   m.frustumCulled = false;
   m.renderOrder = -10;
   return m;
 }
 
-// ---------------------------------------------------------------- scenérie
+// ---------------------------------------------------------------- scenery
 
 function addDesert(group: THREE.Group, tr: Track, rnd: () => number) {
   const stone = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 1, metalness: 0 });
@@ -286,7 +286,7 @@ function addDesert(group: THREE.Group, tr: Track, rnd: () => number) {
     rocks.push({ x, y: s * 0.25, z, sx: s * (0.8 + rnd() * 0.7), sy: s * (0.5 + rnd() * 0.6), sz: s * (0.8 + rnd() * 0.7), rot: rnd() * 6.3, color: new THREE.Color().setHSL(0.05 + rnd() * 0.03, 0.45, 0.32 + rnd() * 0.16) });
   });
   group.add(instanced(rockGeo, stone, rocks, true));
-  // stolové hory s vrstvami
+  // mesas with layers
   const mesaBase = new THREE.CylinderGeometry(0.72, 1, 1, 10, 4);
   mesaBase.translate(0, 0.5, 0);
   const layers = [new THREE.Color(0x8f3f24), new THREE.Color(0xc0633a), new THREE.Color(0xa64b2c), new THREE.Color(0xd9824e), new THREE.Color(0xb2572f)];
@@ -337,7 +337,7 @@ function addForest(group: THREE.Group, tr: Track, rnd: () => number) {
     rocks.push({ x, y: s * 0.2, z, sx: s, sy: s * 0.7, sz: s * (0.7 + rnd() * 0.6), rot: rnd() * 6.3 });
   });
   group.add(instanced(rockGeo, mat, rocks, true));
-  // hory se sněhem v kruhu kolem trati
+  // snow-capped mountains in a ring around the track
   const [cx, cz, r] = trackCenter(tr);
   const rock = new THREE.Color(0x66707c), snow = new THREE.Color(0xf4f8ff), base = new THREE.Color(0x3d5a3e);
   const mountGeo = paint(jitter(new THREE.ConeGeometry(1, 1, 9, 5).translate(0, 0.5, 0), 0.16), 0xffffff, (_x, y, _z, out) => {
@@ -372,14 +372,14 @@ function addClouds(group: THREE.Group, tr: Track, rnd: () => number, color: numb
 }
 
 function addCity(group: THREE.Group, tr: Track, rnd: () => number) {
-  // --- budovy: sloučené kvádry, UV podle rozměrů (okna 3 × 3 m)
+  // --- buildings: merged boxes, UVs by dimensions (windows 3 × 3 m)
   const tints = ['#ffd58a', '#8ad8ff', '#ff8ad0'];
   const buckets = tints.map(() => ({ pos: [] as number[], uv: [] as number[], nor: [] as number[] }));
   const addBox = (b: (typeof buckets)[number], cx: number, cz: number, w: number, d: number, h: number, rot: number) => {
     const c = Math.cos(rot), s = Math.sin(rot);
     const P = (lx: number, y: number, lz: number) => [cx + lx * c + lz * s, y, cz - lx * s + lz * c];
     const face = (a: number[], bq: number[], cq: number[], dq: number[], nx: number, nz: number, uw: number, vh: number) => {
-      // a,b dole; c,d nahoře
+      // a,b at the bottom; c,d at the top
       const N = [nx * c + nz * s, 0, -nx * s + nz * c];
       b.pos.push(...a, ...bq, ...cq, ...a, ...cq, ...dq);
       b.uv.push(0, 0, uw, 0, uw, vh, 0, 0, uw, vh, 0, vh);
@@ -391,7 +391,7 @@ function addCity(group: THREE.Group, tr: Track, rnd: () => number) {
     face(P(x1, 0, z0), P(x0, 0, z0), P(x0, h, z0), P(x1, h, z0), 0, -1, uw, vh);
     face(P(x1, 0, z1), P(x1, 0, z0), P(x1, h, z0), P(x1, h, z1), 1, 0, ud, vh);
     face(P(x0, 0, z0), P(x0, 0, z1), P(x0, h, z1), P(x0, h, z0), -1, 0, ud, vh);
-    // střecha (tmavý roh textury)
+    // the roof (the dark corner of the texture)
     b.pos.push(...P(x0, h, z1), ...P(x1, h, z1), ...P(x1, h, z0), ...P(x0, h, z1), ...P(x1, h, z0), ...P(x0, h, z0));
     for (let i = 0; i < 6; i++) { b.uv.push(0.01, 0.01); b.nor.push(0, 1, 0); }
   };
@@ -429,7 +429,7 @@ function addCity(group: THREE.Group, tr: Track, rnd: () => number) {
     group.add(m);
   });
 
-  // --- pouliční lampy se světelnými kužely na silnici
+  // --- street lamps with light cones on the road
   const poles: Inst[] = [];
   const pools: Inst[] = [];
   const glows: { x: number; y: number; z: number; size: number; color: THREE.Color }[] = [...antennas];
@@ -438,7 +438,7 @@ function addCity(group: THREE.Group, tr: Track, rnd: () => number) {
     const side = k % 2 ? 1 : -1;
     const off = side * (tr.wallDist + 1.3);
     const px = tr.x[i] + tr.nx[i] * off, pz = tr.z[i] + tr.nz[i] * off;
-    const rot = Math.atan2(tr.nx[i] * -side, tr.nz[i] * -side); // rameno míří nad silnici
+    const rot = Math.atan2(tr.nx[i] * -side, tr.nz[i] * -side); // the arm points over the road
     poles.push({ x: px, y: tr.y[i], z: pz, sx: 1, sy: 1, sz: 1, rot });
     const lx = tr.x[i] + tr.nx[i] * (off - side * 2.6), lz = tr.z[i] + tr.nz[i] * (off - side * 2.6);
     glows.push({ x: lx, y: tr.y[i] + 7.4, z: lz, size: 5.5, color: warm });
@@ -450,7 +450,7 @@ function addCity(group: THREE.Group, tr: Track, rnd: () => number) {
     new THREE.BoxGeometry(0.34, 0.1, 0.7).translate(0, 7.46, 2.5),
   ])!;
   group.add(instanced(poleGeo, new THREE.MeshStandardMaterial({ color: 0x30333c, metalness: 0.8, roughness: 0.5 }), poles, false));
-  // světelná kola na vozovce
+  // pools of light on the roadway
   const c = document.createElement('canvas');
   c.width = c.height = 128;
   const g2 = c.getContext('2d')!;
@@ -465,7 +465,7 @@ function addCity(group: THREE.Group, tr: Track, rnd: () => number) {
   group.add(pm);
   group.add(makeGlowPoints(glows));
 
-  // --- hvězdy
+  // --- stars
   const stars: { x: number; y: number; z: number; size: number; color: THREE.Color; alpha: number }[] = [];
   for (let i = 0; i < 700; i++) {
     const a = rnd() * Math.PI * 2, e = 0.08 + rnd() * 1.4;
@@ -477,12 +477,12 @@ function addCity(group: THREE.Group, tr: Track, rnd: () => number) {
   group.add(sp);
 }
 
-// ---------------------------------------------------------------- letiště
+// ---------------------------------------------------------------- the airport
 
 function addAirport(group: THREE.Group, tr: Track, rnd: () => number) {
   const concrete = new THREE.MeshStandardMaterial({ color: 0x53565c, roughness: 0.95, metalness: 0.03 });
-  // desky parkovacího domu: jiný materiál na podlahu a na spodek (strop nižšího patra).
-  // Spodek lehce svítí, aby vysoký strop nad vozovkou nebyl černá díra.
+  // the slabs of the parking garage: a different material for the floor and for the underside (the ceiling of the floor below).
+  // The underside glows faintly, so the high ceiling above the roadway is not a black hole.
   const slabTopMat = new THREE.MeshStandardMaterial({ color: 0x5c5e61, roughness: 0.95, metalness: 0.03 });
   const slabBottomMat = new THREE.MeshStandardMaterial({ color: 0x7b786e, roughness: 0.95, metalness: 0.02, emissive: 0x4a463c, emissiveIntensity: 1 });
   const slabMats = [concrete, concrete, slabTopMat, slabBottomMat, concrete, concrete];
@@ -495,14 +495,14 @@ function addAirport(group: THREE.Group, tr: Track, rnd: () => number) {
   const white = new THREE.Color(2.6, 2.2, 1.6);
   const box = new THREE.BoxGeometry(1, 1, 1);
 
-  // --- terminál: dlouhá hala s rozsvícenými okny a nápisem
+  // --- the terminal: a long hall with lit windows and a sign
   const winTex = buildingTexture(311, '#ffb066');
   winTex.repeat.set(14, 2);
   const termMat = new THREE.MeshStandardMaterial({
     map: winTex, emissiveMap: winTex, emissive: 0xffffff, emissiveIntensity: 1.0,
     roughness: 0.6, metalness: 0.3,
   });
-  // hala leží západně od trati, která jede kolem terminálu do garáže, aby do ní nevrážela
+  // the hall lies west of the track, which runs past the terminal into the garage, so it does not drive into it
   const hall = new THREE.Mesh(new THREE.BoxGeometry(160, 15, 42), termMat);
   hall.position.set(-10, 7.5, -58);
   hall.castShadow = true;
@@ -512,7 +512,7 @@ function addAirport(group: THREE.Group, tr: Track, rnd: () => number) {
   roof.position.set(-10, 15.3, -58);
   roof.castShadow = true;
   group.add(roof);
-  // prosklené přízemí a nápis nad ním
+  // the glazed ground floor and the sign above it
   const glassMat = new THREE.MeshStandardMaterial({ color: 0x111820, emissive: 0xffc07a, emissiveIntensity: 0.9, roughness: 0.25, metalness: 0.45 });
   const front = new THREE.Mesh(new THREE.BoxGeometry(148, 5.4, 0.8), glassMat);
   front.position.set(-10, 5.4, -36.4);
@@ -521,10 +521,10 @@ function addAirport(group: THREE.Group, tr: Track, rnd: () => number) {
     new THREE.PlaneGeometry(46, 5.5),
     new THREE.MeshBasicMaterial({ map: bannerTexture('RON BURBLE', 'AIRPORT · TERMINAL 2'), toneMapped: false }),
   );
-  // nápis stojí na střeše, aby ho bylo vidět i přes vyvýšenou příjezdovou cestu
+  // the sign stands on the roof, so it can be seen over the raised approach road too
   sign.position.set(-10, 18.7, -36.2);
   group.add(sign);
-  // přístřešek před halou + sloupky
+  // the canopy in front of the hall + its posts
   const canopy = new THREE.Mesh(new THREE.BoxGeometry(152, 0.55, 8), darkMetal);
   canopy.position.set(-10, 9.2, -31.4);
   canopy.castShadow = true;
@@ -534,7 +534,7 @@ function addAirport(group: THREE.Group, tr: Track, rnd: () => number) {
   group.add(instanced(box, concrete, posts, false));
   for (let x = -75; x <= 65; x += 20) glows.push({ x, y: 9.7, z: -31, size: 2.6, color: warm });
 
-  // --- řídicí věž (mezi terminálem a parkovacím domem)
+  // --- the control tower (between the terminal and the parking garage)
   const towerX = 90, towerZ = -100;
   const shaft = new THREE.Mesh(new THREE.BoxGeometry(7, 31, 7), concrete);
   shaft.position.set(towerX, 15.5, towerZ);
@@ -553,8 +553,8 @@ function addAirport(group: THREE.Group, tr: Track, rnd: () => number) {
   glows.push({ x: towerX, y: 44.6, z: towerZ, size: 4.2, color: red });
   glows.push({ x: towerX, y: 33.7, z: towerZ + 6.7, size: 2.4, color: cool });
 
-  // --- parkovací dům, kterým trať projíždí: tři otevřená podlaží, dvě vnitřní otočky
-  // a výjezd na střechu. Patra jsou od sebe 6 m, takže je v hale vysoký strop.
+  // --- the parking garage the track runs through: three open floors, two inner hairpins
+  // and an exit onto the roof. The floors are 6 m apart, so the hall has a high ceiling.
   const gx0 = 150, gx1 = 290, gz0 = -228, gz1 = -42;
   const L1 = 10, L2 = 16, L3 = 22;
   const slab = (x0: number, x1: number, z0: number, z1: number, y: number) => {
@@ -564,7 +564,7 @@ function addAirport(group: THREE.Group, tr: Track, rnd: () => number) {
     m.castShadow = true;
     group.add(m);
   };
-  // desky s otvory nad otočkami – rampa mezi patry tak nikde neprojde stropem
+  // slabs with openings above the hairpins – so the ramp between floors never goes through a ceiling
   for (const y of [L1, L2]) {
     slab(gx0, gx1, gz0, -222, y);
     slab(gx0, 164, -222, -164, y);
@@ -576,7 +576,7 @@ function addAirport(group: THREE.Group, tr: Track, rnd: () => number) {
   slab(276, gx1, -118, -45, L3);
   slab(gx0, gx1, -45, gz1, L3);
 
-  // atiky po celém obvodu, ať je z patra vidět ven do noci a budova drží tvar
+  // parapets all around, so you can see out into the night from a floor and the building holds its shape
   for (const y of [L1, L2, L3]) {
     for (const x of [gx0, gx1]) {
       const wall = new THREE.Mesh(new THREE.BoxGeometry(0.4, 1.15, gz1 - gz0), concrete);
@@ -590,9 +590,9 @@ function addAirport(group: THREE.Group, tr: Track, rnd: () => number) {
     }
   }
 
-  // fasáda: pásy desek a pilíře po obvodu, ať je z dálky vidět vícepatrový dům.
-  // Cokoli, co by stálo v cestě trati, se vynechá – rozhoduje půdorysná vzdálenost,
-  // protože trať vede domem v několika výškách.
+  // the facade: bands of slabs and pillars around the perimeter, so a multi-storey building is visible from afar.
+  // Anything that would stand in the track's way is left out – the plan distance decides,
+  // because the track runs through the building at several heights.
   const nearTrack = (x: number, z: number) => distToTrack(tr, x, z, 4) < 17;
   const facade: Inst[] = [];
   const faces: { x: number; z: number; alongX: boolean; from: number; to: number }[] = [
@@ -609,7 +609,7 @@ function addAirport(group: THREE.Group, tr: Track, rnd: () => number) {
         if (nearTrack(px, pz)) continue;
         facade.push({ x: px, y: lvl, z: pz, sx: f.alongX ? 11.4 : 0.7, sy: 1.05, sz: f.alongX ? 0.7 : 11.4, rot: 0 });
       }
-      // světlo zevnitř, ať je zvenku vidět, že v domech něco svítí
+      // light from inside, so you can see from outside that something is lit in the buildings
       for (const lvl of [L1 + 0.6, L2 + 0.6, L3 + 0.6]) {
         if (nearTrack(px, pz)) continue;
         glows.push({
@@ -621,8 +621,8 @@ function addAirport(group: THREE.Group, tr: Track, rnd: () => number) {
   }
   group.add(instanced(box, concrete, facade, true));
 
-  // střecha parkovacího domu: klimatizace, větrací komínky a přístřešek výtahu,
-  // ať to nahoře nevypadá jako prázdná betonová plocha
+  // the roof of the parking garage: air conditioning, vent stacks and a lift housing,
+  // so it does not look like an empty concrete slab up there
   const roofUnits: Inst[] = [];
   const roofVents: { x: number; y: number; z: number }[] = [];
   for (let rx = 162; rx <= 284; rx += 17) {
@@ -642,15 +642,15 @@ function addAirport(group: THREE.Group, tr: Track, rnd: () => number) {
     roofVents.forEach((v, i) => { d.position.set(v.x, v.y, v.z); d.updateMatrix(); vents.setMatrixAt(i, d.matrix); });
     group.add(vents);
   }
-  // přístřešek schodiště na střeše
+  // the stairwell housing on the roof
   const hut = new THREE.Mesh(new THREE.BoxGeometry(7, 3.2, 5), concrete);
   hut.position.set(166, L3 + 1.6, -66);
   hut.castShadow = true;
   group.add(hut);
   glows.push({ x: 166, y: L3 + 1.2, z: -68.6, size: 2.6, color: warm, alpha: 0.7 });
 
-  // sloupy: jen v pruzích mezi drahami, ať je v hale volný průhled; stojí na hranách stání.
-  // V atriu otoček nestojí nic – díra v desce má zůstat otevřená.
+  // columns: only in the strips between the lanes, so the hall stays open to see through; they stand on the edges of the bays.
+  // Nothing stands in the atrium of a hairpin – the hole in the slab is meant to stay open.
   const cols: Inst[] = [];
   const inAtrium = (x: number, z: number) =>
     (x > 162 && x < 238 && z > -224 && z < -162) || (x > 202 && x < 278 && z > -120 && z < -43);
@@ -662,7 +662,7 @@ function addAirport(group: THREE.Group, tr: Track, rnd: () => number) {
   }
   group.add(instanced(box, concrete, cols, true));
 
-  // stropní zářivky ve vysokém stropě – jen nad vodorovnými patry, strop 3. patra je obloha
+  // ceiling strip lights in the high ceiling – only above the horizontal floors, the ceiling of floor 3 is the sky
   const fixtures: Inst[] = [];
   for (let i = 0; i < tr.n; i += 4) {
     const px = tr.x[i], pz = tr.z[i], py = tr.y[i];
@@ -681,7 +681,7 @@ function addAirport(group: THREE.Group, tr: Track, rnd: () => number) {
   }
   group.add(instanced(box, new THREE.MeshBasicMaterial({ color: 0xfff2d2, toneMapped: false }), fixtures, false));
 
-  // červená světla na rozích střechy
+  // red lights on the corners of the roof
   const beacons: Inst[] = [];
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
     const bx = sx < 0 ? gx0 + 1 : gx1 - 1, bz = sz < 0 ? gz0 + 1 : gz1 - 1;
@@ -690,7 +690,7 @@ function addAirport(group: THREE.Group, tr: Track, rnd: () => number) {
   }
   group.add(instanced(box, darkMetal, beacons, false));
 
-  // hrana seskokové rampy: výstražná světla, ať je z dálky vidět, kam trať padá
+  // the lip of the drop ramp: warning lights, so you can see from afar where the track falls away
   let lipI = 0;
   for (let i = 0; i < tr.n; i++) if (tr.y[i] > tr.y[lipI]) lipI = i;
   const lipY = tr.y[lipI];
@@ -698,7 +698,7 @@ function addAirport(group: THREE.Group, tr: Track, rnd: () => number) {
     glows.push({ x: tr.x[lipI] + s * 9.5, y: lipY + 0.8, z: tr.z[lipI], size: 4.2, color: red });
     glows.push({ x: tr.x[lipI] + s * 10.5, y: lipY + 0.1, z: tr.z[lipI] + 8, size: 3.0, color: warm });
   }
-  // šrafovaný práh na hraně můstku
+  // a hatched threshold on the lip of the ramp
   if (lipY > 5) {
     const stripe = new THREE.Mesh(
       new THREE.PlaneGeometry(tr.def.width - 1.5, 6).rotateX(-Math.PI / 2),
@@ -710,9 +710,9 @@ function addAirport(group: THREE.Group, tr: Track, rnd: () => number) {
     group.add(stripe);
   }
 
-  // --- otevřená podlaží: nízké zídky, potrubí, šipky, stání a zaparkovaná auta.
-  // V otočkách zůstávají zdi až do stropu (u druhé až nad střechu), aby rampa vedla
-  // opravdu vnitřkem budovy. Na rovinkách je jen zídka a je vidět přes celé patro.
+  // --- the open floors: low walls, pipework, arrows, bays and parked cars.
+  // In the hairpins the walls stay up to the ceiling (on the second one above the roof), so the ramp really
+  // runs inside the building. On the straights there is only a low wall and you can see across the whole floor.
   const inGarage = (i: number) =>
     tr.x[i] > gx0 + 1 && tr.x[i] < gx1 - 1 && tr.z[i] > gz0 + 1 && tr.z[i] < gz1 - 1 && tr.y[i] > 8.5;
   const runs: [number, number][] = [];
@@ -736,7 +736,7 @@ function addAirport(group: THREE.Group, tr: Track, rnd: () => number) {
   const arrowMat = new THREE.MeshBasicMaterial({ map: arrowTexture(), transparent: true, opacity: 0.42, depthWrite: false });
   const arrowGeo = new THREE.PlaneGeometry(3.4, 7.2).rotateX(-Math.PI / 2);
 
-  // na koncích vysokých zdí šachet stojí pilíř, aby zeď nekončila otevřenou hranou
+  // a pillar stands at the ends of the tall shaft walls, so a wall does not end in an open edge
   const shaftPier = (i: number, top: number) => {
     for (const s of [-1, 1]) {
       const off = s * (tr.wallDist + 0.12);
@@ -777,7 +777,7 @@ function addAirport(group: THREE.Group, tr: Track, rnd: () => number) {
       a = b + 1;
     }
 
-    // potrubí pod stropem a šipky na podlaze jen na vodorovných patrech
+    // pipework under the ceiling and arrows on the floor only on the horizontal floors
     let k = a0;
     while (k <= b0) {
       const lvl = Math.abs(tr.y[k] - L1) < 0.4 ? L1 : Math.abs(tr.y[k] - L2) < 0.4 ? L2 : 0;
@@ -804,8 +804,8 @@ function addAirport(group: THREE.Group, tr: Track, rnd: () => number) {
     }
   }
 
-  // --- zaparkovaná auta a bílá stání na prvních dvou podlažích.
-  // Řady stojí po stranách drah (x = 158/200/240/282) a auta jsou natočená nosem do uličky.
+  // --- parked cars and white bays on the first two floors.
+  // The rows stand along the sides of the lanes (x = 158/200/240/282) and the cars face nose-in to the aisle.
   const nearTrackAt = (x: number, z: number, y: number) => {
     for (let i = 0; i < tr.n; i += 3) {
       if (Math.abs(tr.y[i] - y) > 3.2) continue;
@@ -843,7 +843,7 @@ function addAirport(group: THREE.Group, tr: Track, rnd: () => number) {
   group.add(instanced(parkBodyGeo, parkBodyMat, parkBody, true));
   group.add(instanced(parkCabGeo, parkCabMat, parkCab, false));
 
-  // světla v šachtách otoček – ať je uvnitř budovy vidět a rampa není černá díra
+  // lights in the hairpin shafts – so you can see inside the building and the ramp is not a black hole
   for (let i = 0; i < tr.n; i += 4) {
     const y = tr.y[i];
     const inShaft = (y > L1 + 0.4 && y < L2 - 0.4) || (y > L2 + 0.4 && y < L3 - 0.4);
@@ -856,7 +856,7 @@ function addAirport(group: THREE.Group, tr: Track, rnd: () => number) {
     }
   }
 
-  // --- hangáry ve vnitřním prostoru letiště
+  // --- hangars in the inner area of the airport
   const hangarRoofMat = new THREE.MeshStandardMaterial({ color: 0x3a404a, roughness: 0.6, metalness: 0.5 });
   const bodyGeo = new THREE.BoxGeometry(70, 14, 44).translate(0, 7, 0);
   const roofGeo = new THREE.CylinderGeometry(22, 22, 70, 18).rotateZ(Math.PI / 2).scale(1, 0.62, 1).translate(0, 13.5, 0);
@@ -879,7 +879,7 @@ function addAirport(group: THREE.Group, tr: Track, rnd: () => number) {
     glows.push({ x: hx, y: 11, z: hz, size: 3.2, color: warm });
   }
 
-  // --- odstavená dopravní letadla
+  // --- parked-up airliners
   const planeMat = new THREE.MeshStandardMaterial({ color: 0xb9bec6, metalness: 0.45, roughness: 0.45 });
   const planeDark = new THREE.MeshStandardMaterial({ color: 0x3a3f48, metalness: 0.6, roughness: 0.4 });
   const windowMat = new THREE.MeshBasicMaterial({ color: 0xffcf88, toneMapped: false });
@@ -925,7 +925,7 @@ function addAirport(group: THREE.Group, tr: Track, rnd: () => number) {
   makePlane(185, 62, -0.15, 1);
   makePlane(-8, 566, 0.32, 1.12);
 
-  // --- stožáry osvětlení apronu
+  // --- apron floodlight masts
   const mastGeo = mergeGeometries([
     new THREE.CylinderGeometry(0.32, 0.5, 25, 8).translate(0, 12.5, 0),
     new THREE.BoxGeometry(5.2, 1.5, 1.4).translate(0, 25.2, 0),
@@ -938,7 +938,7 @@ function addAirport(group: THREE.Group, tr: Track, rnd: () => number) {
   }
   group.add(instanced(mastGeo, darkMetal, masts, false));
 
-  // --- runway / taxiway obrysová světla podél celé trati
+  // --- runway / taxiway edge lights along the whole track
   for (let i = 0; i < tr.n; i += 4) {
     const side = (i / 4) % 2 ? 1 : -1;
     const off = side * (tr.wallDist + 0.7);
@@ -951,7 +951,7 @@ function addAirport(group: THREE.Group, tr: Track, rnd: () => number) {
     });
   }
 
-  // --- světelné kaluže na zemi (stejná technika jako noční město)
+  // --- pools of light on the ground (the same technique as the night city)
   const c = document.createElement('canvas');
   c.width = c.height = 128;
   const g2 = c.getContext('2d')!;
@@ -965,8 +965,8 @@ function addAirport(group: THREE.Group, tr: Track, rnd: () => number) {
   pm.renderOrder = 2;
   group.add(pm);
 
-  // --- obzor letiště: nízké terminály a hangáry, dálková runway, majáky a letadla.
-  // Záměrně žádné výškové budovy – ty patří do Nočního města, letiště má vlastní siluetu.
+  // --- the airport horizon: low terminals and hangars, a distant runway, beacons and aircraft.
+  // Deliberately no tall buildings – those belong to the Night City, the airport has its own silhouette.
   const [ccx, ccz] = trackCenter(tr);
   const farMat = new THREE.MeshStandardMaterial({ color: 0x0a1219, roughness: 0.92, metalness: 0.08 });
   const far: Inst[] = [];
@@ -976,7 +976,7 @@ function addAirport(group: THREE.Group, tr: Track, rnd: () => number) {
     const w = 70 + rnd() * 130, d = 34 + rnd() * 40, h = 7 + rnd() * 9;
     const bx = ccx + Math.cos(a) * dist, bz = ccz + Math.sin(a) * dist;
     far.push({ x: bx, y: 0, z: bz, sx: w, sy: h, sz: d, rot: a + Math.PI / 2 + (rnd() - 0.5) * 0.2 });
-    // osvětlený pás oken na straně k trati
+    // a lit band of windows on the side facing the track
     for (let k = -1; k <= 1; k++) {
       glows.push({
         x: bx - Math.sin(a) * k * w * 0.3, y: h * (0.45 + rnd() * 0.2), z: bz + Math.cos(a) * k * w * 0.3,
@@ -986,7 +986,7 @@ function addAirport(group: THREE.Group, tr: Track, rnd: () => number) {
   }
   group.add(instanced(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), farMat, far, false));
 
-  // vzdálená přistávací dráha na severu: dvě řady bílých světel a modré taxi linky
+  // the distant landing strip to the north: two rows of white lights and blue taxi lines
   const runZ = ccz - 700;
   for (let x = ccx - 620; x <= ccx + 620; x += 22) {
     glows.push({ x, y: 1.2, z: runZ - 24, size: 3.0, color: white, alpha: 0.8 });
@@ -997,12 +997,12 @@ function addAirport(group: THREE.Group, tr: Track, rnd: () => number) {
     glows.push({ x: ccx - 634, y: 1.3, z, size: 2.6, color: new THREE.Color(0.35, 2.0, 0.7), alpha: 0.8 });
     glows.push({ x: ccx + 634, y: 1.3, z, size: 2.6, color: new THREE.Color(2.2, 0.3, 0.22), alpha: 0.8 });
   }
-  // modrá světla podél vzdálené taxi dráhy na východě
+  // blue lights along the distant taxiway to the east
   for (let z = ccz - 560; z <= ccz + 380; z += 26) {
     glows.push({ x: ccx + 720, y: 1.1, z, size: 2.4, color: new THREE.Color(0.3, 0.7, 2.4), alpha: 0.8 });
   }
 
-  // maják na obzoru a červená výstražná světla na stožárech
+  // a beacon on the horizon and red warning lights on the masts
   const farTowerX = ccx + 540, farTowerZ = ccz - 470;
   const towShaft = new THREE.Mesh(new THREE.BoxGeometry(15, 64, 15), farMat);
   towShaft.position.set(farTowerX, 32, farTowerZ);
@@ -1017,7 +1017,7 @@ function addAirport(group: THREE.Group, tr: Track, rnd: () => number) {
     glows.push({ x: ccx + Math.cos(a) * d, y: 14 + rnd() * 52, z: ccz + Math.sin(a) * d, size: 3.2, color: red, alpha: 0.75 });
   }
 
-  // dvě letadla na přiblížení – tmavý obrys a hlavně světla
+  // two aircraft on approach – a dark outline and mainly lights
   const addFarPlane = (x: number, y: number, z: number, rot: number) => {
     const fus = new THREE.Mesh(new THREE.CylinderGeometry(3, 3, 42, 8).rotateX(Math.PI / 2), farMat);
     fus.position.set(x, y, z);
@@ -1035,7 +1035,7 @@ function addAirport(group: THREE.Group, tr: Track, rnd: () => number) {
   addFarPlane(ccx + 360, 95, ccz - 540, 0.45);
   addFarPlane(ccx - 610, 150, ccz - 780, -0.25);
 
-  // --- hvězdy
+  // --- stars
   const stars: { x: number; y: number; z: number; size: number; color: THREE.Color; alpha: number }[] = [];
   for (let i = 0; i < 700; i++) {
     const a = rnd() * Math.PI * 2, e = 0.06 + rnd() * 1.4;
@@ -1050,20 +1050,20 @@ function addAirport(group: THREE.Group, tr: Track, rnd: () => number) {
 }
 
 /**
- * Mostní konstrukce pod vyvýšenou vozovkou: spodní deska, vnější hrany a pilíře.
- * Na rovinatých tratích se hned skončí, takže si ostatní mapy ničeho nevšimnou.
+ * The bridge structure under a raised roadway: the bottom slab, the outer edges and the piers.
+ * On flat tracks it bails out immediately, so the other maps never notice it.
  */
 /**
- * Sopečný ostrov – mapa, kde většinu zážitku dělá terén, ne vozovka.
+ * The volcanic island – a map where most of the experience comes from the terrain, not the road.
  *
- * Výšky bere ze sdíleného `TerrainField`, takže kámen, palma i molo stojí přesně tam,
- * kde je i pro fyziku. Pevné překážky se nerozhazují tady: berou se z `field.obstacles`,
- * což je ten samý seznam, do kterého auta narážejí.
+ * The heights come from the shared `TerrainField`, so a rock, a palm and a pier stand exactly where
+ * they are for the physics too. Solid obstacles are not scattered here: they come from `field.obstacles`,
+ * which is the very list the cars crash into.
  */
 function addIsland(
   group: THREE.Group, tr: Track, rnd: () => number, ground: THREE.Mesh, field: TerrainField,
 ): (t: number, cx: number, cz: number) => void {
-  ground.visible = false;                 // rovná zem se nehodí, všechno obstará terén
+  ground.visible = false;                 // flat ground is no use here, the terrain does everything
   const box = new THREE.BoxGeometry(1, 1, 1);
   const ico = new THREE.IcosahedronGeometry(1, 0);
   const glows: { x: number; y: number; z: number; size: number; color: THREE.Color; alpha?: number }[] = [];
@@ -1071,19 +1071,19 @@ function addIsland(
 
   group.add(buildTerrainMesh(field));
 
-  // ---------------------------------------------------------------- moře
+  // ---------------------------------------------------------------- the sea
   const seaMat = new THREE.MeshStandardMaterial({
     color: 0x2e8ca6, roughness: 0.12, metalness: 0.5, transparent: true, opacity: 0.9,
   });
   const sea = new THREE.Mesh(new THREE.CircleGeometry(2800, 64).rotateX(-Math.PI / 2), seaMat);
   sea.position.set(ICX, SEA, ICZ);
   group.add(sea);
-  // pěna na čáře příboje – hledá se tam, kde inland() mění znaménko
+  // foam on the surf line – it is looked for where inland() changes sign
   {
     const pts: number[] = [];
     for (let k = 0; k < 1400; k++) {
       const a = (k / 1400) * Math.PI * 2;
-      // čáru příboje hledáme přímo ve výškách terénu, ať pěna leží tam, kde je vidět písek
+      // we look for the surf line directly in the terrain heights, so the foam lies where the sand shows
       let lo = 200, hi = 1340;
       if (hAt(ICX + Math.cos(a) * lo, ICZ + Math.sin(a) * lo) < 0) continue;
       for (let it = 0; it < 20; it++) {
@@ -1100,7 +1100,7 @@ function addIsland(
     })));
   }
 
-  // ---------------------------------------------------------------- lávové jezero v kráteru
+  // ---------------------------------------------------------------- the lava lake in the crater
   const lavaMat = new THREE.MeshStandardMaterial({
     color: 0x8a2505, emissive: 0xf74505, emissiveIntensity: 0.62, roughness: 0.72, metalness: 0,
   });
@@ -1119,7 +1119,7 @@ function addIsland(
     glows.push({ x: VCX + Math.cos(a) * d, y: LAVA + 2, z: VCZ + Math.sin(a) * d, size: 26 + rnd() * 20, color: new THREE.Color(3, 1.1, 0.25), alpha: 0.5 });
   }
 
-  // ---------------------------------------------------------------- žhavá rokle pod skokem
+  // ---------------------------------------------------------------- the glowing gorge under the jump
   const channelMat = new THREE.MeshStandardMaterial({
     color: 0x7d2104, emissive: 0xf03c04, emissiveIntensity: 0.55, roughness: 0.75,
   });
@@ -1128,13 +1128,13 @@ function addIsland(
     const slabs: Inst[] = [], scab: Inst[] = [];
     for (let x = c.x0; x < c.x1; x += 24) {
       const y = channelLava(x + 12);
-      // láva leží jen tam, kde je rokle opravdu zaříznutá: dno pod hladinou a
-      // okraje nad ní. Po stranách se rokle vytrácí a deska by visela v džungli.
+      // the lava lies only where the gorge is really cut in: the floor below the surface and
+      // the edges above it. At the sides the gorge fades out and a slab would hang in the jungle.
       const rim = Math.min(hAt(x + 12, c.z - 40), hAt(x + 12, c.z + 40));
       if (y > rim - 3 || y < 2 || hAt(x + 12, c.z) > y - 0.5) continue;
-      if (inChannel(x + 12, c.z) <= 0) continue;   // stejná rokle, jakou vidí fyzika
+      if (inChannel(x + 12, c.z) <= 0) continue;   // the same gorge the physics sees
       slabs.push({ x: x + 12, y, z: c.z, sx: 25, sy: 1.2, sz: c.half * 1.7, rot: 0 });
-      // ztuhlé kry plavou po hladině
+      // hardened floes drift on the surface
       for (let k = 0; k < 2; k++) {
         scab.push({
           x: x + 4 + rnd() * 16, y: y + 0.7, z: c.z + (rnd() - 0.5) * c.half * 1.3,
@@ -1147,7 +1147,7 @@ function addIsland(
     group.add(instanced(box, new THREE.MeshStandardMaterial({ color: 0x14100e, roughness: 1, flatShading: true }), scab, false));
   }
 
-  // ---------------------------------------------------------------- pevné překážky (sdílené s fyzikou)
+  // ---------------------------------------------------------------- solid obstacles (shared with the physics)
   {
     const rockMat = new THREE.MeshStandardMaterial({ color: 0x6d6257, roughness: 1, flatShading: true });
     const blackMat = new THREE.MeshStandardMaterial({ color: 0x2b2724, roughness: 1, flatShading: true });
@@ -1172,13 +1172,13 @@ function addIsland(
     group.add(instanced(new THREE.CylinderGeometry(0.42, 0.62, 1, 6), trunkMat, trunks, true));
   }
 
-  // ---------------------------------------------------------------- palmy, keře a kameny v krajině
+  // ---------------------------------------------------------------- palms, bushes and rocks in the landscape
   const palmTrunk = new THREE.MeshStandardMaterial({ color: 0x7a6342, roughness: 1 });
   const palmLeaf = new THREE.MeshStandardMaterial({ color: 0x2f7a34, roughness: 0.9, side: THREE.DoubleSide });
   const bushMat = new THREE.MeshStandardMaterial({ color: 0x356b2c, roughness: 1, flatShading: true });
   const stoneMat = new THREE.MeshStandardMaterial({ color: 0x6d6257, roughness: 1, flatShading: true });
   const blackMat = new THREE.MeshStandardMaterial({ color: 0x262320, roughness: 1, flatShading: true });
-  /** nejbližší vzdálenost od osy trati i s koridorem – nic nesmí stát v cestě */
+  /** the nearest distance from the track axis including the corridor – nothing may stand in the way */
   const roadDist = (x: number, z: number) => {
     let best = Infinity, bi = 0;
     for (let i = 0; i < tr.n; i += 2) {
@@ -1187,7 +1187,7 @@ function addIsland(
     }
     return Math.sqrt(best) - tr.corridor[bi] + tr.wallDist;
   };
-  // praskliny ve vychladlé lávě a struska kolem kráteru
+  // cracks in the cooled lava and clinker around the crater
   {
     const crackMat = new THREE.MeshStandardMaterial({ color: 0x8e2a04, emissive: 0xff5208, emissiveIntensity: 0.75, roughness: 0.8 });
     const cracks: Inst[] = [];
@@ -1196,7 +1196,7 @@ function addIsland(
       const y = hAt(x, z);
       const rv = Math.hypot(x - VCX, z - VCZ);
       if (y < 4 || rv < 190 || rv > 440 || roadDist(x, z) < 11) continue;
-      // na svahu by dlouhá placka trčela do vzduchu – praskliny patří na rovinu
+      // on a slope a long flat patch would stick out into the air – cracks belong on level ground
       if (Math.abs(hAt(x + 7, z) - y) + Math.abs(hAt(x, z + 7) - y) > 2.6) continue;
       cracks.push({ x, y: y + 0.12, z, sx: 0.4 + rnd() * 1.3, sy: 0.08, sz: 5 + rnd() * 11, rot: rnd() * 3 });
       if (rnd() < 0.22) glows.push({ x, y: y + 0.8, z, size: 6, color: new THREE.Color(2.2, 0.7, 0.2), alpha: 0.4 });
@@ -1217,7 +1217,7 @@ function addIsland(
   {
     const trunks: Inst[] = [], leaves: Inst[] = [], bushes: Inst[] = [], stones: Inst[] = [], cinders: Inst[] = [];
     const leafGeo = new THREE.PlaneGeometry(9.5, 2.8).rotateX(Math.PI / 2).rotateZ(-0.22).translate(4.4, -0.5, 0);
-    // dvě vrstvy zeleně: řídká po celém ostrově a hustý pás kolem trati, kde je na ni vidět
+    // two layers of greenery: sparse across the whole island and a dense band along the track, where it is in view
     const spots: [number, number][] = [];
     for (let k = 0; k < 6000; k++) spots.push([ICX - 1000 + rnd() * 2000, ICZ - 1000 + rnd() * 2000]);
     for (let k = 0; k < 9000; k++) {
@@ -1231,7 +1231,7 @@ function addIsland(
       if (y < 1.4) continue;
       if (roadDist(x, z) < 20) continue;
       const rv = Math.hypot(x - VCX, z - VCZ);
-      // na sopce a na vychladlé lávě roste leda kámen – a do žhavé rokle nic
+      // on the volcano and on cooled lava only rocks grow – and nothing at all in the glowing gorge
       if (rv < 340 || lavaField(x, z) > 0.3) {
         if (rnd() < 0.3) cinders.push({ x, y: y + 0.8, z, sx: 1.4 + rnd() * 4, sy: 1 + rnd() * 2.6, sz: 1.4 + rnd() * 4, rot: rnd() * 3 });
         continue;
@@ -1261,7 +1261,7 @@ function addIsland(
   const stoneOld = new THREE.MeshStandardMaterial({ color: 0x8b8a72, roughness: 1, flatShading: true });
   const warm = new THREE.Color(2.6, 1.7, 0.8);
 
-  // ---------------------------------------------------------------- pláž: slunečníky, mola a vrak
+  // ---------------------------------------------------------------- the beach: parasols, piers and a wreck
   {
     const umbrella = new THREE.ConeGeometry(3.4, 1.6, 8);
     const umbMats = [0xe8573f, 0xefc53f, 0x3fb0c8].map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9, flatShading: true }));
@@ -1283,7 +1283,7 @@ function addIsland(
     group.add(instanced(box, new THREE.MeshStandardMaterial({ color: 0xe9e2d2, roughness: 0.9 }), loungers, true));
     group.add(instanced(box, wood, dinghy, true));
 
-    // dřevěné vlnolamy kolmo k vodě – ukazují, kudy vede rychlá stopa u příboje
+    // wooden groynes perpendicular to the water – they show where the fast line by the surf runs
     const groyne: Inst[] = [];
     for (let z = -430; z < 420; z += 96) {
       for (let k = 0; k < 16; k++) {
@@ -1295,7 +1295,7 @@ function addIsland(
     }
     group.add(instanced(box, darkWood, groyne, false));
 
-    // maják na severozápadním mysu
+    // the lighthouse on the north-western headland
     const lx = -470, lz = -470;
     const ly = hAt(lx, lz);
     const tower = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 5, 26, 14), new THREE.MeshStandardMaterial({ color: 0xf0ece0, roughness: 0.9 }));
@@ -1322,7 +1322,7 @@ function addIsland(
     group.add(beacon);
     glows.push({ x: lx, y: ly + 27.6, z: lz, size: 7, color: new THREE.Color(3, 2.6, 1.6) });
 
-    // vrak lodi v příboji u jižní pláže
+    // a shipwreck in the surf by the southern beach
     const wx = -404, wz = 300;
     const wreck = new THREE.Group();
     const hull = new THREE.Mesh(new THREE.BoxGeometry(44, 11, 13), new THREE.MeshStandardMaterial({ color: 0x6d4a33, roughness: 1 }));
@@ -1340,7 +1340,7 @@ function addIsland(
     group.add(wreck);
   }
 
-  // ---------------------------------------------------------------- rybářská vesnice
+  // ---------------------------------------------------------------- the fishing village
   {
     const roofCols = [0xd7452f, 0x2f8fb8, 0xe0a52c, 0x3f9152, 0xc96bb0];
     const roofMats = roofCols.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85, flatShading: true }));
@@ -1374,7 +1374,7 @@ function addIsland(
     group.add(instanced(new THREE.CylinderGeometry(0.6, 0.6, 1, 8), rust, barrels, true));
     roofs.forEach((list, i) => list.length && group.add(instanced(new THREE.ConeGeometry(0.78, 1, 4), roofMats[i], list, true)));
 
-    // girlandy světel nad ulicí
+    // garlands of lights above the street
     const lineMat = new THREE.MeshStandardMaterial({ color: 0x3a3630, roughness: 1 });
     for (let i = 0; i < tr.n; i++) {
       const x = tr.x[i], z = tr.z[i];
@@ -1401,7 +1401,7 @@ function addIsland(
     }
   }
 
-  // ---------------------------------------------------------------- chrámové ruiny a vodopád v džungli
+  // ---------------------------------------------------------------- temple ruins and a waterfall in the jungle
   {
     const TX = -120, TZ = -300;
     const ty = hAt(TX, TZ);
@@ -1428,7 +1428,7 @@ function addIsland(
     group.add(instanced(box, stoneOld, blocks, true));
     glows.push({ x: TX, y: ty + 23, z: TZ, size: 5, color: warm, alpha: 0.6 });
 
-    // vodopád ze skály do tůně u cesty
+    // a waterfall from the rock into a pool by the road
     const WX = 40, WZ = -300;
     const wy = hAt(WX, WZ);
     const fallMat = new THREE.MeshStandardMaterial({ color: 0xcfe6ee, roughness: 0.25, transparent: true, opacity: 0.65, side: THREE.DoubleSide });
@@ -1443,7 +1443,7 @@ function addIsland(
     }
   }
 
-  // ---------------------------------------------------------------- přístav
+  // ---------------------------------------------------------------- the harbour
   {
     for (let i = 0; i < tr.n; i += 9) {
       const x = tr.x[i], z = tr.z[i];
@@ -1477,7 +1477,7 @@ function addIsland(
     }
     conts.forEach((list, i) => list.length && group.add(instanced(box, contMats[i], list, true)));
 
-    // rybářské lodě v zátoce
+    // fishing boats in the bay
     for (let k = 0; k < 6; k++) {
       const bx = -40 + k * 62 + rnd() * 20, bz = 530 + rnd() * 50;
       if (hAt(bx, bz) > -1) continue;
@@ -1495,7 +1495,7 @@ function addIsland(
     }
   }
 
-  // ---------------------------------------------------------------- sopka: sloup dýmu a pára z průduchů
+  // ---------------------------------------------------------------- the volcano: a column of smoke and steam from the vents
   const plume = new THREE.Group();
   {
     const smokeMat = new THREE.MeshStandardMaterial({ color: 0x8b847d, roughness: 1, transparent: true, opacity: 0.15, flatShading: true, depthWrite: false });
@@ -1537,8 +1537,8 @@ function addIsland(
 
 
 function addSupports(group: THREE.Group, tr: Track) {
-  // Na tratích s terénem silnice kopíruje krajinu – most na pilířích by ji jen zakryl
-  // (a nad roklí u skoku je prázdno naschvál).
+  // On tracks with terrain the road follows the landscape – a bridge on piers would only cover it
+  // (and above the gorge at the jump there is emptiness on purpose).
   if (tr.def.terrain) return;
   let raised = false;
   for (let i = 0; i < tr.n; i += 3) if (tr.y[i] > 0.8) { raised = true; break; }
@@ -1560,7 +1560,7 @@ function addSupports(group: THREE.Group, tr: Track) {
   for (let i = 0; i < tr.n; i += 6) {
     const h = tr.y[i];
     if (h < 0.9) continue;
-    // v parkovacím domě stojí vlastní sloupy – mostní pilíře by vedly prostředkem koridoru
+    // the parking garage has columns of its own – bridge piers would run down the middle of the corridor
     if (airport && tr.x[i] > 145 && tr.x[i] < 295 && tr.z[i] > -232 && tr.z[i] < -38) continue;
     const rot = Math.atan2(tr.tx[i], tr.tz[i]);
     const off = tr.halfWidth * 0.72;
@@ -1580,16 +1580,16 @@ function addSupports(group: THREE.Group, tr: Track) {
 
 export function buildWorld(tr: Track): World {
   const themeId = tr.def.theme;
-  const open = !!tr.def.open; // otevřený plac: bez svodidel a scenérie, zem jde do nekonečna
+  const open = !!tr.def.open; // the open ground: no guardrails and no scenery, the ground runs to infinity
   const theme = open ? PAD_THEME : THEMES[themeId];
   const group = new THREE.Group();
-  let camX = 0, camZ = 0; // poslední pozice kamery (popel a vlny se podle ní posouvají)
+  let camX = 0, camZ = 0; // the last camera position (the ash and the waves move with it)
   const rnd = mulberry(tr.def.id.length * 977 + tr.n);
-  // terén (když ho trať má) – stejná data, ze kterých počítá fyzika
+  // the terrain (when the track has one) – the same data the physics computes from
   const tdef = tr.def.terrain ? TERRAINS[tr.def.terrain] : undefined;
   const field = tdef ? buildTerrainField(tr, tdef) : null;
 
-  // obloha + světla
+  // sky + lights
   const sky = makeSky(theme, open);
   group.add(sky);
   const hemi = new THREE.HemisphereLight(theme.hemiSky, theme.hemiGround, theme.hemiIntensity);
@@ -1603,40 +1603,40 @@ export function buildWorld(tr: Track): World {
   sun.shadow.normalBias = 0.04;
   group.add(sun, sun.target);
 
-  // země
-  // Na otevřeném placu není zem terén, ale rovnou vozovka – asfalt s čarami pokračuje do nekonečna.
+  // the ground
+  // On the open ground the ground is not terrain but roadway outright – asphalt with markings carrying on forever.
   const GTILE = open ? PAD_TILE : 4400 / 110;
   const gt = open ? padTexture() : groundTexture(themeId);
   gt.repeat.setScalar(4400 / GTILE);
-  // Země je dělená na menší čtverce (obří trojúhelníky dělají na některých GPU nepřesnou hloubku)
-  // a polygonOffset ji drží bezpečně pod vozovkou.
+  // The ground is split into smaller squares (huge triangles give imprecise depth on some GPUs)
+  // and polygonOffset keeps it safely below the roadway.
   const ground = new THREE.Mesh(
     new THREE.PlaneGeometry(4400, 4400, 64, 64).rotateX(-Math.PI / 2),
     new THREE.MeshStandardMaterial({ map: gt, roughness: open ? 0.85 : 1, metalness: 0, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 }),
   );
   const [ccx, ccz] = trackCenter(tr);
-  // Když zemí posouváme po celých dlaždicích textury, švy nejsou vidět a plocha o poloměru 2200 m
-  // je pořád dál než mlha → plac působí nekonečně do všech stran.
+  // When we move the ground by whole texture tiles, the seams are invisible and an area with a radius of 2200 m
+  // is always further away than the fog → the ground feels endless in every direction.
   ground.position.set(open ? 0 : ccx, -0.08, open ? 0 : ccz);
   ground.receiveShadow = true;
   group.add(ground);
 
-  // vozovka od svodidla ke svodidlu (na otevřeném placu je vozovkou rovnou celá zem)
+  // the roadway from guardrail to guardrail (on the open ground the whole ground is the roadway)
   if (!open) {
     const shoulder = (tr.wallDist - tr.halfWidth) / (2 * tr.wallDist);
     const roadMat = new THREE.MeshStandardMaterial({ map: roadTexture(themeId, shoulder, tr.def.lanes), roughness: themeId === 'city' ? 0.55 : 0.85, metalness: themeId === 'city' ? 0.25 : 0.0 });
-    // Ve volném úseku asfalt prostě dojde – pás se zúží do ztracena a dál je jen terén.
+    // In an open section the asphalt simply runs out – the strip narrows away to nothing and beyond it there is only terrain.
     const road = new THREE.Mesh(strip(tr, tr.wallDist, 0, -tr.wallDist, 0, 12, false, (i) => 1 - tr.wild[i]), roadMat);
     road.receiveShadow = true;
     group.add(road);
     addSupports(group, tr);
   }
 
-  // svodidla (profil betonového bloku) – otevřený plac je bez nich
+  // guardrails (the profile of a concrete block) – the open ground has none
   const wd = tr.wallDist;
   const neon: { m: THREE.MeshBasicMaterial; c: THREE.Color }[] = [];
   if (!open) {
-    // ve volném úseku svodidla mizí (hranici tam dělá moře, láva a skály)
+    // in an open section the guardrails disappear (the boundary there is made by the sea, the lava and the rocks)
     const sw = (i: number) => 1 - tr.wild[i];
     const wallGeo = mergeGeometries([
       strip(tr, wd, 0, wd + 0.16, 1.05, 8, true, sw), strip(tr, wd + 0.16, 1.05, wd + 0.56, 1.05, 8, true, sw), strip(tr, wd + 0.56, 1.05, wd + 0.72, 0, 8, true, sw),
@@ -1648,7 +1648,7 @@ export function buildWorld(tr: Track): World {
     group.add(wall);
 
     if (theme.night) {
-      // neonové pásky na svodidlech; letiště má teplou sodíkovou a modrobílou
+      // neon strips on the guardrails; the airport has warm sodium and blue-white
       const mk = (side: number, color: THREE.Color) => {
         const mat = new THREE.MeshBasicMaterial({ color, toneMapped: false, side: THREE.DoubleSide });
         neon.push({ m: mat, c: color });
@@ -1664,7 +1664,7 @@ export function buildWorld(tr: Track): World {
     }
   }
 
-  // cílová brána + šachovnice
+  // the finish gate + chequers
   const gate = new THREE.Group();
   gate.position.set(tr.x[0], tr.y[0], tr.z[0]);
   gate.rotation.y = Math.atan2(tr.tx[0], tr.tz[0]);
@@ -1680,7 +1680,7 @@ export function buildWorld(tr: Track): World {
   beam.position.y = 7.9;
   beam.castShadow = true;
   gate.add(beam);
-  const bt = bannerTexture('FREE BURNIN’N CARS', 'START  ·  CÍL');
+  const bt = bannerTexture('FREE BURNIN’N CARS', 'START  ·  FINISH');
   const bannerMat = new THREE.MeshBasicMaterial({ map: bt, toneMapped: false });
   for (const dir of [-1, 1]) {
     const b = new THREE.Mesh(new THREE.PlaneGeometry(span - 0.4, 1.7), bannerMat);
@@ -1697,10 +1697,10 @@ export function buildWorld(tr: Track): World {
   gate.add(checker);
   group.add(gate);
 
-  // scenérie (na otevřeném placu žádná – holá plocha a jednoduchá obloha nic nezatěžují).
-  // Téma si může vrátit funkci, která se volá každý snímek (maják, láva, moře).
+  // scenery (none on the open ground – a bare area and a simple sky cost nothing).
+  // A theme may return a function that is called every frame (the beacon, the lava, the sea).
   let themeTick: ((time: number, camX: number, camZ: number) => void) | null = null;
-  if (open) { /* nic */ }
+  if (open) { /* nothing */ }
   else if (themeId === 'desert') { addDesert(group, tr, rnd); addClouds(group, tr, rnd, 0xffc0a0); }
   else if (themeId === 'forest') { addForest(group, tr, rnd); addClouds(group, tr, rnd, 0xffffff); }
   else if (themeId === 'airport') { addAirport(group, tr, rnd); }
@@ -1717,7 +1717,7 @@ export function buildWorld(tr: Track): World {
       ground.position.z = Math.round(z / GTILE) * GTILE;
     },
     update(time: number) {
-      // neony lehce pulzují
+      // the neons pulse gently
       neon.forEach((n, i) => {
         const k = 0.85 + 0.15 * Math.sin(time * 3 + i * 2);
         n.m.color.copy(n.c).multiplyScalar(k);

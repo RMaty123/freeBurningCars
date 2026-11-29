@@ -1,18 +1,18 @@
 /**
- * Kterou IP adresu dát do QR kódu?
+ * Which IP address should go into the QR code?
  *
- * Projdeme směrovací tabulku a najdeme výchozí trasu (0.0.0.0/0 = "default gateway").
- * Síťovka, přes kterou vede, je ta, kterou je PC připojené do domácí sítě (Wi-Fi / kabel),
- * takže na její adresu se dostane i telefon. Virtuální adaptéry (VirtualBox, WSL, Hyper-V, VPN bez brány…)
- * výchozí bránu nemají, takže se tím automaticky odfiltrují.
+ * We walk the routing table and find the default route (0.0.0.0/0 = the "default gateway").
+ * The network card it leads through is the one the PC is connected to the home network with (Wi-Fi / cable),
+ * so a phone can reach its address too. Virtual adapters (VirtualBox, WSL, Hyper-V, a VPN without a gateway…)
+ * have no default gateway, so they are filtered out automatically.
  *
  * Postup:
- *   1. proměnná prostředí HOST_IP (ruční přepsání, když by automatika netrefila)
- *   2. směrovací tabulka: Windows `route print -4`, Linux `ip -4 route show default`, macOS `route -n get default`
- *      – při více branách vyhrává nejnižší metrika (stejně jako to dělá systém)
- *   3. záloha: UDP "connect" na veřejnou adresu – systém sám vybere zdrojovou adresu podle výchozí trasy
- *      (nic se neposílá, funguje i bez internetu, pokud brána existuje)
- *   4. poslední záloha: odhad podle rozsahu adres (192.168.x.x napřed)
+ *   1. the HOST_IP environment variable (a manual override, in case the automation misses)
+ *   2. the routing table: Windows `route print -4`, Linux `ip -4 route show default`, macOS `route -n get default`
+ *      – with several gateways the lowest metric wins (the same thing the system does)
+ *   3. fallback: a UDP "connect" to a public address – the system picks the source address by the default route itself
+ *      (nothing is sent, it works without the internet too, as long as a gateway exists)
+ *   4. last fallback: a guess from the address range (192.168.x.x first)
  */
 import { execFile } from 'node:child_process';
 import { createSocket } from 'node:dgram';
@@ -20,19 +20,19 @@ import { networkInterfaces, platform } from 'node:os';
 
 export interface LanAddress {
   ip: string;
-  /** název síťovky, např. "Wi-Fi" nebo "Ethernet" */
+  /** the name of the card, e.g. "Wi-Fi" or "Ethernet" */
   iface: string;
 }
 
 export interface PrimaryAddress extends LanAddress {
   gateway: string;
-  /** jak jsme adresu našli */
+  /** how we found the address */
   source: 'env' | 'route' | 'udp' | 'guess';
 }
 
 const IPV4 = /^\d{1,3}(\.\d{1,3}){3}$/;
 
-/** Všechny IPv4 adresy počítače (bez localhostu a bez APIPA 169.254.x.x). */
+/** All the IPv4 addresses of the computer (without localhost and without APIPA 169.254.x.x). */
 export function allAddresses(): LanAddress[] {
   const out: LanAddress[] = [];
   for (const [iface, list] of Object.entries(networkInterfaces())) {
@@ -51,13 +51,13 @@ function run(cmd: string, args: string[]): Promise<string> {
 
 interface Route { gateway: string; ip?: string; iface?: string; metric: number }
 
-/** Výchozí trasy ze směrovací tabulky systému. */
+/** Default routes from the system routing table. */
 async function defaultRoutes(): Promise<Route[]> {
   const os = platform();
   const routes: Route[] = [];
   if (os === 'win32') {
-    // Řádky aktivních tras: "0.0.0.0  0.0.0.0  <brána>  <adresa síťovky>  <metrika>"
-    // (záhlaví je podle jazyka Windows, ale čísla v řádcích jsou vždy stejná)
+    // Lines of active routes: "0.0.0.0  0.0.0.0  <gateway>  <card address>  <metric>"
+    // (the header follows the Windows language, but the numbers in the lines are always the same)
     const out = await run('route', ['print', '-4']);
     const re = /^\s*0\.0\.0\.0\s+0\.0\.0\.0\s+(\d{1,3}(?:\.\d{1,3}){3})\s+(\d{1,3}(?:\.\d{1,3}){3})\s+(\d+)\s*$/gm;
     for (const m of out.matchAll(re)) routes.push({ gateway: m[1], ip: m[2], metric: Number(m[3]) });
@@ -77,11 +77,11 @@ async function defaultRoutes(): Promise<Route[]> {
   return routes.sort((a, b) => a.metric - b.metric);
 }
 
-/** Adresa, kterou systém použije pro odchozí spojení přes výchozí trasu. */
+/** The address the system would use for outgoing connections over the default route. */
 function udpProbe(): Promise<string> {
   return new Promise((resolve) => {
     const s = createSocket('udp4');
-    const done = (ip: string) => { try { s.close(); } catch { /* už zavřeno */ } resolve(ip); };
+    const done = (ip: string) => { try { s.close(); } catch { /* already closed */ } resolve(ip); };
     s.on('error', () => done(''));
     try {
       s.connect(53, '1.1.1.1', () => {

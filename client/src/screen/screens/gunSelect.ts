@@ -1,11 +1,11 @@
 /**
- * Výběr primární zbraně (FIRE 1) – přijde hned po výběru auta.
+ * Primary weapon picker (FIRE 1) – comes straight after the car picker.
  *
- * Stejná logika jako výběr aut: na telefonu si hráč ťukne na zbraň v mřížce a pak ji POTVRDÍ,
- * na obrazovce má každý hráč svůj výřez s 3D modelem zbraně a jejími ukazateli.
- * Klávesnice na PC: ←/→ zbraň, ENTER potvrdit, ESC zpět na výběr aut.
+ * The same logic as the car picker: on the phone a player taps a weapon in the grid and then CONFIRMS it,
+ * on the screen every player has their own slice with a 3D model of the weapon and its stat bars.
+ * Keyboard on the PC: ←/→ weapon, ENTER confirm, ESC back to the car picker.
  *
- * Nabídka se staví z game/content/guns.ts – přidáním zbraně do GUNS se objeví tady i na telefonu.
+ * The catalogue is built from game/content/guns.ts – adding a weapon to GUNS makes it appear here and on the phone.
  */
 import { PLAYER_COLORS, hexCss } from '../../game/cars';
 import { GUNS } from '../../game/content/guns';
@@ -13,13 +13,13 @@ import type { CtrlMsg } from '../../shared/protocol';
 import { $, App, Screen } from '../app';
 import { KBD, Player } from '../session';
 
-/** jak dlouho po potvrzení posledního hráče se čeká, než začne závod (s) */
+/** how long after the last player confirms the race waits before it starts (s) */
 const START_DELAY = 1.3;
 
 interface Panel {
   pid: string;
   el: HTMLElement;
-  /** co je v panelu vypsané, ať se nepřepisuje zbytečně */
+  /** what is written in the panel, so it is not rewritten for nothing */
   shown: string;
 }
 
@@ -29,7 +29,7 @@ export class GunSelectScreen implements Screen {
 
   constructor(private app: App) {}
 
-  // ------------------------------------------------------------ panely hráčů
+  // ------------------------------------------------------------ player panels
   private build() {
     const players = this.app.session.active();
     const same = players.length === this.panels.length && players.every((p, i) => this.panels[i].pid === p.pid);
@@ -42,7 +42,7 @@ export class GunSelectScreen implements Screen {
       el.className = 'cs-panel';
       el.style.setProperty('--pc', hexCss(PLAYER_COLORS[p.slot]));
       el.innerHTML = `
-        <div class="cs-stamp">PŘIPRAVEN</div>
+        <div class="cs-stamp">READY</div>
         <div class="cs-plate">
           <div class="cs-car"></div>
           <div class="cs-name"></div>
@@ -68,14 +68,14 @@ export class GunSelectScreen implements Screen {
       const q = (s: string) => panel.el.querySelector(s) as HTMLElement;
       q('.cs-car').textContent = gun.name;
       panel.el.classList.toggle('ready', p.ready);
-      q('.cs-status').textContent = p.ready ? '✔ POTVRZENO' : p.pid === KBD ? '←/→ vyber · ENTER potvrď' : 'vybírá na telefonu…';
+      q('.cs-status').textContent = p.ready ? '✔ CONFIRMED' : p.pid === KBD ? '←/→ pick · ENTER confirm' : 'picking on the phone…';
     });
     const all = this.allReady();
     $('gs-banner').hidden = !all;
     if (all && this.startT < 0) this.startT = START_DELAY;
     if (!all) this.startT = -1;
     const waiting = players.filter((p) => !p.ready).map((p) => p.name);
-    $('gs-hint').textContent = all ? 'VŠICHNI POTVRDILI – STARTUJEME!' : `POTVRĎTE ZBRAŇ (TLAČÍTKO FIRE 1) · ČEKÁ SE NA: ${waiting.join(', ')}`;
+    $('gs-hint').textContent = all ? 'EVERYONE CONFIRMED – HERE WE GO!' : `CONFIRM YOUR WEAPON (THE FIRE 1 BUTTON) · WAITING FOR: ${waiting.join(', ')}`;
   }
 
   private allReady(): boolean {
@@ -83,7 +83,7 @@ export class GunSelectScreen implements Screen {
     return players.length > 0 && players.every((p) => p.ready);
   }
 
-  /** Pošle hráči nabídku zbraní i s náhledy. */
+  /** Sends the player the weapon catalogue with previews. */
   private sendCatalog(p: Player) {
     if (p.pid === KBD) return;
     GUNS.forEach((gun, idx) => {

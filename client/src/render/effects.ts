@@ -1,7 +1,7 @@
 /**
- * Částicové efekty: oheň, kouř, jiskry, výbuchy, záře světel.
- * Všechny částice jsou ve dvou objektech THREE.Points (aditivní "světlo" a normální "kouř"),
- * takže stojí jen dva draw-cally bez ohledu na počet.
+ * Particle effects: fire, smoke, sparks, explosions, the glow of lights.
+ * All the particles live in two THREE.Points objects (an additive "light" one and a normal "smoke" one),
+ * so they cost only two draw calls however many there are.
  */
 import * as THREE from 'three';
 
@@ -29,7 +29,7 @@ const FRAG = /* glsl */ `
   }
 `;
 
-/** Sdílený uniform: přepočet velikosti bodů podle výšky právě kresleného výřezu obrazovky. */
+/** A shared uniform: the point size conversion by the height of the screen slice being drawn. */
 export const pointScale = { value: 400 };
 
 function makeMaterial(additive: boolean, soft: number): THREE.ShaderMaterial {
@@ -43,7 +43,7 @@ function makeMaterial(additive: boolean, soft: number): THREE.ShaderMaterial {
   });
 }
 
-/** Statické svítící body (lampy, hvězdy, neonové tečky). */
+/** Static glowing points (lamps, stars, neon dots). */
 export function makeGlowPoints(items: { x: number; y: number; z: number; size: number; color: THREE.Color; alpha?: number }[]): THREE.Points {
   const n = items.length;
   const pos = new Float32Array(n * 3), col = new Float32Array(n * 4), size = new Float32Array(n);
@@ -67,7 +67,7 @@ interface P {
   vx: number; vy: number; vz: number;
   s0: number; s1: number;
   r: number; g: number; b: number;
-  /** barva na konci života (pro oheň → kouř) */
+  /** the colour at the end of life (for fire → smoke) */
   r1: number; g1: number; b1: number;
   a: number;
   drag: number; grav: number;
@@ -108,7 +108,7 @@ class Pool {
       if (p.y < 0.05 && p.grav > 0) { p.y = 0.05; p.vy = -p.vy * 0.4; p.vx *= 0.7; p.vz *= 0.7; }
       pos[i * 3] = p.x; pos[i * 3 + 1] = p.y; pos[i * 3 + 2] = p.z;
       col[i * 4] = p.r + (p.r1 - p.r) * k; col[i * 4 + 1] = p.g + (p.g1 - p.g) * k; col[i * 4 + 2] = p.b + (p.b1 - p.b) * k;
-      // rychlý náběh, pozvolné zhasnutí
+      // a quick rise, a gentle fade
       col[i * 4 + 3] = p.a * Math.min(1, k * 12) * (1 - k) ** 1.2;
       size[i] = p.life > 0 ? p.s0 + (p.s1 - p.s0) * k : 0;
     }
@@ -127,7 +127,7 @@ export class Effects {
   private glow = new Pool(1400, true);
   private smoke = new Pool(900, false);
   group = new THREE.Group();
-  /** barva kouře/prachu podle prostředí */
+  /** the colour of the smoke/dust by setting */
   dust = new THREE.Color(0.6, 0.55, 0.5);
 
   constructor() {
@@ -212,8 +212,8 @@ export class Effects {
   }
 
   /**
-   * Prach nebo sprška zpod kol. Barvu dává povrch – písek sype žlutý mrak,
-   * mělčina stříká bílou vodu, vychladlá láva šedočerný popel.
+   * Dust or spray from under the wheels. The colour comes from the surface – sand throws a yellow cloud,
+   * shallows splash white water, cooled lava grey-black ash.
    */
   surfaceSpray(x: number, z: number, vx: number, vz: number, baseY: number, r: number, g: number, b: number, wet: boolean) {
     const p = this.smoke.spawn();
@@ -227,7 +227,7 @@ export class Effects {
     p.drag = wet ? 2.6 : 1.4; p.a = wet ? 0.3 : 0.22;
   }
 
-  /** Kouř (a při velkém poškození oheň) z motoru. */
+  /** Smoke (and fire with heavy damage) from the engine. */
   damageSmoke(x: number, y: number, z: number, vx: number, vz: number, severe: boolean) {
     this.puff(x + rr(-0.2, 0.2), y, z + rr(-0.2, 0.2), vx * 0.3 + rr(-0.5, 0.5), rr(1.5, 3), vz * 0.3 + rr(-0.5, 0.5), rr(1.0, 1.7), rr(0.6, 1.1), severe ? rr(0.04, 0.12) : rr(0.25, 0.4), severe ? 0.7 : 0.45);
     if (severe && R() < 0.6) this.fire(x + rr(-0.25, 0.25), y, z + rr(-0.25, 0.25), vx * 0.5, rr(1, 2.5), vz * 0.5, rr(0.8, 1.4), rr(0.2, 0.4));
@@ -238,13 +238,13 @@ export class Effects {
     if (R() < 0.5) this.puff(x + rr(-0.6, 0.6), y + 1, z + rr(-0.6, 0.6), rr(-0.5, 0.5), rr(2.5, 5), rr(-0.5, 0.5), rr(2, 3.4), rr(1.2, 2.2), rr(0.03, 0.1), 0.7);
   }
 
-  /** Ohnivá stopa za padající sopečnou pumou. */
+  /** The fiery trail behind a falling volcanic bomb. */
   bombTrail(x: number, y: number, z: number) {
     this.fire(x + rr(-0.8, 0.8), y, z + rr(-0.8, 0.8), rr(-1, 1), rr(1, 3), rr(-1, 1), rr(1.4, 2.4), rr(0.3, 0.6));
     if (R() < 0.5) this.puff(x, y + 1, z, rr(-0.6, 0.6), rr(1, 2.4), rr(-0.6, 0.6), 2.2, 3.4, 0.22, 0.5);
   }
 
-  /** Plamen z výfuku při nitru. */
+  /** The flame from the exhaust on nitro. */
   nitroFlame(x: number, y: number, z: number, vx: number, vz: number) {
     const p = this.glow.spawn();
     p.life = p.max = rr(0.1, 0.2); p.x = x; p.y = y; p.z = z;

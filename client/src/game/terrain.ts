@@ -1,20 +1,20 @@
 /**
- * Terén pod tratí – sdílená matematika pro simulaci i pro vykreslování.
+ * The terrain under the track – shared maths for the simulation and for the renderer.
  *
- * Dřív byl terén jenom kulisa: auto jezdilo po pásu silnice a kopce kolem byly obrázek.
- * Tenhle modul z něj dělá součást hry. Zná výšku v každém bodě, ví, co je kde za povrch
- * (asfalt, písek, mokrý písek, vychladlá láva, tráva, voda, láva) a drží seznam pevných
- * překážek. Simulace si z něj bere fyziku, vykreslování z něj staví síť – obojí tedy
- * počítá s úplně stejnou krajinou a nic nelevituje ani nemizí v zemi.
+ * The terrain used to be scenery only: the car drove along a strip of road and the hills around were a picture.
+ * This module makes it part of the game. It knows the height at every point, knows what surface is where
+ * (asphalt, sand, wet sand, cooled lava, grass, water, lava) and keeps the list of solid
+ * obstacles. The simulation takes its physics from it, the renderer builds its mesh from it – so both
+ * work with exactly the same landscape and nothing floats or sinks into the ground.
  *
- * Výška se bere z `natural(x, z)` – krajina, jako by tudy žádná cesta nevedla. Kolem
- * vozovky se terén srovná k její výšce, aby silnice nelevitovala. Ve volných úsecích
- * (TrackDef.wild) se srovnává mnohem širší pás: tam se nejede po silnici, ale po pláži
- * nebo po lávovém poli a auto si vybírá stopu samo.
+ * The height comes from `natural(x, z)` – the landscape as if no road went through. Around the
+ * roadway the terrain is levelled to its height so the road does not float. In open sections
+ * (TrackDef.wild) a far wider strip is levelled: there you do not drive on a road but on a beach
+ * or on a lava field and the car picks its own line.
  *
- * Pozor na pořadí: výšky se předpočítají do mřížky se stejným krokem, jaký má vykreslená
- * síť. Kdyby fyzika počítala výšku analyticky a grafika po trojúhelnících, auto by na
- * svazích jezdilo půl metru nad zemí nebo v ní.
+ * Mind the order: the heights are precomputed into a grid with the same step as the rendered
+ * mesh. If the physics computed the height analytically and the graphics by triangles, the car would
+ * drive half a metre above the ground on slopes, or inside it.
  */
 import type { Track } from './track';
 
@@ -22,45 +22,45 @@ export type SurfaceId = 'road' | 'sand' | 'wet' | 'rock' | 'grass' | 'water' | '
 
 export interface SurfaceDef {
   id: SurfaceId;
-  /** název do HUDu */
+  /** the name for the HUD */
   name: string;
-  /** násobiče proti asfaltu */
+  /** multipliers relative to asphalt */
   grip: number; top: number; accel: number; brake: number;
-  /** valivý odpor navíc (m/s²) */
+  /** extra rolling resistance (m/s²) */
   roll: number;
-  /** jak moc to hází (m) – jen pocit z jízdy a kamera, do fyziky to nemluví */
+  /** how much it shakes (m) – only the feel of the drive and the camera, it has no say in the physics */
   bump: number;
-  /** kolik částic za sekundu při plné rychlosti (0 = žádné) */
+  /** how many particles per second at full speed (0 = none) */
   dust: number;
-  /** barva částic */
+  /** particle colour */
   dustColor: number;
-  /** tady auto umírá: 'drown' utopení v moři, 'burn' láva */
+  /** the car dies here: 'drown' in the sea, 'burn' in lava */
   fatal?: 'drown' | 'burn';
 }
 
 /**
- * Čísla jsou vyladěná tak, aby se vyjetí z cesty vyplatilo jen někdy. Písek je o třetinu
- * pomalejší, ale zkratka přes pláž bývá kratší – rozdíl je na pár desetin a rozhoduje,
- * jestli člověk trefí stopu mezi kameny.
+ * The numbers are tuned so that leaving the road only pays off sometimes. Sand is a third
+ * slower, but a shortcut across the beach tends to be shorter – the difference is a few tenths and what decides it
+ * is whether you find the line between the rocks.
  */
 export const SURFACES: Record<SurfaceId, SurfaceDef> = {
-  road:  { id: 'road',  name: 'asfalt',       grip: 1,    top: 1,    accel: 1,    brake: 1,    roll: 0,   bump: 0,    dust: 0,  dustColor: 0x9a8f80 },
-  sand:  { id: 'sand',  name: 'písek',        grip: 0.62, top: 0.74, accel: 0.68, brake: 0.86, roll: 3.4, bump: 0.10, dust: 17, dustColor: 0xd6bf8a },
-  wet:   { id: 'wet',   name: 'mokrý písek',  grip: 0.88, top: 0.82, accel: 0.84, brake: 1.02, roll: 2.3, bump: 0.05, dust: 13, dustColor: 0xbfe2e6 },
-  rock:  { id: 'rock',  name: 'láva',         grip: 0.82, top: 0.9,  accel: 0.9,  brake: 0.94, roll: 1.3, bump: 0.26, dust: 9,  dustColor: 0x4a423b },
-  grass: { id: 'grass', name: 'tráva',        grip: 0.56, top: 0.64, accel: 0.6,  brake: 0.82, roll: 4.2, bump: 0.14, dust: 11, dustColor: 0x6f7a4a },
-  water: { id: 'water', name: 'voda',         grip: 0.5,  top: 0.26, accel: 0.3,  brake: 1.2,  roll: 9,   bump: 0.06, dust: 18, dustColor: 0xcdeef2, fatal: 'drown' },
-  lava:  { id: 'lava',  name: 'láva',         grip: 0.7,  top: 0.55, accel: 0.5,  brake: 1,    roll: 5,   bump: 0.3,  dust: 12, dustColor: 0xff7a30, fatal: 'burn' },
+  road:  { id: 'road',  name: 'asphalt',      grip: 1,    top: 1,    accel: 1,    brake: 1,    roll: 0,   bump: 0,    dust: 0,  dustColor: 0x9a8f80 },
+  sand:  { id: 'sand',  name: 'sand',         grip: 0.62, top: 0.74, accel: 0.68, brake: 0.86, roll: 3.4, bump: 0.10, dust: 17, dustColor: 0xd6bf8a },
+  wet:   { id: 'wet',   name: 'wet sand',     grip: 0.88, top: 0.82, accel: 0.84, brake: 1.02, roll: 2.3, bump: 0.05, dust: 13, dustColor: 0xbfe2e6 },
+  rock:  { id: 'rock',  name: 'cooled lava',  grip: 0.82, top: 0.9,  accel: 0.9,  brake: 0.94, roll: 1.3, bump: 0.26, dust: 9,  dustColor: 0x4a423b },
+  grass: { id: 'grass', name: 'grass',        grip: 0.56, top: 0.64, accel: 0.6,  brake: 0.82, roll: 4.2, bump: 0.14, dust: 11, dustColor: 0x6f7a4a },
+  water: { id: 'water', name: 'water',        grip: 0.5,  top: 0.26, accel: 0.3,  brake: 1.2,  roll: 9,   bump: 0.06, dust: 18, dustColor: 0xcdeef2, fatal: 'drown' },
+  lava:  { id: 'lava',  name: 'lava',         grip: 0.7,  top: 0.55, accel: 0.5,  brake: 1,    roll: 5,   bump: 0.3,  dust: 12, dustColor: 0xff7a30, fatal: 'burn' },
 };
 
 export type ObstacleKind = 'rock' | 'palm' | 'bush' | 'crate' | 'barrel' | 'wreck';
 
 export interface ObstacleDef {
-  /** poloměr srážky (m) */
+  /** collision radius (m) */
   r: number;
-  /** jak moc je to pevné: 1 = balvan (auto se odrazí), 0.2 = keř (jen zabrzdí) */
+  /** how solid it is: 1 = a boulder (the car bounces off), 0.2 = a bush (it only slows you) */
   hard: number;
-  /** kolik ubere životů při nárazu plnou rychlostí */
+  /** how much health it takes on a full-speed impact */
   damage: number;
 }
 
@@ -76,41 +76,41 @@ export const OBSTACLES: Record<ObstacleKind, ObstacleDef> = {
 export interface Obstacle {
   x: number; z: number;
   kind: ObstacleKind;
-  /** poloměr (z OBSTACLES, ale jde zvětšit u velkých kusů) */
+  /** radius (from OBSTACLES, but it can be enlarged for big pieces) */
   r: number;
-  /** jen pro model: náhodné otočení a velikost */
+  /** for the model only: random rotation and size */
   rot: number; scale: number;
-  /** výška terénu pod překážkou (m) */
+  /** terrain height under the obstacle (m) */
   y: number;
 }
 
 export interface TerrainDef {
-  /** výška krajiny, kdyby tudy nevedla žádná cesta */
+  /** the height of the landscape as if no road went through */
   natural: (x: number, z: number) => number;
-  /** povrch v daném místě mimo vozovku (y je výška terénu) */
+  /** the surface at a given spot off the roadway (y is the terrain height) */
   surface: (x: number, z: number, y: number) => SurfaceId;
-  /** barva vrcholu sítě – out je [r, g, b] v 0…1 (žádné THREE, tohle běží i v testech) */
+  /** mesh vertex colour – out is [r, g, b] in 0…1 (no THREE, this runs in tests too) */
   color: (x: number, y: number, z: number, slope: number, out: [number, number, number]) => void;
-  /** kde terén nesrovnávat k vozovce (tunely) */
+  /** where not to level the terrain to the roadway (tunnels) */
   keep?: (x: number, z: number) => boolean;
-  /** kde v síti vynechat trojúhelníky */
+  /** where to leave triangles out of the mesh */
   hole?: (x: number, z: number) => boolean;
   size: number; seg: number; cx: number; cz: number;
-  /** srovnaný pás za krajnicí a jak dlouho se pak terén vrací (m) */
+  /** the levelled strip beyond the verge and how long the terrain then takes to return (m) */
   flat: number; blend: number;
   /**
-   * Nechat silnici viset nad terénem, když je o hodně výš (most, estakáda). Výchozí je true.
-   * Tratě, kde silnice všude kopíruje krajinu, to vypnou – jinak se vozovka od země odlepí
-   * a jede se po neviditelném mostě.
+   * Leave the road hanging above the terrain when it is much higher (a bridge, a viaduct). True by default.
+   * Tracks where the road follows the landscape everywhere switch it off – otherwise the roadway lifts off the ground
+   * and you drive along an invisible bridge.
    */
   bridge?: boolean;
-  /** pevné překážky; generují se jednou a stejně pro fyziku i pro modely */
+  /** solid obstacles; generated once and identically for the physics and for the models */
   obstacles?: (tr: Track, rnd: () => number, hAt: (x: number, z: number) => number) => Obstacle[];
 }
 
 const smooth = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 
-/** Malý deterministický generátor – stejná čísla v simulaci i v grafice. */
+/** A small deterministic generator – the same numbers in the simulation and in the graphics. */
 export function mulberry(seed: number): () => number {
   let a = seed >>> 0;
   return () => {
@@ -126,12 +126,12 @@ const OBST_CELL = 24;
 export class TerrainField {
   readonly def: TerrainDef;
   readonly track: Track;
-  /** krok mřížky (m) */
+  /** grid step (m) */
   readonly step: number;
-  /** levý dolní roh mřížky */
+  /** bottom-left corner of the grid */
   readonly x0: number; readonly z0: number;
   readonly seg: number;
-  /** předpočítané výšky uzlů ((seg+1)²) */
+  /** precomputed node heights ((seg+1)²) */
   readonly grid: Float32Array;
   obstacles: Obstacle[] = [];
   private obstBuckets = new Map<number, Obstacle[]>();
@@ -144,7 +144,7 @@ export class TerrainField {
     this.x0 = def.cx - def.size / 2;
     this.z0 = def.cz - def.size / 2;
 
-    // vzorky trati do mřížky, ať se nejbližší kus cesty hledá rychle
+    // track samples into a grid, so the nearest piece of road is found quickly
     const CELL = 48;
     const buckets = new Map<number, number[]>();
     const key = (gx: number, gz: number) => gx * 8192 + gz;
@@ -153,7 +153,7 @@ export class TerrainField {
       const list = buckets.get(k);
       if (list) list.push(i); else buckets.set(k, [i]);
     }
-    /** nejbližší vzorek trati: vzdálenost, výška vozovky a jak moc je úsek "divoký" */
+    /** the nearest track sample: distance, roadway height and how "wild" the section is */
     const nearRoad = (x: number, z: number): [number, number, number] => {
       const gx = Math.floor(x / CELL), gz = Math.floor(z / CELL);
       let bd = Infinity, bi = 0;
@@ -173,7 +173,7 @@ export class TerrainField {
       return [Math.sqrt(bd), tr.y[bi], tr.wild[bi]];
     };
 
-    /** analytická výška se srovnáním u cesty */
+    /** the analytical height with the levelling near the road */
     const height = (x: number, z: number): number => {
       const nat = def.natural(x, z);
       if (def.keep?.(x, z)) return nat;
@@ -181,11 +181,11 @@ export class TerrainField {
       const inner = tr.wallDist + def.flat;
       const outer = inner + def.blend;
       if (d > outer) return nat;
-      // most / molo: silnice se do terénu nezařezává (jen tam, kde to trať chce)
+      // a bridge / pier: the road does not cut into the terrain (only where the track asks for it)
       const bridge = def.bridge === false ? 0 : smooth((ry - nat - 3) / 6);
-      // Terén se přestane srovnávat až úplně na konci náběhu volného úseku. Dřív to dělalo
-      // ošklivou věc: asfalt se ještě kreslil, ale země kolem už byla v původní výšce,
-      // takže vozovka mizela v kopci.
+      // The terrain stops being levelled only at the very end of the run-in to an open section. Earlier it did
+      // an ugly thing: the asphalt was still drawn, but the ground around it was already at its original height,
+      // so the roadway disappeared into the hill.
       const open = smooth((wild - 0.7) / 0.3);
       const w = (1 - bridge) * (1 - open) * (1 - smooth((d - inner) / (outer - inner)));
       return nat * (1 - w) + (ry - 0.3) * w;
@@ -203,13 +203,13 @@ export class TerrainField {
   }
 
   /**
-   * Výška terénu – počítá se po trojúhelnících, přesně jak je síť vykreslená.
+   * Terrain height – computed by triangles, exactly as the mesh is drawn.
    *
-   * Pozor na detail, který stál pár hodin ladění: bilineární průměr čtyř rohů NENÍ to samé
-   * jako plocha dvou trojúhelníků, ze kterých je buňka složená. Na svazích se obojí lišilo
-   * až o dva metry a auto se podle toho buď brodilo v zemi, nebo nad ní viselo.
-   * PlaneGeometry dělí buňku úhlopříčkou z rohu (ix, iz+1) do (ix+1, iz) – a přesně tak se
-   * tady výška skládá.
+   * Mind the detail that cost a few hours of tuning: the bilinear average of four corners is NOT the same
+   * as the plane of the two triangles the cell is made of. On slopes the two differed by
+   * up to two metres and the car was either wading through the ground or hanging above it.
+   * PlaneGeometry splits a cell along the diagonal from (ix, iz+1) to (ix+1, iz) – and the height here
+   * is assembled exactly that way.
    */
   heightAt(x: number, z: number): number {
     const seg = this.seg, s = this.step;
@@ -226,12 +226,12 @@ export class TerrainField {
       : h11 + (h01 - h11) * (1 - tx) + (h10 - h11) * (1 - tz);
   }
 
-  /** Výška uzlu mřížky (pro stavbu sítě). */
+  /** Height of a grid node (for building the mesh). */
   node(ix: number, iz: number): number {
     return this.grid[iz * (this.seg + 1) + ix];
   }
 
-  /** Sklon terénu v místě (0 = rovina, 1 = kolmá stěna). */
+  /** Terrain slope at a spot (0 = flat, 1 = a vertical wall). */
   slopeAt(x: number, z: number): number {
     const s = this.step, y = this.heightAt(x, z);
     return Math.min(1, (Math.abs(this.heightAt(x + s, z) - y) + Math.abs(this.heightAt(x, z + s) - y)) / (s * 1.1));
@@ -241,7 +241,7 @@ export class TerrainField {
     return this.def.surface(x, z, this.heightAt(x, z));
   }
 
-  /** Vygeneruje překážky a zatřídí je do mřížky (volá se jednou po postavení terénu). */
+  /** Generates the obstacles and sorts them into the grid (called once after the terrain is built). */
   buildObstacles(seed = 1337) {
     if (!this.def.obstacles) return;
     this.obstacles = this.def.obstacles(this.track, mulberry(seed), (x, z) => this.heightAt(x, z));
@@ -253,7 +253,7 @@ export class TerrainField {
     }
   }
 
-  /** Překážky v okolí bodu (prohledá 3×3 buňky). */
+  /** Obstacles around a point (searches 3×3 cells). */
   near(x: number, z: number, out: Obstacle[]): Obstacle[] {
     out.length = 0;
     const gx = Math.floor(x / OBST_CELL), gz = Math.floor(z / OBST_CELL);

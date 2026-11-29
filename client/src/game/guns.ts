@@ -1,111 +1,111 @@
 /**
- * Typy pro primární zbraně (FIRE 1).
- * Čísla a modely jednotlivých zbraní jsou v `content/guns.ts` – tady je jen "tvar" dat,
- * aby šly zbraně přidávat bez sahání do simulace a do menu.
+ * Types for the primary weapons (FIRE 1).
+ * The numbers and models for each weapon live in `content/guns.ts` – this is only the "shape" of the data,
+ * so weapons can be added without touching the simulation or the menu.
  */
 
 /**
- * `bullet` = střílí projektily,
- * `beam`   = nabíjí se držením a pak drží paprsek,
- * `emp`    = po ťuknutí se dlouho nabíjí a plným nábojem pustí kruhovou vlnu.
+ * `bullet` = fires projectiles,
+ * `beam`   = charges while held and then holds a beam,
+ * `emp`    = after a tap it charges for a long time and releases a ring wave at full charge.
  */
 export type GunKind = 'bullet' | 'beam' | 'emp';
 
-/** Kam je zbraň na autě přidělaná – odtud taky střílí. */
+/** Where the weapon is mounted on the car – it also fires from there. */
 export type GunMount = 'hood' | 'side';
 
-/** Z čeho se poskládá model zbraně do nabídky (render/gunModel.ts). */
+/** What the menu model of a weapon is built from (render/gunModel.ts). */
 export interface GunShape {
-  /** barva kovu a barva doplňků (pažba, kryty) */
+  /** colour of the metal and of the trim (stock, covers) */
   metal: number;
   accent: number;
-  /** tělo zbraně: délka × výška × šířka */
+  /** weapon body: length × height × width */
   body: [number, number, number];
-  /** hlaveň: délka a poloměr */
+  /** barrel: length and radius */
   barrel: number;
   bore: number;
-  /** víc hlavní = rotační kulomet (minigun): skříň s převodovkou, svazek hlavní v objímkách,
-   *  madlo, podavač a opěrná noha – a na autě se svazek při střelbě točí */
+  /** more barrels = a rotary minigun: gearbox housing, a bundle of barrels in collars,
+   *  a grip, a feeder and a support leg – and on the car the bundle spins while firing */
   barrels?: number;
-  /** děrovaný chladicí plášť kolem hlavně */
+  /** perforated cooling shroud around the barrel */
   jacket?: boolean;
-  /** úsťová brzda na konci hlavně */
+  /** muzzle brake at the end of the barrel */
   brake?: boolean;
-  /** bedna s municí vedle těla */
+  /** ammo box next to the body */
   ammoBox?: boolean;
-  /** pás nábojů vedoucí do zbraně */
+  /** belt of rounds feeding into the weapon */
   belt?: boolean;
-  /** prstence kolem hlavně (energetické zbraně) */
+  /** rings around the barrel (energy weapons) */
   rings?: number;
-  /** dvojice (trojice…) stejných děl vedle sebe – přesně ta, co auto nosí na dveřích */
+  /** a pair (trio…) of identical cannons side by side – exactly the ones the car carries on its doors */
   pods?: number;
-  /** zářící jádro / hlaveň v téhle barvě */
+  /** glowing core / barrel in this colour */
   glow?: number;
-  /** nálevka s prstencovou klecí a svítícím jádrem (EMP) */
+  /** a funnel with a ring cage and a glowing core (EMP) */
   dish?: boolean;
 }
 
 export interface GunStats {
   id: string;
   name: string;
-  /** krátký popis do nabídky */
+  /** short description for the menu */
   tagline: string;
   kind: GunKind;
-  /** kde je zbraň na autě: 'hood' = na kapotě, 'side' = dva kusy na dveřích */
+  /** where the weapon sits on the car: 'hood' = on the bonnet, 'side' = two of them on the doors */
   mount: GunMount;
-  /** střílí z obou stran naráz – dvě střely v salvě, u paprsku dva paprsky */
+  /** fires from both sides at once – two rounds per volley, or two beams */
   twin?: boolean;
-  /** barva střel, paprsku a záblesku u hlavně */
+  /** colour of the rounds, the beam and the muzzle flash */
   color: number;
 
-  /** prodleva mezi ranami (s); u paprsku prodleva po jeho dohoření */
+  /** delay between shots (s); for a beam, the delay after it burns out */
   cd: number;
-  /** poškození jedné rány – u paprsku taky, a to celé naráz při každém zásahu */
+  /** damage of one hit – for a beam too, all of it at once on every hit */
   dmg: number;
-  /** rychlost střely (m/s) – u paprsku se nepoužije */
+  /** projectile speed (m/s) – not used for a beam */
   speed: number;
-  /** dostřel (m) */
+  /** range (m) */
   range: number;
-  /** rozptyl hráče (rad) */
+  /** player spread (rad) */
   spread: number;
-  /** velikost stopy střely (1 = kulomet) */
+  /** size of the tracer (1 = machine gun) */
   tracer: number;
 
-  /** kužel, ve kterém zbraň hledá cíl pro doměření (rad); 0 = míří se přesně na nos */
+  /** the cone in which the weapon looks for a target to lead (rad); 0 = aims straight down the nose */
   cone: number;
-  /** jak velkou část opravy k cíli zbraň vezme (0 = nic, 1 = zamíří naplno) */
+  /** how much of the correction towards the target the weapon takes (0 = none, 1 = aims fully) */
   aim: number;
-  /** nejvyšší oprava zamíření od směru auta (rad) */
+  /** largest aim correction away from the car's heading (rad) */
   aimMax: number;
 
-  /** jen `beam`: jak dlouho se dá nabíjet (s) */
+  /** `beam` only: how long it can be charged (s) */
   chargeMax?: number;
-  /** jen `beam`: kolik sekund paprsku dá jedna sekunda nabíjení */
+  /** `beam` only: how many seconds of beam one second of charging buys */
   beamPer?: number;
-  /** jen `beam`: jak daleko od osy paprsku ještě auto schytá ránu (m, k poloměru auta) */
+  /** `beam` only: how far from the beam axis a car still takes the hit (m, on top of the car radius) */
   beamR?: number;
-  /** jen `beam`: za jak dlouho může paprsek zasáhnout to samé auto znovu (s) */
+  /** `beam` only: how soon the beam can hit the same car again (s) */
   rehit?: number;
 
-  /** jen `emp`: kolik náhodných šipek dostane zasažené auto */
+  /** `emp` only: how many random arrows a hit car gets */
   jam?: number;
-  /** jen `emp`: jak dlouho drží jedna náhodná šipka (s) */
+  /** `emp` only: how long one random arrow lasts (s) */
   jamStep?: number;
-  /** jen `emp`: za jak dlouho se vlna roztáhne na plný dosah (s) */
+  /** `emp` only: how long the wave takes to expand to full range (s) */
   waveTime?: number;
-  /** jen `emp`: šance 0–1, že zasažené auto rovnou vybouchne (místo obyčejné rány) */
+  /** `emp` only: chance 0–1 that a hit car blows up outright (instead of taking a normal hit) */
   kill?: number;
 
   shape: GunShape;
 }
 
-/** Paprsek nikdy nesvítí déle než tohle (s) – i kdyby se nabíjel sebedéle. */
+/** A beam never burns longer than this (s) – however long it was charged. */
 export const BEAM_MAX = 5;
 
-/** Nejkratší nabití, které ještě vystřelí (s) – ať se nedá laser "ťukat". */
+/** The shortest charge that still fires (s) – so the laser cannot be "tapped". */
 export const BEAM_MIN_CHARGE = 0.25;
 
-/** Jak dlouho bude paprsek svítit po nabíjení trvajícím `charge` sekund (u PRISM 1 : 1). */
+/** How long the beam will burn after charging for `charge` seconds (1 : 1 on PRISM). */
 export function beamTime(g: GunStats, charge: number): number {
   return Math.min(BEAM_MAX, charge * (g.beamPer ?? 1));
 }

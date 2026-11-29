@@ -1,13 +1,13 @@
 /**
- * Náhledy tratí pro karty ve výběru tratě.
- * Každá trať se jednou opravdu vyrenderuje herním enginem (auta na trati) a obrázek se uloží
- * do localStorage, takže příští spuštění už nic negeneruje. Nová trať v content/tracks.ts
- * dostane náhled sama.
+ * Track previews for the cards in the track picker.
+ * Every track is really rendered once by the game engine (cars on the track) and the image is saved
+ * to localStorage, so the next start generates nothing. A new track in content/tracks.ts
+ * gets its preview by itself.
  */
 import { TRACKS } from '../game/content/tracks';
 import type { App } from './app';
 
-/** Zvyš, když změníš vzhled hry a chceš náhledy vygenerovat znovu. */
+/** Bump this when you change the look of the game and want the previews regenerated. */
 const PREVIEW_VERSION = 4;
 
 function hash(s: string): string {
@@ -22,15 +22,15 @@ function keyFor(i: number): string {
 }
 
 /**
- * Vrátí náhledy všech tratí (id → data URL). Chybějící vygeneruje.
- * Trať `keepIdx` se generuje poslední, takže její svět zůstane načtený pro menu.
+ * Returns the previews of all tracks (id → data URL). Missing ones are generated.
+ * Track `keepIdx` is generated last, so its world stays loaded for the menu.
  */
 export function loadPreviews(app: App, keepIdx: number): Map<string, string> {
   const out = new Map<string, string>();
   const missing: number[] = [];
   TRACKS.forEach((d, i) => {
     let url: string | null = null;
-    try { url = localStorage.getItem(keyFor(i)); } catch { /* localStorage může být vypnutý */ }
+    try { url = localStorage.getItem(keyFor(i)); } catch { /* localStorage may be disabled */ }
     if (url) out.set(d.id, url); else missing.push(i);
   });
   missing.sort((a, b) => Number(a === keepIdx) - Number(b === keepIdx));
@@ -40,15 +40,15 @@ export function loadPreviews(app: App, keepIdx: number): Map<string, string> {
     app.view.setSim(sim, []);
     const url = app.view.snapshot(sim);
     out.set(TRACKS[i].id, url);
-    try { localStorage.setItem(keyFor(i), url); } catch { /* plné úložiště – náhled se příště vygeneruje znovu */ }
+    try { localStorage.setItem(keyFor(i), url); } catch { /* storage full – the preview will be generated again next time */ }
   }
-  // úklid náhledů od starších verzí / smazaných tratí
+  // clean up previews from older versions / deleted tracks
   try {
     const valid = new Set(TRACKS.map((_, i) => keyFor(i)));
     for (let k = localStorage.length - 1; k >= 0; k--) {
       const key = localStorage.key(k);
       if (key?.startsWith('fbc-preview-') && !valid.has(key)) localStorage.removeItem(key);
     }
-  } catch { /* nevadí */ }
+  } catch { /* never mind */ }
   return out;
 }

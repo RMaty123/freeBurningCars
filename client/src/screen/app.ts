@@ -1,13 +1,13 @@
 /**
- * App – společný "kontext" obrazovky: grafika, zvuk, hráči, nastavení a právě běžící simulace.
+ * App – the shared "context" of the screen: graphics, sound, players, settings and the running simulation.
  *
- * Jednotlivé části hry jsou "obrazovky" (Screen) ve složce screens/:
- *   lobby        připojení hráčů
- *   track        výběr tratě
- *   cars         výběr aut
- *   race         odpočet, závod a výsledky
- * Další krok (výběr aut, zbraní…) = nový soubor ve screens/ + řádek v main.ts.
- * App mezi nimi přepíná a stará se o to, co mají společné (simulace na pozadí, zvuky, toast).
+ * The parts of the game are "screens" (Screen) in the screens/ folder:
+ *   lobby        players joining
+ *   track        the track picker
+ *   cars         the car picker
+ *   race         the countdown, the race and the results
+ * Another step (car picker, weapon picker…) = a new file in screens/ + a line in main.ts.
+ * App switches between them and looks after what they share (the background simulation, sounds, toasts).
  */
 import { AI_NAMES } from '../game/cars';
 import { CAR_TYPES, carColor } from '../game/content/cars';
@@ -23,15 +23,15 @@ import { GameAudio } from './audio';
 import { Hud } from './hud';
 import { Player, RoomInfo, Session } from './session';
 
-/** kolik aut jede v závodě, když si hráč nic nenastaví */
+/** how many cars race when the player sets nothing */
 export const TOTAL_CARS = 6;
-/** nejvíc aut na startu (lidi + AI) a nejvíc AI soupeřů */
+/** the most cars on the grid (humans + AI) and the most AI rivals */
 export const MAX_CARS = 8;
 export const MAX_BOTS = 7;
 export const DIFFS = [
-  { name: 'lehká', skill: 0.86 },
-  { name: 'střední', skill: 0.93 },
-  { name: 'těžká', skill: 1.0 },
+  { name: 'easy', skill: 0.86 },
+  { name: 'medium', skill: 0.93 },
+  { name: 'hard', skill: 1.0 },
 ];
 
 export const $ = (id: string) => document.getElementById(id)!;
@@ -40,39 +40,39 @@ export const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', 
 export type ScreenName = 'lobby' | 'track' | 'cars' | 'guns' | 'secs' | 'race';
 
 export interface Screen {
-  /** obrazovka se právě zobrazila */
+  /** the screen has just been shown */
   enter(): void;
   exit(): void;
-  /** příkaz z ovladače */
+  /** a command from a controller */
   command(p: Player, m: CtrlMsg): void;
-  /** klávesa na PC (jen první stisk, ne opakování) */
+  /** a key on the PC (first press only, not auto-repeat) */
   key(e: KeyboardEvent): void;
-  /** změnil se seznam hráčů nebo nastavení → překreslit */
+  /** the list of players or the settings changed → redraw */
   refresh(): void;
-  /** každý snímek, po kroku simulace */
+  /** every frame, after the simulation step */
   update(dt: number): void;
-  /** každý snímek před krokem simulace (např. vstupy hráčů do aut) */
+  /** every frame before the simulation step (e.g. player inputs into cars) */
   beforeStep?(dt: number): void;
-  /** události ze simulace za tento snímek */
+  /** events from the simulation for this frame */
   events?(sim: Sim, events: SimEvent[]): void;
-  /** vlastní vykreslení místo trati (např. garáž ve výběru aut); vrať true, pokud jsi kreslil */
+  /** custom drawing instead of the track (e.g. the garage in the car picker); return true if you drew */
   render?(): boolean;
-  /** popisek pro menu na ovladači */
+  /** caption for the menu on the controller */
   menu?(): MenuInfo;
-  /** ve hře se připojil / vrátil / odpojil hráč */
+  /** a player joined / came back / disconnected during the game */
   playerJoined?(p: Player, isNew: boolean): void;
-  /** vrať true, pokud má odpojený hráč zůstat v seznamu */
+  /** return true if a disconnected player should stay in the list */
   playerLeft?(p: Player): boolean;
   onRoom?(info: RoomInfo): void;
 }
 
-/** sekundární zbraně, kterými se dá útočit (zbytek se používá sám na sebe) */
+/** secondary weapons you can attack with (the rest are used on yourself) */
 const ATTACK_SECS = SECONDARIES.filter((s) => !s.self);
 const SUPPORT_SECS = SECONDARIES.filter((s) => s.self);
 
 /**
- * Přezdívka hráče na klávesnici. Drží se v prohlížeči, ať se nemusí psát pokaždé znovu –
- * telefon si jméno řekne při připojení, PC ho jinak nemá odkud vzít.
+ * The keyboard player's nickname. It is kept in the browser so it does not have to be typed again –
+ * a phone says its name when it joins, the PC has nowhere else to get one from.
  */
 const NAME_KEY = 'fbc-name';
 
@@ -83,7 +83,7 @@ function loadName(): string {
 export function saveName(name: string) {
   try {
     if (name) localStorage.setItem(NAME_KEY, name); else localStorage.removeItem(NAME_KEY);
-  } catch { /* vypnuté úložiště nevadí, jméno vydrží aspoň do konce sezení */ }
+  } catch { /* disabled storage is fine, the name lasts at least until the end of the session */ }
 }
 
 export class App {
@@ -92,21 +92,21 @@ export class App {
   readonly audio = new GameAudio();
   readonly session: Session;
   readonly settings = { trackIdx: 0, laps: 3, diff: 1, bots: TOTAL_CARS - 1, tilt: false, cheats: false, kbdName: loadName() };
-  /** právě běžící simulace (závod, nebo ukázka AI na pozadí menu) */
+  /** the running simulation (a race, or the AI demo behind the menu) */
   sim: Sim | null = null;
   phase: Phase = 'lobby';
-  /** poslední informace o místnosti (QR, adresa) */
+  /** the latest information about the room (QR, address) */
   roomInfo: RoomInfo | null = null;
-  /** trať, jejíž 3D svět je načtený (-1 = žádná) */
+  /** the track whose 3D world is loaded (-1 = none) */
   worldIdx = -1;
-  /** trať, na které běží ukázka AI (-1 = neběží) */
+  /** the track the AI demo is running on (-1 = not running) */
   attractIdx = -1;
   autoQuality = true;
-  /** právě držené klávesy na PC */
+  /** the keys currently held on the PC */
   readonly keys = new Set<string>();
 
   private screens = {} as Record<ScreenName, Screen>;
-  /** garáž pro výběr aut i zbraní – staví se až při prvním použití a sdílí ji obě obrazovky */
+  /** the garage for the car and weapon pickers – built on first use and shared by both screens */
   private showroomRef: Showroom | null = null;
   private current: Screen | null = null;
   private trackCache = new Map<string, Track>();
@@ -136,7 +136,7 @@ export class App {
     this.screens[name] = screen;
   }
 
-  /** Přepne na jinou obrazovku. */
+  /** Switches to another screen. */
   show(name: ScreenName) {
     this.current?.exit();
     this.current = this.screens[name];
@@ -144,7 +144,7 @@ export class App {
     this.session.changed();
   }
 
-  /** Scéna s modelem (auto / zbraň) pro výběrové obrazovky. */
+  /** A scene with a model (car / weapon) for the picker screens. */
   get showroom(): Showroom {
     return (this.showroomRef ??= new Showroom(this.view.renderer));
   }
@@ -157,7 +157,7 @@ export class App {
     this.current?.key(e);
   }
 
-  // ------------------------------------------------------------ tratě a ukázka na pozadí
+  // ------------------------------------------------------------ tracks and the background demo
   track(i: number): Track {
     const def = TRACKS[i];
     let t = this.trackCache.get(def.id);
@@ -165,7 +165,7 @@ export class App {
     return t;
   }
 
-  /** Načte 3D svět tratě (nic nedělá, pokud už načtený je). */
+  /** Loads a track's 3D world (does nothing if it is loaded already). */
   loadWorld(i: number) {
     if (this.worldIdx === i) return;
     this.view.setTrack(this.track(i));
@@ -173,8 +173,8 @@ export class App {
   }
 
   /**
-   * Boti dostávají zbraně na střídačku. Útočné do hlavního slotu, oprava a nitro
-   * jen do druhého – bot, který by uměl jen opravovat, by v závodě nikomu nevadil.
+   * Bots get their weapons in rotation. Attacking ones in the main slot, repair and nitro
+   * only in the second – a bot that could only repair would bother nobody in a race.
    */
   aiEntries(n: number, startAt = 0): CarEntry[] {
     const out: CarEntry[] = [];
@@ -182,11 +182,11 @@ export class App {
       const k = (i + startAt) % AI_NAMES.length;
       const typeIdx = (i + startAt + 1) % CAR_TYPES.length;
       const color = carColor(typeIdx);
-      // boti mají zbraně na střídačku, ať je v závodě vidět všechno
+      // bots take their weapons in rotation, so everything shows up in a race
       const gun = GUNS[(i + startAt) % GUNS.length];
-      // do prvního slotu patří jen útočné zbraně – jinak by bot s opravou nikoho neohrozil
+      // only attacking weapons belong in the first slot – otherwise a bot with a repair kit would threaten nobody
       const sec = ATTACK_SECS[(i + startAt) % ATTACK_SECS.length];
-      // šrot se dvěma sloty si do druhého bere oprava / nitro, ať je v závodě vidět i tohle
+      // the junk with two slots takes repair / nitro in the second one, so that shows up in a race too
       const sec2 = (CAR_TYPES[typeIdx].secSlots ?? 1) > 1
         ? SUPPORT_SECS[(i + startAt) % SUPPORT_SECS.length]
         : null;
@@ -195,18 +195,18 @@ export class App {
     return out;
   }
 
-  /** Simulace pro ukázku / náhled: samá AI, nekonečný závod, kousek "předtočený". */
+  /** A simulation for the demo / preview: all AI, an endless race, wound on a little. */
   attractSim(i: number, seed?: number): Sim {
     const sim = new Sim(this.track(i), this.aiEntries(TOTAL_CARS), { laps: 999, attract: true, aiSkill: 0.95, seed });
-    // na volné ploše nech auta nejdřív rozjet, ať náhled není jen hromada u startovní brány
+    // on the open ground let the cars get going first, so the preview is not just a heap at the start gate
     const warm = TRACKS[i].open ? 900 : 240;
     for (let k = 0; k < warm; k++) sim.step(1 / 30);
     sim.events.length = 0;
     return sim;
   }
 
-  /** Ukázková jízda AI na pozadí menu. */
-  /** Tratě, které smí běžet jako kulisa na úvodní obrazovce (testovací plac mezi ně nepatří). */
+  /** The AI demo drive behind the menu. */
+  /** Tracks allowed to run as the backdrop on the title screen (the test ground is not one of them). */
   menuTracks(): number[] {
     return TRACKS.map((_, i) => i).filter((i) => !TRACKS[i].open);
   }
@@ -222,7 +222,7 @@ export class App {
     this.attractIdx = i;
   }
 
-  // ------------------------------------------------------------ společné
+  // ------------------------------------------------------------ shared
   toast(text: string, ms = 2600) {
     const el = $('toast');
     el.textContent = text;
@@ -231,7 +231,7 @@ export class App {
     this.toastTimer = window.setTimeout(() => el.classList.remove('show'), ms);
   }
 
-  /** Hlasitost podle vzdálenosti k nejbližšímu lidskému hráči (v menu jen potichu). */
+  /** Volume by distance to the nearest human player (in a menu only quietly). */
   volAt(x: number, z: number): number {
     if (!this.sim || !this.racing) return 0.12;
     let best = Infinity;
@@ -239,7 +239,7 @@ export class App {
     return 1 / (1 + (best / 26) ** 2);
   }
 
-  /** Zvuky, které znějí stejně v závodě i v ukázce na pozadí. */
+  /** Sounds that are the same in a race and in the background demo. */
   private sounds(s: Sim, events: SimEvent[]) {
     const a = this.audio;
     for (const e of events) {
@@ -292,7 +292,7 @@ export class App {
     }
   }
 
-  // ------------------------------------------------------------ jeden snímek
+  // ------------------------------------------------------------ one frame
   frame(dt: number) {
     const cur = this.current;
     cur?.beforeStep?.(dt);
@@ -309,7 +309,7 @@ export class App {
     cur?.update(dt);
     if (!cur?.render?.()) this.view.render(this.sim);
 
-    // slabší počítač? po pár vteřinách pod 30 fps automaticky vypni stíny
+    // a weaker computer? after a few seconds below 30 fps switch the shadows off automatically
     this.fpsAcc += dt; this.fpsN++;
     if (this.fpsAcc > 4) {
       const fps = this.fpsN / this.fpsAcc;
@@ -317,7 +317,7 @@ export class App {
       if (this.autoQuality && fps < 30 && this.view.quality === 'high' && document.visibilityState === 'visible') {
         this.autoQuality = false;
         this.view.setQuality('low');
-        this.toast('Nízké FPS – přepínám na rychlejší grafiku (G = zpět)', 4000);
+        this.toast('Low FPS – switching to faster graphics (G = back)', 4000);
       }
     }
   }

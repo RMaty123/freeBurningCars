@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite';
 import { resolve } from 'node:path';
 
-// Klient (obrazovka + ovladač) leží ve složce client/. Dvě HTML stránky = dva vstupy.
+// The client (screen + controller) lives in client/. Two HTML pages = two entry points.
 export default defineConfig({
   root: 'client',
   appType: 'mpa',

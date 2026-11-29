@@ -1,46 +1,46 @@
 /**
- * Energetická zábrana proti předjíždění (FIRE 2 → ZÁBRANA).
+ * The anti-overtaking energy blocker (FIRE 2 → BLOCKER).
  *
- * Stěna stojí napříč tratí kousek za autem, které ji zapnulo, a jede s ním.
- * Kdo je za ní, ten se přes ni nedostane – proto se po dobu jejího běhu nedá
- * majitele předjet. Tenhle soubor je čistá matematika bez THREE: stejné čísla
- * si z něj bere simulace (odráží o ni auta) i vykreslování (staví z nich plochu),
- * takže stěna je vidět přesně tam, kde opravdu je.
+ * The wall stands across the track just behind the car that switched it on and travels with it.
+ * Whoever is behind it does not get through – which is why its owner cannot be overtaken while
+ * it runs. This file is pure maths with no THREE: the same numbers are used by the simulation
+ * (which bounces cars off the wall) and by the renderer (which builds the surface from them),
+ * so the wall really stands where you can see it.
  */
 import type { Track } from './track';
 
 /**
- * Jak daleko za autem stěna stojí (m). Měří se od středu auta, takže z toho zbyde
- * necelé dva metry za zadním nárazníkem. Schválně takhle těsně: kdyby stála dál,
- * ten, kdo ti v tu chvíli sedí na nárazníku, by zůstal před ní a v klidu by předjel.
+ * How far behind the car the wall stands (m). It is measured from the centre of the car, which
+ * leaves just under two metres behind the rear bumper. Deliberately that tight: if it stood
+ * further back, whoever is on your bumper right then would stay in front of it and sail past.
  */
 export const BARRIER_GAP = 4.2;
-/** jak je stěna vysoká (m) – jen pro vykreslení */
+/** how tall the wall is (m) – for drawing only */
 export const BARRIER_HEIGHT = 5;
 /**
- * Jak hluboko za čelo stěny se auto smí dostat, než ho vytlačí zpátky (m).
- * K tomu se ještě přičítá dráha, kterou auto urazí za jeden snímek – jinak by
- * při velkém rozdílu rychlostí stěnou proletělo mezi dvěma snímky.
+ * How far past the face of the wall a car may get before it is pushed back (m).
+ * The distance a car covers in one frame is added to it – otherwise, with a big speed
+ * difference, a car would shoot through the wall between two frames.
  */
 export const BARRIER_BITE = 2.5;
 
 export interface BarrierPose {
-  /** střed stěny na ose trati */
+  /** centre of the wall on the track axis */
   x: number; y: number; z: number;
-  /** směr jízdy v místě stěny (normála stěny – ukazuje dopředu) */
+  /** direction of travel at the wall (the wall normal – points forward) */
   tx: number; tz: number;
-  /** příčný směr (podél stěny) */
+  /** sideways direction (along the wall) */
   nx: number; nz: number;
-  /** poloviční šířka stěny (m) */
+  /** half-width of the wall (m) */
   half: number;
 }
 
 /**
- * Kde stojí stěna auta `c`. Poloha se počítá spojitě (ne po vzorcích trati),
- * jinak by stěna za jedoucím autem poskakovala po dvou metrech.
+ * Where car `c`'s wall stands. The position is computed continuously (not per track sample),
+ * otherwise the wall would jump along in two-metre steps behind a moving car.
  */
 export function barrierPose(tr: Track, c: { x: number; z: number; ti: number }): BarrierPose {
-  // o kolik je auto před svým vzorkem
+  // how far the car is ahead of its own sample
   const ahead = (c.x - tr.x[c.ti]) * tr.tx[c.ti] + (c.z - tr.z[c.ti]) * tr.tz[c.ti];
   const f = c.ti + (ahead - BARRIER_GAP) / tr.step;
   const i0 = ((Math.floor(f) % tr.n) + tr.n) % tr.n;
@@ -53,7 +53,7 @@ export function barrierPose(tr: Track, c: { x: number; z: number; ti: number }):
     x: mix(tr.x), y: mix(tr.y), z: mix(tr.z),
     tx: tx / len, tz: tz / len,
     nx: mix(tr.nx), nz: mix(tr.nz),
-    // na silnici sahá ke svodidlům, ve volném úseku přes celý koridor
+    // on the road it reaches to the guardrails, in an open section across the whole corridor
     half: Math.max(tr.wallDist, mix(tr.corridor)) + 1.5,
   };
 }

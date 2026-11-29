@@ -1,447 +1,447 @@
 # Free Burnin’n Cars
 
-3D akční závodní hra do obýváku inspirovaná **Burnin' Rubber 5 Air** z AirConsole.
-Hra běží v prohlížeči na PC / televizi, **telefony slouží jako ovladače** – naskenují QR kód a jsou ve hře, nic se nikam neopisuje.
-Vlastní server v Node.js – není potřeba AirConsole ani internet.
+A 3D arcade racing game for the living room, inspired by **Burnin' Rubber 5 Air** from AirConsole.
+The game runs in a browser on a PC / TV, **the phones are the controllers** – scan a QR code and you are in, nothing has to be typed in anywhere.
+Its own Node.js server – no AirConsole and no internet needed.
 
-- až **4 hráči** ve split-screenu + **0 až 7 AI soupeřů** podle nastavení (nejvíc 8 aut na trati)
-- **4 primární zbraně na výběr** (minigun, těžký kulomet, dvojice laserů na dveřích, EMP vysílač) a **4 sekundární** (naváděné rakety, miny, míčky sypané po osmi, lanový hák), k tomu oprava, nitro, silový štít a zábrana proti předjíždění
-- **5 tratí**: Sunset Canyon (poušť při západu slunce), Neon City (noční město), Alpine Rush (les a hory), Ghost Runway (opuštěné letiště v noci) a Test Strip (osmipruhový testovací ovál)
-- **12 aut**, která se opravdu jinak řídí – od formule a hypersportu po náklaďák (rozdíl v kole až 1,6×)
-- dvoubarevný lak, čtyři povrchy laku, brzdové kotouče s barevnými třmeny – každé auto vypadá jinak
-- zničení soupeřů, respawn, pořadí, kola, body za umístění i za zničení
-- veškerá grafika i zvuk jsou procedurální (žádné stažené modely, textury ani zvuky)
+- up to **4 players** in split screen + **0 to 7 AI rivals** as you set them (at most 8 cars on track)
+- **4 primary weapons to choose from** (a minigun, a heavy machine gun, a pair of lasers on the doors, an EMP transmitter) and **4 secondary ones** (homing rockets, mines, balls poured out in eights, a grappling hook), plus repair, nitro, a force shield and an anti-overtaking blocker
+- **5 tracks**: Sunset Canyon (a desert at sunset), Neon City (a night city), Alpine Rush (forest and mountains), Ghost Runway (an abandoned airport at night) and Test Strip (an eight-lane test oval)
+- **12 cars** that really do drive differently – from a formula car and a hypercar to a truck (up to a 1.6× difference per lap)
+- two-tone paint, four paint finishes, brake discs with coloured calipers – every car looks different
+- wrecking rivals, respawns, positions, laps, points for your place and for every car wrecked
+- all the graphics and sound are procedural (no downloaded models, textures or sounds)
 
-## Spuštění (Windows)
+## Running it (Windows)
 
-Potřebuješ [Node.js](https://nodejs.org) verze 18 nebo novější (doporučuju LTS).
+You need [Node.js](https://nodejs.org) version 18 or newer (LTS recommended).
 
 ```
 npm install
 npm run dev
 ```
 
-Pak na PC otevři **http://localhost:3000** (Chrome nebo Edge).
+Then open **http://localhost:3000** on the PC (Chrome or Edge).
 
-1. Na obrazovce uvidíš QR kód – naskenuj ho telefonem (telefon musí být na **stejné Wi-Fi** jako PC).
-2. Zadej jméno a dej PŘIPOJIT – **žádný kód místnosti se nikam neopisuje**. Telefon se připojí k běžící hře sám; kdyby na síti běželo víc her naráz, rozliší je QR kód. První připojený hráč ovládá menu.
-3. **VYBRAT TRAŤ** → na obrazovce se objeví velké karty tratí. Telefonem je posouváš (LEFT / RIGHT), **SELECT** potvrdí, šipka zpět vrací do lobby.
-4. **Výběr auta** → každý hráč má na obrazovce vlastní panel s 3D autem a jeho staty. Na telefonu ťukneš na auto v nabídce a pak ho musíš **POTVRDIT** (ZMĚNIT AUTO potvrzení zruší). Až mají potvrzeno všichni, začne závod.
-5. Po závodě se hra vrací na výběr tratě.
+1. A QR code appears on the screen – scan it with your phone (the phone has to be on the **same Wi-Fi** as the PC).
+2. Enter a name and press JOIN – **no room code is typed in anywhere**. The phone finds the running game by itself; if several games were running on the network, the QR code tells them apart. The first player to join controls the menu.
+3. **PICK A TRACK** → big track cards appear on the screen. You move them with the phone (LEFT / RIGHT), **SELECT** confirms, the back arrow returns to the lobby.
+4. **Car picker** → every player gets their own panel on the screen with a 3D car and its stats. On the phone you tap a car in the catalogue and then have to **CONFIRM** it (CHANGE CAR takes the confirmation back). Once everyone has confirmed, the race starts.
+5. After the race the game returns to the track picker.
 
-Bez telefonu: **ENTER** přidá hráče na klávesnici, další **ENTER** otevře výběr tratě a pak výběr auta (všude ←/→, ENTER potvrdí, ESC zpět). Klávesou **N** si hráč na klávesnici nastaví **přezdívku** – uloží se do prohlížeče, takže příště se už psát nemusí.
+Without a phone: **ENTER** adds a keyboard player, another **ENTER** opens the track picker and then the car picker (←/→ everywhere, ENTER confirms, ESC goes back). The **N** key lets the keyboard player set a **nickname** – it is saved in the browser, so next time there is nothing to type.
 
-### Adresa v QR kódu a přepínání sítí
+### The address in the QR code and switching networks
 
-Server se podívá do směrovací tabulky (`route print`) a do QR kódu dá adresu té síťovky, která má **výchozí bránu** – tedy té, kterou je PC připojené k routeru. Virtuální adaptéry (VirtualBox, WSL, Hyper-V…) jdou až za ní.
+The server looks into the routing table (`route print`) and puts the address of the network card that has the **default gateway** into the QR code – that is, the one the PC is connected to the router with. Virtual adapters (VirtualBox, WSL, Hyper-V…) come after it.
 
-Když má PC víc síťovek (Wi-Fi + kabel, VPN, WSL…), je pod QR kódem nenápadné **„jiná síť ▾"** – rozbalí seznam všech adres a kliknutím (nebo klávesou `N`) přepneš, kterou adresu QR kód nese. Každá síťovka má svůj vlastní QR kód, takže když se telefon přes jednu nepřipojí, zkusíš druhou bez restartu hry. S jedinou síťovkou se přepínač vůbec neukáže.
+When the PC has several network cards (Wi-Fi + cable, VPN, WSL…), there is a discreet **"another network ▾"** under the QR code – it expands a list of all the addresses and a click (or the `N` key) switches which address the QR code carries. Every card has its own QR code, so if the phone cannot reach one, you try the other without restarting the game. With a single card the switch is not shown at all.
 
-Adresu jde pořád i vynutit: `set HOST_IP=192.168.1.50 && npm run dev`
+The address can still be forced: `set HOST_IP=192.168.1.50 && npm run dev`
 
-### Celá obrazovka
+### Full screen
 
-- **PC:** po prvním kliknutí nebo stisku klávesy se hra sama přepne na celou obrazovku (bez interakce to prohlížeč nedovolí). ESC ji vypne, další klik ji zase zapne.
-- **Android:** přepne se po připojení / prvním dotyku a otočí na šířku. Vpravo nahoře je tlačítko **menu (❚❚)** – Pokračovat, Zrušit / zapnout celou obrazovku, Odejít ze hry. Menu otevře i systémové **Zpět**, takže jím omylem neodejdeš ze hry. Když celou obrazovku vypneš, hra ji už sama nezapíná. Ještě lepší je v Chromu dát *⋮ → Přidat na plochu* – ovladač se pak spouští rovnou přes celou obrazovku jako aplikace.
-- **iPhone:** Safari celou obrazovku pro webové stránky neumí. Použij *Sdílet → Přidat na plochu* a spouštěj ovladač z ikony na ploše.
+- **PC:** after the first click or keypress the game goes full screen by itself (without an interaction the browser will not allow it). ESC leaves it, another click brings it back.
+- **Android:** it switches after joining / the first touch and rotates to landscape. Top right there is the **menu (❚❚)** button – Resume, Exit / enter full screen, Leave the game. The system **Back** opens the menu too, so you cannot leave the game with it by accident. Once you leave full screen, the game stops forcing it. Better still, in Chrome use *⋮ → Add to Home screen* – the controller then starts full screen like an app.
+- **iPhone:** Safari cannot do full screen for web pages. Use *Share → Add to Home Screen* and start the controller from the home screen icon.
 
-### Zhasínání obrazovky
+### The screen going dark
 
-Hra si sama drží obrazovku rozsvícenou (Screen Wake Lock), takže při hraní nezhasne ani nenaskočí spořič – na počítači i na telefonu. Zámek se pouští, jen když je okno vidět, a po přepnutí na jinou záložku si ho hra zase vezme.
+The game keeps the screen lit by itself (Screen Wake Lock), so it neither goes dark nor starts a screensaver while playing – on the computer and on the phone. The lock is only taken while the window is visible, and the game takes it again after you come back from another tab.
 
-Na počítači to jede přes `http://localhost:3000`. Kdyby prohlížeč Wake Lock neuměl, zapne se záloha: němé video o velikosti 1 px, které systém bere jako puštěné video a obrazovku nechá svítit. Pokud počítač zhasíná i tak, bývá to nastavením **spánku** ve Windows (Nastavení → Systém → Napájení), které Wake Lock neovlivní – obrazovku udrží, uspání celého PC ne.
+On the computer this runs over `http://localhost:3000`. If the browser cannot do Wake Lock, the fallback kicks in: a silent 1 px video, which the system treats as a playing video and leaves the screen lit. If the computer still goes dark, it is usually the **sleep** setting in Windows (Settings → System → Power), which Wake Lock does not affect – it keeps the screen on, but not the whole PC awake.
 
-### Když se telefon nepřipojí
+### When the phone will not connect
 
-- Windows Firewall: při prvním spuštění povol Node.js přístup do **soukromé sítě**.
-- PC i telefon musí být ve stejné síti (ne „síť pro hosty", ne mobilní data).
-- Zkus pod QR kódem jinou síťovku (dlaždice nebo klávesa `N`).
-- Adresu jde zadat i ručně: `http://IP-ADRESA-PC:3000/controller.html` (server ji vypíše do konzole).
-- Jiný port: `set PORT=3001 && npm run dev`
+- Windows Firewall: on the first start, allow Node.js access to the **private network**.
+- The PC and the phone have to be on the same network (not a "guest network", not mobile data).
+- Try another network card under the QR code (the tile or the `N` key).
+- The address can be typed by hand too: `http://PC-IP-ADDRESS:3000/controller.html` (the server prints it into the console).
+- A different port: `set PORT=3001 && npm run dev`
 
-## Ovládání
+## Controls
 
-**Plyn drží hra sama** – jen zatáčíš, brzdíš a střílíš.
+**The throttle is held by the game itself** – you only steer, brake and shoot.
 
-**Telefon (na šířku):** nahoře FIRE 1 (primární zbraň), DRIFT, FIRE 2 (sekundární zbraň); dole LEFT, BRAKE (podržením couvá), RIGHT.
+**Phone (landscape):** on top FIRE 1 (the primary weapon), DRIFT, FIRE 2 (the secondary weapon); below LEFT, BRAKE (hold it to reverse), RIGHT.
 
-**Dva typy hry – čím se zatáčí.** Přepíná se **jen na PC v hlavním menu** klávesou `T` – mezi *tlačítky* a *náklonem*; na telefonu se to nenastavuje, ovladač se jen přepne podle toho, co je zvolené. Při náklonu se telefon drží na šířku a naklání jako volant; pad se promění na čtyři velká tlačítka (FIRE 1 | FIRE 2 nahoře, DRIFT | BRAKE dole) a uprostřed je vodováha a tlačítko **SROVNAT** (zapamatuje si, jak telefon zrovna držíš – od téhle polohy se měří). Nic dalšího se nenastavuje: rozsah i smysl zatáčení jsou dané.
+**Two control types – how you steer.** It is switched **on the PC in the main menu only**, with the `T` key – between *buttons* and *tilt*; there is no setting for it on the phone, the controller just follows what is selected. With tilt you hold the phone in landscape and tilt it like a wheel; the pad turns into four big buttons (FIRE 1 | FIRE 2 on top, DRIFT | BRAKE below) and in the middle there is a spirit level and the **LEVEL** button (it remembers how you are holding the phone right now – everything is measured from that position). Nothing else is configurable: the range and the sense of the steering are fixed.
 
-Náklon čte `deviceorientation`: ±5° kolem nuly je klid, **±46° je plný rejd** (napevno, nenastavuje se), mezi tím mocninná křivka s jemným středem. Výstup hladí adaptivní filtr – v klidu hladí silně, při pohybu se otevře a skoro nezpožďuje – a posílá se zaokrouhlený na 0,01 rovnou z obsluhy senzoru, jen když se změní. Nula se nastaví při zapnutí a znovu na začátku každého závodu. Prohlížeče pouští senzory jen po povolení (na iPhonu je k tomu tlačítko ZAPNOUT NÁKLON v lobby) a **jen na HTTPS nebo localhostu** – když senzor do 1,8 s nic nepošle, ovladač se sám vrátí k tlačítkům a napíše proč.
+Tilt reads `deviceorientation`: ±5° around zero is the dead zone, **±46° is full lock** (fixed, not configurable), and in between a power curve with a gentle middle. The output is smoothed by an adaptive filter – it smooths hard at rest, opens up while moving and barely lags – and it is sent rounded to 0.01 straight from the sensor handler, only when it changes. The zero is set when it is switched on and again at the start of every race. Browsers only release the sensors after permission (on an iPhone there is the ENABLE TILT button in the lobby for that) and **only over HTTPS or on localhost** – when the sensor sends nothing within 1.8 s, the controller falls back to buttons by itself and says why.
 
-**Cheaty.** Hlavní vypínač je **jen na počítači** – v hlavním menu klávesou `C`. Na telefonu se nezapínají. Zapnuté cheaty dělají dvě věci:
+**Cheats.** The main switch is **on the computer only** – the `C` key in the main menu. They cannot be switched on from a phone. Cheats on do two things:
 
-1. **Vypínač motoru funguje na všech mapách**, ne jen na testovacím placu – `X` na klávesnici i tlačítko START/STOP uprostřed telefonu.
-2. **Nabídnou pomocné brzdy (BRAKE ASSIST)** – ty už si ale zapíná **každý hráč sám za sebe**, ne hlavní menu.
+1. **The engine switch works on every map**, not just on the test ground – `X` on the keyboard and the START/STOP button in the middle of the phone.
+2. **They offer the braking assist (BRAKE ASSIST)** – but that one is switched on by **every player for themselves**, not from the main menu.
 
-**Pomocné brzdy.** Volba každého hráče zvlášť a **ve výchozím stavu vypnuté**. Zapínají se **až za jízdy, přímo na jízdním ovladači** – v žádné nabídce na to volba není. Se zapnutými cheaty přibude na padu nahoře tlačítko **BRZDY VYP / ZAP**, ťuknutím se přepne a zapnuté svítí zeleně; kdo hraje na počítači, mačká `Y` (taky až v závodě). Auto to vezme okamžitě, i uprostřed zatáčky, takže si každý může asistenta zapnout a vypnout kdykoli během závodu – a jeden hráč s ním může jet, zatímco ostatní jedou načisto. Volba se drží do dalšího závodu; v lobby je pak u hráče vidět `· pomocné brzdy`, ale přepnout se tam nedá.
+**The braking assist.** It is each player's own choice and **off by default**. It is switched on **only on the move, right on the driving controller** – there is no setting for it in any menu. With cheats on, a **BRAKE ASSIST OFF / ON** button appears at the top of the pad; a tap toggles it and it glows green when on. On the computer you press `Y` (also only during a race). The car takes it immediately, even mid-corner, so anybody can switch the assist on and off whenever they like during a race – and one player can run with it while the others race clean. The choice carries over to the next race; in the lobby the player then shows `· braking assist`, but it cannot be toggled there.
 
-**Jak asistent přemýšlí.** Nejsou to „zapnuté brzdy“, ale tři vrstvy, z nichž vždy platí ta nejpřísnější:
+**How the assist thinks.** It is not "the brakes switched on" but three layers, of which the strictest always applies:
 
-1. **Zatáčka před autem.** Projde křivost trati přesně tak daleko, kolik je *skutečná* brzdná dráha z aktuální rychlosti (ne napevno daných pár desítek metrů), a pro každé místo spočítá, jak rychle se tam dá projet – z boční přilnavosti a z toho, jak ostře auto vůbec umí při té rychlosti zatočit. A počítá se s tím, že **trať je široká**: zatáčka jde projet po mírnějším oblouku, než má její osa, takže asistent nebrzdí na nitku uprostřed. Pak se ptá obráceně, než je zvykem: *kdybych od teď brzdil, jakou rychlostí tam dojedu?* Brzdná dráha zahrnuje i odpor vzduchu, takže sedí i v nitru, kde je auto o 70 % rychlejší.
-2. **Stačí pustit plyn?** Mírné zatáčky se vyřídí bez brzdy – asistent jen ubere plyn (nejvýš o 60 % a až když je zatáčka do 45 m). Brzdu vytáhne, až když samotné dojetí setrvačností nestačí. Tohle je rozdíl mezi „auto si kousek ubere“ a „auto mi brzdí pod rukama“.
-3. **„Tohle už nevytočím.“** Spočítá, jak ostrý oblouk by auto *teď* muselo opsat, aby se vrátilo na stopu, a porovná to s tím, na co při téhle rychlosti vůbec má volant. Když mu to chybí, brzdí podle velikosti schodku. Tahle vrstva vidí to, co křivost trati před autem nevidí: nájezd zevnitř ven, odhození po zásahu nebo po nárazu, rozjetý zadek. Díky ní může být první vrstva velkorysá – nechá hráče jet rychle a tvrdě se ozve, až když se to vážně nevejde.
+1. **The corner ahead.** It walks the curvature of the track exactly as far as the *real* braking distance from the current speed (not a fixed few dozen metres) and for every spot computes how fast it can be taken – from the lateral grip and from how sharply the car can turn at that speed at all. And it takes into account that **the track is wide**: a corner can be taken on a gentler arc than its axis has, so the assist does not brake for a thread down the middle. Then it asks the question backwards: *if I braked from now on, how fast would I arrive there?* The braking distance includes air drag, so it holds at the top end too, where the car is 70 % faster.
+2. **Is lifting off enough?** Gentle corners are handled without the brake – the assist only lifts off (by at most 60 %, and only when the corner is within 45 m). It reaches for the brake only when coasting alone is not enough. That is the difference between "the car takes a little off" and "the car is braking under my hands".
+3. **"I am not getting round this."** It computes how sharp an arc the car would have to describe *now* to get back to its line and compares it with what the steering has at this speed. When it comes up short, it brakes by the size of the gap. This layer sees what the curvature ahead cannot: entering from the inside out, being thrown off after a hit or a crash, a tail that has stepped out. Thanks to it the first layer can be generous – it lets the player run fast and speaks up firmly only when it genuinely will not fit.
 
-Výsledek se **hladí**: nasazuje rychle (9/s), pouští pozvolna (3,5/s), takže auto necukne a nepřepíná se pořád tam a zpět. Když asistent brzdí, **rozsvítí se brzdová světla** a na telefonu se tlačítko BRZDY rozzáří – je vidět, že ubírá auto, ne hráč. **Do driftu nemluví** (podržený DRIFT je úmysl), **po zásahu EMP se vypne** (rušení je zbraň, od té nemá co zachraňovat) a na volné ploše nedělá nic.
+The result is **smoothed**: it comes on quickly (9/s) and releases gently (3.5/s), so the car does not snatch and it does not keep flicking on and off. When the assist brakes, **the brake lights come on** and the BRAKE button on the phone lights up – you can see that the car is doing it, not the player. It **has no say in a drift** (holding DRIFT is intentional), it **switches off after an EMP hit** (jamming is a weapon, it has nothing to save you from there) and it does nothing on the open ground.
 
-Změřeno přes všechny okruhy a všechny typy aut na autě, které drží plyn na podlaze a vůbec nebrzdí (3 kola, průměr):
+Measured across every circuit and every car type on a car that keeps the throttle flat and never brakes (3 laps, average):
 
-| řidič | nárazů do mantinelu | síla nárazů | 3 kola |
+| driver | guardrail impacts | impact force | 3 laps |
 | --- | --- | --- | --- |
-| bez asistenta | 1258 | 20151 | 81,9 s |
-| se starým asistentem | 480 | 5212 | 84,5 s |
-| **s novým asistentem** | **0** | **0** | **89,6 s** |
-| AI řídící se sama (pro srovnání) | 41 | 275 | 88,4 s |
+| no assist | 1258 | 20151 | 81.9 s |
+| with the old assist | 480 | 5212 | 84.5 s |
+| **with the new assist** | **0** | **0** | **89.6 s** |
+| the AI driving itself (for comparison) | 41 | 275 | 88.4 s |
 
-A to samé se **slušným řidičem** (volant řídí AI, plyn pořád na podlaze) – tam je rozdíl nejvíc vidět:
+And the same thing with a **decent driver** (the AI steers, the throttle still flat) – that is where the difference shows most:
 
-| | nárazů | 3 kola |
+| | impacts | 3 laps |
 | --- | --- | --- |
-| se starým asistentem | 330 | 82,4 s |
-| **s novým asistentem** | **0** | **85,9 s** |
+| with the old assist | 330 | 82.4 s |
+| **with the new assist** | **0** | **85.9 s** |
 
-Čili: kdo umí držet stopu, projede s asistentem celý závod **bez jediného doteku svodidel** a je přitom **rychlejší než AI**, která si rychlost hlídá sama (85,9 s vs. 88,4 s). Kdo stopu neumí, přijde o pár sekund, ale místo 1258 nárazů má nulu. Asistent nejezdí za hráče – jen mu nedovolí nalétnout do zatáčky rychlostí, ze které se nedá ubrzdit.
+So: whoever can hold a line gets through a whole race with the assist **without touching the guardrails once** and is **faster than the AI**, which looks after its own speed (85.9 s vs 88.4 s). Whoever cannot hold a line loses a few seconds, but instead of 1258 impacts has none. The assist does not drive for you – it just will not let you fly into a corner at a speed you cannot stop from.
 
-**Klávesnice:**
+**Keyboard:**
 
-| Klávesa | Akce |
+| Key | Action |
 | --- | --- |
-| A D / šipky vlevo, vpravo | zatáčení |
-| S / šipka dolů | brzda, zpátečka |
-| Q (nebo MEZERNÍK) | FIRE 1 – vybraná zbraň (u PRISM držením nabíjíš a puštěním vystřelíš, PULSE se nabíjí sám a ťuknutím ho odpálíš) |
-| W (nebo SHIFT) | drift |
-| E (nebo F) | sekundární zbraň (raketa / mina / míčky / hák / oprava / nitro / štít / zábrana) |
-| X | vypnout/nastartovat motor (testovací plac; se zapnutými cheaty všude) |
-| Y | pomocné brzdy zap/vyp (jen se zapnutými cheaty, vlastní volba, i za jízdy) |
-| ESC | ukončit závod |
+| A D / left, right arrows | steering |
+| S / down arrow | brake, reverse |
+| Q (or SPACE) | FIRE 1 – the chosen weapon (with PRISM you hold to charge and release to fire, PULSE charges itself and a tap lets it go) |
+| W (or SHIFT) | drift |
+| E (or F) | the secondary weapon (rocket / mine / balls / hook / repair / nitro / shield / blocker) |
+| X | switch the engine off/on (the test ground; with cheats on, everywhere) |
+| Y | braking assist on/off (with cheats on only, your own choice, even on the move) |
+| ESC | end the race |
 
-V lobby navíc: `L` kola, `B` počet AI, `O` obtížnost, `T` typ hry (tlačítka / náklon), `C` cheaty, `Y` pomocné brzdy, `N` síťovka v QR kódu.
+In the lobby there is also: `L` laps, `B` the number of AI, `O` difficulty, `T` the control type (buttons / tilt), `C` cheats, `Y` the braking assist, `N` the network card in the QR code.
 
-Levá ruka tak drží celé ovládání na **Q W A S D** – palec má volný mezerník jako druhou možnost pro střelbu.
+That keeps the whole of the controls under the left hand on **Q W A S D** – the thumb has SPACE free as the alternative for firing.
 
-**V lobby (klávesnice na PC):** `N` přezdívka · `L` počet kol · `B` počet AI soupeřů · `O` obtížnost AI · `G` kvalita grafiky · `M` zvuk
+**In the lobby (keyboard on the PC):** `N` nickname · `L` the number of laps · `B` the number of AI rivals · `O` AI difficulty · `G` graphics quality · `M` sound
 
-Počet AI soupeřů jde nastavit od 0 (pak jedou jen připojení hráči) až po tolik, kolik se jich vejde vedle hráčů do osmi aut – na telefonu prvního hráče tlačítky − / + u **SOUPEŘI (AI)**, na PC klávesou `B`. Když se připojí další hráč a místo už není, počet AI se sám sníží.
+The number of AI rivals can be set from 0 (then only the connected players race) up to as many as fit next to the players within eight cars – with the − / + buttons next to **RIVALS (AI)** on the first player's phone, or the `B` key on the PC. When another player joins and there is no room left, the number of AI drops by itself.
 
 ### Test Strip
 
-Poslední trať v nabídce je **testovací plac**: ovál se dvěma kilometrovými rovinkami, 64 m širokou vozovkou a osmi pruhy (3,8 km na kolo). Je tam schválně skoro pořád rovně, takže auta jedou plným plynem vedle sebe a hlavně se střílí – hodí se na zkoušení aut, zbraní a přestřelek bez zatáček. V testovací simulaci na ní padne čtyřikrát víc ran a aut než na normální trati.
+The last track in the menu is the **test ground**: an oval with two kilometre-long straights, a 64 m wide roadway and eight lanes (3.8 km a lap). It is deliberately almost always straight, so the cars run flat out side by side and mostly shoot – handy for trying out cars, weapons and shootouts without corners. In the test simulation four times as many shots and wrecks happen on it as on a normal track.
 
-Šířka a pruhy jsou obyčejná data (`width`, `lanes` v `game/content/tracks.ts`), takže stejným způsobem jde přidat jakkoli široká trať – čáry mezi pruhy se dokreslí samy.
+The width and the lanes are ordinary data (`width`, `lanes` in `game/content/tracks.ts`), so a track of any width can be added the same way – the lines between the lanes are drawn in by themselves.
 
-### Ghost Runway a převýšení
+### Ghost Runway and elevation
 
-**Ghost Runway** je noční opuštěné letiště. Start leží na vyvýšené příjezdové cestě k terminálu (10 m), trať vjede do parkovacího domu a stoupá v něm po patrech: první patro (10 m) dlouhá rovinka na jednu stranu, **180° otočka** uvnitř budovy, druhé patro (16 m) dlouhá rovinka zpátky, druhá **180° otočka** a třetí patro (22 m) k výjezdu. Z něj trať sjede na rozjezdovou rampu a **seskočí z budovy** — auto se odlepí od vozovky, letí vzduchem a dopadne na apron. Pak už následuje dlouhá runway na jihu a po západní straně pozvolný výjezd zpět k terminálu.
+**Ghost Runway** is an abandoned airport at night. The start lies on the raised approach road to the terminal (10 m), the track enters a parking garage and climbs it floor by floor: floor one (10 m) a long straight one way, a **180° hairpin** inside the building, floor two (16 m) a long straight back, a second **180° hairpin** and floor three (22 m) to the exit. From there the track runs onto a launch ramp and **drops out of the building** — the car lifts off the roadway, flies through the air and lands on the apron. Then comes the long runway in the south and a gentle climb back to the terminal along the western side.
 
-Patra jsou od sebe **6 m**, takže je v hale vysoký strop (5,2 m světlé výšky) a je vidět přes celé podlaží. Garáž je proto otevřená: mezi patry nejsou plné zdi, ale jen nízké atiky, takže z každé rovinky vidíš do noci i na ostatní auta. Ve stropě visí zářivky a vysoko položené potrubí, na podlaze jsou velké bílé šipky a po stranách drah **bílá stání se zaparkovanými auty**; sloupy stojí na hranách stání, aby v hale zůstal volný průhled. Zdi s tvárnicemi a žlutým pruhem u země zůstávají jen v šachtách obou otoček, kde sahají až do stropu (u druhé i nad střechu), takže rampa opravdu vede vnitřkem budovy a ne jen po střeše. Na střeše stojí klimatizace, komínky, přístřešek schodiště a červená světla v rozích; hrana seskokové rampy je šrafovaná a osvětlená, aby bylo z dálky vidět, kde trať končí.
+The floors are **6 m** apart, so the hall has a high ceiling (5.2 m of clearance) and you can see across the whole level. That is why the garage is open: between the floors there are no solid walls, only low parapets, so from every straight you can see out into the night and at the other cars. Strip lights and high pipework hang from the ceiling, there are big white arrows on the floor and **white bays with parked cars** along the sides of the lanes; the columns stand on the edges of the bays so the hall stays open to see through. Block walls with a yellow stripe at floor level remain only in the shafts of the two hairpins, where they reach the ceiling (on the second one above the roof), so the ramp really does run inside the building and not just over the roof. On the roof there is air conditioning, vent stacks, a stairwell housing and red lights at the corners; the lip of the drop ramp is hatched and lit, so you can see from afar where the track ends.
 
-Okolí má vlastní letištní siluetu, aby se Ghost Runway nepletla s Neon City: místo výškových budov stojí u obzoru široké nízké terminály a hangáry, na severu je vzdálená runway s bílými světly a zeleným/červeným prahem, na východě modrá taxi dráha, dál maják s červeným výstražným světlem a dvě letadla na přiblížení s pozičními světly. Celá noc je laděná do modrozelené.
+The surroundings have their own airport silhouette, so that Ghost Runway is not confused with Neon City: instead of tall buildings there are wide low terminals and hangars on the horizon, a distant runway with white lights and a green/red threshold to the north, a blue taxiway to the east, and beyond them a beacon with a red warning light and two aircraft on approach with their navigation lights. The whole night is tuned to blue-green.
 
-Převýšení je opět čistě data: v definici trati je pole `elevation` se stejně dlouhým seznamem výšek, jako má `points`. Když chybí, je trať rovná. Výška se mezi body vyhladí stejnou Catmull-Rom křivkou jako půdorys, takže rampy nemají zlomy; vozovka, svodidla, pilíře, kamery, střely, miny i efekty si výšku berou z trati. Do kopce auto ztrácí, z kopce se rozjíždí a na hraně můstku se odlepí – o délce letu rozhoduje sklon, po kterém na hranu vyjelo. Po dopadu se zvedne prach a zatřese kamerou. Geometrii všech tratí (délku, výšky, sklony a nejmenší vzdálenost protisměrných úseků) vypíše `npm run check:tracks`.
+The elevation is again pure data: the track definition has an `elevation` array with a list of heights the same length as `points`. When it is missing, the track is flat. Between the points the height is smoothed by the same Catmull-Rom curve as the plan, so ramps have no kinks; the roadway, the guardrails, the piers, the cameras, the projectiles, the mines and the effects all take their height from the track. Uphill the car loses, downhill it picks up and on the lip of a ramp it lifts off – the length of the flight is decided by the slope it came onto the lip with. After landing, dust rises and the camera shakes. The geometry of all the tracks (length, heights, slopes and the smallest distance between opposing sections) is printed by `npm run check:tracks`.
 
-### Cinder Bay – terén místo vozovky
+### Cinder Bay – terrain instead of a roadway
 
-**Cinder Bay** je sopečný ostrov a je to první trať, kde většinu zážitku dělá krajina, ne asfalt. Výšky trati nejsou psané ručně: počítají se z terénu, takže silnice leží na svahu, a ne na náspu. Dvě části trati vozovku nemají vůbec.
+**Cinder Bay** is a volcanic island and it is the first track where most of the experience comes from the landscape, not the asphalt. The track heights are not written by hand: they are computed from the terrain, so the road lies on the hillside and not on an embankment. Two parts of the track have no roadway at all.
 
-| Úsek | Co tě tam čeká |
+| Section | What is waiting for you |
 |---|---|
-| Pláž (120–660 m) | Žádný asfalt, 70 m široký pás písku. Vlevo příboj, vpravo duny. V písku stojí balvany, sudy a vytažené loďky, na mělčině dřevěné vlnolamy. |
-| Rybářská vesnice | Úzká ulice mezi domky na kůlech, nad hlavou girlandy světel. |
-| Džungle | Stoupání hustým porostem kolem chrámových ruin a vodopádu. |
-| Okraj kaldery (77–95 m) | Jízda po hraně, lávové jezero asi 35 m pod tebou. Sem padají sopečné pumy. |
-| Lávové pole (1960–2215 m) | Zase bez svodidel: vychladlá černá láva, žhnoucí praskliny, val a za ním **rokle plná lávy**, kterou musíš přeletět. |
-| Přístav a jižní pláž | Molo s jeřábem a kontejnery, zátoka s loděmi, vrak lodi v příboji a návrat na start. |
+| Beach (120–660 m) | No asphalt, a 70 m wide strip of sand. Surf on the left, dunes on the right. There are boulders, barrels and beached boats in the sand, and wooden groynes in the shallows. |
+| Fishing village | A narrow street between houses on stilts, garlands of lights overhead. |
+| Jungle | A climb through dense growth past temple ruins and a waterfall. |
+| Caldera rim (77–95 m) | A run along the edge with the lava lake some 35 m below you. This is where the volcanic bombs land. |
+| Lava field (1960–2215 m) | No guardrails again: cooled black lava, glowing cracks, a ridge and behind it a **gorge full of lava** you have to fly over. |
+| Harbour and the southern beach | A pier with a crane and containers, a bay with boats, a shipwreck in the surf and back to the start. |
 
-**Povrchy.** Auto ví, po čem jede, a podle toho se chová (`game/terrain.ts`):
+**Surfaces.** The car knows what it is driving on and behaves accordingly (`game/terrain.ts`):
 
-| Povrch | Přilnavost | Nejvyšší rychlost | Valivý odpor |
+| Surface | Grip | Top speed | Rolling resistance |
 |---|---|---|---|
-| asfalt | 100 % | 100 % | – |
-| mokrý písek u vody | 88 % | 82 % | střední |
-| písek | 62 % | 74 % | velký |
-| vychladlá láva | 82 % | 90 % | malý, ale hrbolatá |
-| tráva | 56 % | 64 % | velký |
-| moře / láva | jízda na pár vteřin, pak je po autě | | |
+| asphalt | 100 % | 100 % | – |
+| wet sand by the water | 88 % | 82 % | medium |
+| sand | 62 % | 74 % | high |
+| cooled lava | 82 % | 90 % | low, but bumpy |
+| grass | 56 % | 64 % | high |
+| sea / lava | a few seconds of driving, then the car is gone | | |
 
-Z toho plyne hlavní rozhodnutí na pláži: **u vody je písek udusaný a jede se po něm skoro o desetinu rychleji** než po sypkém uprostřed. Kdo si troufne blíž k příboji, získá – kdo to přežene, skončí v moři. AI jezdí opatrněji a drží se dál od vody, takže tahle stopa je výhoda pro člověka.
+From that follows the main decision on the beach: **by the water the sand is packed and you go almost a tenth faster** than on the loose sand in the middle. Whoever dares closer to the surf gains – whoever overdoes it ends up in the sea. The AI drives more carefully and keeps further from the water, so that line is an advantage for a human.
 
-**Pevné překážky.** Balvany, keře, sudy a bedny ve volných úsecích nejsou kulisa: jsou v jednom seznamu, ze kterého se staví modely i fyzika. Do balvanu se auto odrazí a přijde o život, keřem jen prorazí a ztratí rychlost.
+**Solid obstacles.** The boulders, bushes, barrels and crates in the open sections are not scenery: they are in one list that both the models and the physics are built from. A car bounces off a boulder and loses health, a bush it only breaks through, losing speed.
 
-**Sopka.** Zhruba každých 38 s se sopka probudí a asi 13 s hází kameny na úsek od džungle po lávové pole. Každá puma se nejdřív ohlásí **žhnoucím kroužkem na zemi** – čím blíž je dopad, tím rychleji bliká a tím menší je. Dopad ubere život a odhodí auto.
+**The volcano.** Roughly every 38 s the volcano wakes up and spends about 13 s throwing rocks at the stretch from the jungle to the lava field. Every bomb announces itself first with a **glowing ring on the ground** – the closer the impact, the faster it blinks and the smaller it is. An impact takes health and throws the car.
 
-**Jak si přidat vlastní terén.** Výšky trati se po každé změně krajiny přepočítají příkazem `npm run gen:elev` (výpis se zkopíruje do pole `elevation`). Terén sám je čistá matematika v `game/content/terrains.ts`: funkce výšky, funkce povrchu, barva vrcholů a generátor překážek. Trať na něj ukáže klíčem `terrain`, volné úseky vypíše v `wild` a sopku zapne v `hazard`. Vykreslování (`render/terrain.ts`) i simulace čtou stejné výškové pole, takže se obraz a fyzika nemůžou rozejít.
+**Adding your own terrain.** After every change to the landscape the track heights are recomputed with `npm run gen:elev` (the output is copied into the `elevation` array). The terrain itself is pure maths in `game/content/terrains.ts`: a height function, a surface function, the vertex colour and an obstacle generator. The track points to it with the `terrain` key, lists the open sections in `wild` and switches the volcano on in `hazard`. The renderer (`render/terrain.ts`) and the simulation read the same height field, so the picture and the physics cannot part company.
 
-### Primární zbraně (FIRE 1)
+### Primary weapons (FIRE 1)
 
-Po výběru auta přijde **výběr zbraně** – na telefonu mřížka s náhledy, na obrazovce model zbraně a její ukazatele. Zbraň si vybírá každý hráč zvlášť, boti ji dostanou na střídačku.
+After the car picker comes the **weapon picker** – a grid with previews on the phone, the weapon model and its stat bars on the screen. Every player picks their own weapon, bots get theirs in rotation.
 
-| Zbraň | Jak střílí | Čísla |
+| Weapon | How it fires | Numbers |
 | --- | --- | --- |
-| **VULCAN** | rotační minigun, při střelbě se mu točí hlavně, dobře si doměřuje cíl | 1,7 dmg / ránu, 20 ran za sekundu (≈ 34 dmg/s) |
-| **BREAKER** | pomalý těžký kulomet, slabší doměřování, velké rány | 13 dmg / ránu, 2,5 rány za sekundu (≈ 32 dmg/s) |
-| **PRISM** | **dva lasery na dveřích**, nabíjí se držením FIRE 1 | 110 dmg za zásah, dosah 58 m, nabíjení až 5 s |
-| **PULSE** | **EMP vysílač na kapotě**, pustí kruhovou vlnu kolem sebe | 15% šance na roztrhání, jinak 22 dmg + 1,5 s zbláznilého volantu, okruh 42 m, nabíjení 5 s |
+| **VULCAN** | a rotary minigun, its barrels spin while firing, it leads its target well | 1.7 dmg / round, 20 rounds a second (≈ 34 dmg/s) |
+| **BREAKER** | a slow heavy machine gun, weaker leading, big hits | 13 dmg / round, 2.5 rounds a second (≈ 32 dmg/s) |
+| **PRISM** | **two lasers on the doors**, charged by holding FIRE 1 | 110 dmg per hit, range 58 m, up to 5 s of charging |
+| **PULSE** | **an EMP transmitter on the bonnet**, releases a ring wave around itself | a 15 % chance of tearing a car apart, otherwise 22 dmg + 1.5 s of scrambled steering, a 42 m ring, 5 s of charging |
 
-PRISM je **boční zbraň**: dvě laserová děla přišroubovaná zvenku na dveřích, vidět přímo na autě (`mount: 'side'`, `twin: true`). **Držením FIRE 1 se nabíjí, puštěním vystřelí** a paprsky pak svítí **stejně dlouho, jak dlouho se nabíjelo** – nejvýš 5 sekund (`BEAM_MAX` v `game/guns.ts`). Pálí obě děla naráz, každé rovně dopředu ze svého ústí; paprsek se zastaví o první auto v cestě a ubírá mu život po celou dobu, co na něm drží, takže se jím dá po soupeři "přejíždět".
+PRISM is a **side weapon**: two laser cannons bolted onto the outside of the doors, visible on the car itself (`mount: 'side'`, `twin: true`). **Holding FIRE 1 charges it, releasing fires it** and the beams then burn **for as long as it was charged** – at most 5 seconds (`BEAM_MAX` in `game/guns.ts`). Both cannons fire at once, each straight ahead out of its own muzzle; the beam stops at the first car in its path and takes health for as long as it holds on it, so you can "sweep" it across a rival.
 
-Zásah je **jednorázová rána za 110 hp, ne ubírání po kapkách** – stačí po soupeři paprskem řeznout a schytá to celé. Běžná auta (70–100 hp) to tedy sejme na jeden zásah, těžká (BRUTE 120, TRAILBLAZER 130, TITAN 170, HAULER 200) jednu ránu přežijí a padnou druhou. Dokud paprsek na autě drží, další rána přijde až za `rehit` (0,7 s), a počítá se za auto, ne za paprsek – obě děla dohromady tedy nenapočítají dvojnásobek. Bot střílející do hráče dává jako u ostatních zbraní 55 %, takže hráč první ránu přežije.
+A hit is a **single 110 hp blow, not damage dripping away** – one swipe of the beam across a rival and they take all of it. Ordinary cars (70–100 hp) therefore go down to one hit, heavy ones (BRUTE 120, TRAILBLAZER 130, TITAN 170, HAULER 200) survive one and fall to the second. While the beam holds on a car, the next blow comes only after `rehit` (0.7 s), and it is counted per car, not per beam – so both cannons together do not add up to double. A bot shooting at a player does 55 % as with the other weapons, so the player survives the first hit.
 
-Dosah paprsku je **58 m** – kratší než u kulometů (95 a 110 m). Není to libovolné číslo: měřením všech zásahů paprskem vyšlo, že 59 % jich padne do 20 m, 90 % do 56 m a dál než 75 m netrefí paprsek nikdy (nemá žádné doměřování, letí přesně tam, kam míří nos auta). PRISM se tedy musí dostat soupeři na dostřel, kde je sám zranitelný.
+The beam's range is **58 m** – shorter than the machine guns (95 and 110 m). That is not an arbitrary number: measuring every beam hit showed that 59 % of them land within 20 m, 90 % within 56 m and beyond 75 m a beam never hits at all (it has no leading, it goes exactly where the car's nose points). So PRISM has to get within reach of a rival, where it is vulnerable itself.
 
-Čočky děl se během nabíjení postupně rozsvěcují, takže je na autě poznat, že se někdo chystá pálit; ukazatel nabití je i v HUD a na tlačítku FIRE 1 na telefonu.
+The cannon lenses light up gradually while charging, so you can tell on the car that somebody is about to fire; the charge gauge is in the HUD and on the FIRE 1 button on the phone too.
 
-**Zbraň je vlastnost hráče, ne auta** – každé auto může nosit kteroukoli zbraň a model se mu podle toho změní: kulomety sedí na kapotě, laserová děla na dveřích (a velikost děl se přizpůsobí autu, takže formule nemá na boku kanón z náklaďáku). Stejná dvojice děl je i modelem zbraně v nabídce, takže v menu vidíš přesně to, co ti pak bude koukat ze dveří.
+**The weapon is a property of the player, not of the car** – every car can carry any weapon and its model changes accordingly: machine guns sit on the bonnet, laser cannons on the doors (and the size of the cannons adapts to the car, so a formula car does not have a truck's cannon on its flank). The same pair of cannons is also the weapon's model in the menu, so in the menu you see exactly what will be sticking out of your doors.
 
-**Doměřování u kulometů:** zbraň si najde cíl v kuželu před autem (`cone`) a natočí hlaveň na místo, kam auto doletí – ale jen částí opravy (`aim`) a nejvýš o `aimMax`. Střely samotné pak letí rovně. Všechno jsou to čísla v `game/content/guns.ts`, takže se dá doměřování komukoli přitvrdit i vypnout (`aim: 0`).
+**Leading on the machine guns:** the weapon finds a target in a cone ahead of the car (`cone`) and turns the barrel to where the car will arrive – but only by part of the correction (`aim`) and by at most `aimMax`. The rounds themselves then fly straight. These are all numbers in `game/content/guns.ts`, so the leading can be made harsher for anybody or switched off (`aim: 0`).
 
-Bedny: zelená opravuje, červená doplňuje munici do FIRE 2 (rakety i miny – podle toho, s čím hráč jede) a **modrá na 5 sekund zrychlí auto 1,7×** (konstanty `BOOST_TIME` a `BOOST_SPEED` v `sim.ts`). Nitro na tlačítko ve hře není.
+Crates: the green one repairs, the red one refills FIRE 2 ammo (rockets or mines – whatever the player is running) and **the blue one speeds the car up 1.7× for 5 seconds** (the `BOOST_TIME` and `BOOST_SPEED` constants in `sim.ts`). There is no nitro on a button in the game.
 
-### PULSE – EMP vlna
+### PULSE – the EMP wave
 
-PULSE je jediná primární zbraň, která nemíří a nenabíjí se ručně:
+PULSE is the only primary weapon that does not aim and is not charged by hand:
 
-1. **Vysílač se dobíjí sám** od startu závodu a pořád dokola – hráč pro to nemusí nic dělat. Jádro na kapotě přitom postupně svítí a v HUD se plní pruh.
-2. Po **5 sekundách** je plno: jádro začne pulzovat, ozve se pípnutí a **ťuknutí na FIRE 1** pustí vlnu. Hned po výstřelu se zase začne dobíjet.
+1. **The transmitter charges itself** from the start of the race, over and over – the player has to do nothing for it. The core on the bonnet lights up gradually and a bar fills in the HUD.
+2. After **5 seconds** it is full: the core starts pulsing, a beep sounds and **a tap on FIRE 1** lets the wave go. Right after firing it starts charging again.
 
-Vlna se rozjede z auta do kruhu a za 0,55 s se roztáhne na **42 metrů**. Každé zasažené auto má **15% šanci, že ho vlna rovnou roztrhá**. Původně to bylo 40 %, jenže měření (6 aut se stejnou zbraní, všechny okruhy, 4 seedy) ukázalo, že s tím vlna ničila 13,6 aut za minutu – skoro jako PRISM (15,3), a to se nemusí mířit ani nabíjet. S 15 % je to 9,6/min, tedy kousek nad BREAKERem (7,7). I úplně bez téhle šance je zbraň použitelná (6,9/min), protože 22 dmg v kruhu a zblázněný volant bolí samy o sobě. Kdo přežije, schytá 22 dmg a na **1,5 sekundy se mu zblázní volant**: dostane **tři náhodné šipky po půl sekundě**, takže to může být doleva-doprava-doprava, doprava-doprava-doprava nebo jakákoli jiná kombinace. Po dobu rušení auto neposlouchá hráče ani bota a jede si, kam ho šipky zrovna pošlou. Vlna každého zasáhne jen jednou a svého střelce mine.
+The wave races out from the car in a ring and in 0.55 s expands to **42 metres**. Every car hit has a **15 % chance of being torn apart outright**. It used to be 40 %, but measurements (6 cars with the same weapon, all circuits, 4 seeds) showed that at that rate the wave destroyed 13.6 cars a minute – almost as many as PRISM (15.3), and without any aiming or charging. At 15 % it is 9.6/min, a little above BREAKER (7.7). Even with no such chance at all the weapon is usable (6.9/min), because 22 dmg in a ring and scrambled steering hurt by themselves. Whoever survives takes 22 dmg and gets **1.5 seconds of scrambled steering**: **three random arrows of half a second each**, so it can be left-right-right, right-right-right or any other combination. While jammed, the car listens to neither the player nor the bot and goes wherever the arrows send it. The wave hits everyone only once and misses the car that fired it.
 
-Je to tím pádem nejsilnější zbraň ve hře: jedna vlna může v hustém poli sebrat dvě tři auta naráz a nedá se jí uhnout. Cenou je nabíjení – pět sekund, během kterých se nedá dělat nic než jezdit a doufat, že se někdo připlete do dosahu.
+That makes it the strongest weapon in the game: in a tight field one wave can take two or three cars at once and there is no dodging it. The price is the charging – five seconds during which there is nothing to do but drive and hope somebody wanders into range.
 
-Animace je schválně laciná: dva tenké prstence (jeden po zemi, druhý ve výšce aut), které se rozjíždějí ven a cestou blednou. Koule ani průhledná stěna by při aditivním míchání vybílily půl obrazovky, protože kamera bývá vlně přímo v cestě – dva prstence stojí dvě vykreslení a jsou čitelnější.
+The animation is deliberately cheap: two thin rings (one along the ground, the other at car height) that race outwards and fade along the way. A sphere or a transparent wall would wash out half the screen with additive blending, because the camera is often right in the wave's way – two rings cost two draw calls and read better.
 
-### Sekundární zbraně (FIRE 2)
+### Secondary weapons (FIRE 2)
 
-Hned po výběru primární zbraně přijde **výběr sekundární zbraně** – stejná obrazovka, jen jiný katalog. Vybírá si ji každý hráč zvlášť, boti ji dostanou na střídačku.
+Right after the primary weapon comes the **secondary weapon picker** – the same screen, only a different catalogue. Every player picks their own, bots get theirs in rotation.
 
-Každá sekundárka má **vlastní barvu**, aby se v HUD i na trati poznaly od sebe na první pohled: rakety jsou **žluté** (olivový trup se žlutými kroužky a černou špičkou), miny **červené** (černé tělo s červeným světýlkem), míčky **bílé** (červeno-bílá koule), hák **modrý** (ocelová hlavice, modrý naviják), štít **světle modrý** (kopule nad projektorem) a zábrana **fialová** (dva sloupky a mezi nimi mříž z energie). Barva se bere z `color` v `content/secondaries.ts` a používá ji ikonka v HUD i model v nabídce.
+Every secondary has **its own colour**, so they can be told apart at a glance in the HUD and on the track: the rockets are **yellow** (an olive body with yellow rings and a black tip), the mines **red** (a black body with a red light), the balls **white** (a red-and-white sphere), the hook **blue** (a steel head, a blue winch), the shield **light blue** (a dome above a projector) and the blocker **purple** (two posts with a grid of energy between them). The colour comes from `color` in `content/secondaries.ts` and is used by the HUD icon and by the menu model.
 
-| Zbraň | Jak funguje | Zásobník |
+| Weapon | How it works | Magazine |
 | --- | --- | --- |
-| **RAKETY** | naváděná raketa dopředu, 58 dmg v poloměru 8,5 m | 2 kusy, bedna přidá 3 (strop 6) |
-| **MINY** | pustí minu za auto; kdo na ni najede, schytá 46 dmg v poloměru 6,5 m | 20 kusů, bedna přidá 6 (strop 20) |
-| **MÍČKY** | vysype za auto osm malých červeno-bílých míčků, které se rozletí a rozkutálí; jeden dá 9 dmg (pětinu miny) v poloměru 2,2 m | 15 dávek po osmi, bedna přidá 4 (strop 15) |
-| **HÁK** | vystřelí lano na 95 m s předstihem na cíl; co zahákne, k tomu tě přitáhne. Sám neubližuje | 4 výstřely, bedna přidá 2 (strop 6) |
-| **OPRAVA** | spraví 45 % plechu rovnou za jízdy. Na nikoho nestřílí | 2 kusy, bedna přidá 1 (strop 3), nabíjí se 7 s |
-| **NITRO** | nakopne auto na 3 s, kdykoli si řekneš | 3 kusy, bedna přidá 2 (strop 5), nabíjí se 4,5 s |
-| **ŠTÍT** | na 4 s obalí auto silovým polem, které spolkne každý zásah. Na nikoho nestřílí | 2 kusy, bedna přidá 1 (strop 3), nabíjí se 9 s |
-| **ZÁBRANA** | na 5 s postaví za auto energetickou stěnu napříč tratí – kdo je za ní, ten nepředjede | 2 kusy, bedna přidá 1 (strop 3), nabíjí se 10 s |
+| **ROCKETS** | a homing rocket straight ahead, 58 dmg within 8.5 m | 2 rounds, a crate adds 3 (cap 6) |
+| **MINES** | drops a mine behind the car; whoever drives over it takes 46 dmg within 6.5 m | 20 rounds, a crate adds 6 (cap 20) |
+| **BALLS** | scatters eight small red-and-white balls behind the car that fly out and roll; one does 9 dmg (a fifth of a mine) within 2.2 m | 15 volleys of eight, a crate adds 4 (cap 15) |
+| **HOOK** | fires a rope out to 95 m with a lead on the target; whatever it catches, it reels you in to. It does no harm itself | 4 shots, a crate adds 2 (cap 6) |
+| **REPAIR** | patches 45 % of the bodywork on the move. It shoots at nobody | 2 uses, a crate adds 1 (cap 3), 7 s to recharge |
+| **NITRO** | kicks the car for 3 s, whenever you feel like it | 3 uses, a crate adds 2 (cap 5), 4.5 s to recharge |
+| **SHIELD** | wraps the car in a force field for 4 s that swallows every hit. It shoots at nobody | 2 uses, a crate adds 1 (cap 3), 9 s to recharge |
+| **BLOCKER** | raises an energy wall across the track behind the car for 5 s – whoever is behind it does not get past | 2 uses, a crate adds 1 (cap 3), 10 s to recharge |
 
-Mina se pustí kousek za zadní nárazník a **0,8 s se natahuje** – kdo ji položil, na ni může v klidu najet a **nikdy mu nevybouchne pod koly**. Natažená pak bouchne každému cizímu autu, které se dostane blíž než 2,2 m od jejího středu. Leží 30 sekund a pak sama zmizí, takže se trať nezanese. Výbuch (vlastní i cizí) **zapálí ostatní miny v dosahu**, takže položená hromádka odpálí celá za sebou. Prodleva mezi položeními je 0,22 s, dají se tedy sypat za sebou jako korálky – a protože je jich 20, dá se nimi zaminovat celá zatáčka.
+A mine is dropped just behind the rear bumper and **arms for 0.8 s** – whoever laid it can drive over it in peace and **it never goes off under their own wheels**. Once armed it goes off for any other car that gets closer than 2.2 m to its centre. It lies there for 30 seconds and then disappears by itself, so the track does not silt up. A blast (your own or somebody else's) **sets off the other mines in range**, so a laid heap goes off one after another. The delay between drops is 0.22 s, so they can be poured out like beads – and because there are 20 of them, a whole corner can be mined.
 
-Model miny je stejný v nabídce i na trati: **černý** šestiúhelníkový talíř se šedým víkem a červeným světýlkem uprostřed, které **podle stavu bliká jinak** – nenatažená jen doutná, natažená zvolna pulzuje, zapálená svítí naplno. Na trati se kreslí instancovaně (jedno vykreslení na materiál, ať jich leží kolik chce); min a míčků dohromady nikdy neleží víc než 420 (`MAX_DROPS` v `sim.ts`).
+The mine model is the same in the menu and on the track: a **black** hexagonal plate with a grey lid and a red light in the middle that **blinks differently by state** – unarmed it only smoulders, armed it pulses slowly, triggered it blinks at full. On the track it is drawn instanced (one draw call per material, however many lie there); mines and balls together never exceed 420 (`MAX_DROPS` in `sim.ts`).
 
-**Míčky** jedou stejným kódem jako miny (oboje je v simulaci `Drop`), jen mají navíc fyziku: při vysypání dostane každý z osmi míčků náhodnou rychlost do vějíře dozadu, kus rychlosti auta a trochu nahoru, pak se odráží od země (tíha 20 m/s², odraz 42 %) a brzdí kutálením, dokud ho tření nezastaví – obvykle do tří sekund, s rozptylem kolem 4–5 metrů. Kutálení se počítá v simulaci (`roll`, `yaw`), takže míčky i na obrazovce poctivě rotují ve směru, kterým letí. Jsou červeno-bílé zhruba půl na půl (červená čepička nahoře i dole, široký pruh kolem rovníku), aby byly na asfaltu vidět z každé strany. Natahují se 0,5 s, leží 22 s a spustí se na 1,2 m.
+**The balls** run on the same code as mines (both are a `Drop` in the simulation), they only have extra physics: when scattered, each of the eight balls gets a random velocity in a fan to the rear, some of the car's speed and a little upwards, then it bounces off the ground (gravity 20 m/s², bounce 42 %) and slows by rolling until friction stops it – usually within three seconds, spread over 4–5 metres. The rolling is computed in the simulation (`roll`, `yaw`), so on screen the balls honestly rotate in the direction they are flying. They are roughly half red and half white (a red cap on top and bottom, a wide band around the equator), so they can be seen on the asphalt from any side. They arm in 0.5 s, lie for 22 s and trigger at 1.2 m.
 
-Jeden míček dá **pětinu miny**. Míčky jsou malé (poloměr 17 cm), takže se do nich hůř trefuje – zato průjezd celou dávkou ubere **zhruba to co jedna mina** (naměřeno 46 hp). Kolik si hráč odnese, záleží na tom, kolika míčky projede. Řetězová reakce z výbuchu platí i pro ně, takže průjezd hromádkou dělá sérii malých ran za sebou. Výbuchy míčků jsou schválně malé: je jich hodně, takže se kreslí bez stínů a s drobným efektem, aby sypání naplno nestálo ani snímek navíc.
+One ball does **a fifth of a mine**. The balls are small (a 17 cm radius), so they are harder to hit – but driving through a whole volley takes **about as much as one mine** (46 hp measured). How much you take away depends on how many balls you drive through. The chain reaction from a blast applies to them too, so driving through a heap gives a series of small hits one after another. The ball explosions are deliberately small: there are a lot of them, so they are drawn without shadows and with a small effect, so that pouring them out flat does not cost a single frame.
 
-**Hák** je jediná sekundárka, která sama nic neubližuje – je to taháč. Vrhač sedí **vpravo na kapotě** (naviják s cívkami a vodicí trubka) a při výstřelu z něj vyletí hlavice se třemi drápy rychlostí 120 m/s. Dokud letí, hledá cizí auto do 6,5 m od sebe; když nic nenajde do 95 metrů, navine se zpátky.
+**The hook** is the only secondary that does no harm by itself – it is a tug. The launcher sits **on the right of the bonnet** (a winch with spools and a guide tube) and on firing a head with three claws flies out of it at 120 m/s. While it flies, it looks for another car within 6.5 m; if it finds nothing within 95 metres, it reels back.
 
-Vrhač **nestřílí tam, kam míří nos auta, ale tam, kde cíl za chvíli bude**. Najde si v kuželu ±23° před sebou nejlepší cíl a vyřeší, kde se jeho dráha protne s letem háku (kvadratická rovnice `|D + V·t| = speed·t` v `interceptDir`). Srovnání výstřelu je omezené na ±29°, takže mířit pořád musíš – doměření jen dorovná to, že cíl mezitím popojel. Co to dělá s úspěšností, změřeno na botech přes všechny tratě:
+The launcher **does not fire where the car's nose points, but where the target will be in a moment**. It finds the best target in a ±23° cone ahead and solves where its path crosses the hook's flight (the quadratic `|D + V·t| = speed·t` in `interceptDir`). The correction of the shot is limited to ±29°, so you still have to aim – the leading only makes up for the fact that the target has moved along in the meantime. What that does for the hit rate, measured on bots across all the tracks:
 
-| | úspěšnost zaháknutí |
+| | latch rate |
 | --- | --- |
-| krátký dostřel (62 m), bez doměření | 36 % |
-| dostřel 95 m, bez doměření | 40 % |
-| dostřel 95 m + doměření cíle | 58 % |
-| **a k tomu rychlejší hák (120 m/s) a úchyt 6,5 m** | **77 %** |
+| short range (62 m), no leading | 36 % |
+| range 95 m, no leading | 40 % |
+| range 95 m + target leading | 58 % |
+| **and on top of that a faster hook (120 m/s) and a 6.5 m catch** | **77 %** |
 
-Rychlejší hák pomáhá dvakrát: je méně času na chybu v předpovědi a cíl mezitím míň stihne zatočit.
+A faster hook helps twice over: there is less time for an error in the prediction and the target has less time to turn.
 
-Když se zahákne, lano **přitahuje střelce k zaháknutému autu** zrychlením 30 m/s² a zároveň slaběji (22 %) brzdí toho zaháknutého – aby bylo cítit, že ho někdo drží. Nos střelce se při tom sám stáčí po laně, jinak by ho to táhlo bokem. Lano povolí po 2,4 sekundy, při přiblížení na 5,5 m nebo když se soupeř utrhne za dostřel. Tah se v simulaci přičítá až **po** kroku auta – kdyby šel dovnitř fyziky, sežrala by ho boční přilnavost a auto by na laně jen zaskřípělo na místě. Naměřeno: z 29 metrů tě hák dotáhne na 6 metrů za zhruba 1,5 sekundy. Každé auto smí mít ve vzduchu jen jeden hák.
+Once it latches on, the rope **pulls the shooter towards the hooked car** at 30 m/s² and at the same time more weakly (22 %) slows the hooked one – so that being held is noticeable. The shooter's nose turns itself along the rope, otherwise it would be dragged sideways. The rope lets go after 2.4 seconds, on closing to 5.5 m or when the rival breaks away beyond range. The pull is added in the simulation only **after** the car's step – if it went inside the physics, the lateral grip would eat it and the car would just scrape in place on the rope. Measured: from 29 metres the hook reels you in to 6 metres in about 1.5 seconds. Every car may have only one hook in the air.
 
-**OPRAVA a NITRO nejsou zbraně** – použijí se samy na sebe a dělají to, co bedny na trati. Jsou schválně o kus slabší než bedna (ta spraví 50 % a nitro z bedny jede 5 s), aby se vyplatilo bedny po trati pořád sbírat. Tlačítko navíc nic neudělá, když není co opravovat nebo už nitro běží – náboj se nespálí nadarmo. Stejně se chovají i štít a zábrana: druhé zmáčknutí, dokud ještě běží to první, náboj nespálí.
+**REPAIR and NITRO are not weapons** – they are used on yourself and do what the crates on the track do. They are deliberately a bit weaker than a crate (which patches 50 %, and crate nitro runs for 5 s), so that picking crates up around the track still pays off. The button also does nothing when there is nothing to repair or nitro is already running – the charge is not wasted. The shield and the blocker behave the same way: a second press while the first one is still running does not burn a charge.
 
-**ŠTÍT** jsou čtyři vteřiny klidu. Pole kolem auta **spolkne úplně všechno, co po tobě někdo pošle** — a vždycky celou ránu, ne jen její část (i zásah, který by auto rozbil na kusy, se o pole rozprskne). Neprojde ani ta část útoku, která nedělá poškození:
+**THE SHIELD** is four seconds of peace. The field around the car **swallows absolutely everything thrown at you** — and always the whole hit, not just part of it (even a hit that would break the car to pieces scatters against the field). Not even the part of an attack that does no damage gets through:
 
-| útok | co s ním štít udělá |
+| attack | what the shield does with it |
 | --- | --- |
-| VULCAN, BREAKER (kulky) | spolkne |
-| PRISM (laser) | spolkne |
-| PULSE (EMP) | spolkne ránu **i zblázněný volant** |
-| raketa, mina, míčky | spolkne ránu **i odhození výbuchem** |
-| hák | **nechytí se** – odrazí se a navíjí zpátky. A kdo se zahákl těsně předtím, tomu zapnutý štít lano utrhne |
-| sopečná puma | spolkne ránu i vyhození do vzduchu |
-| náraz od soupeře | plech zůstane celý (strkání dvou aut je fyzika, ta platí dál – útočník si navíc ublíží sám) |
+| VULCAN, BREAKER (bullets) | swallowed |
+| PRISM (laser) | swallowed |
+| PULSE (EMP) | swallows the hit **and the scrambled steering** |
+| rocket, mine, balls | swallows the hit **and the knock-back from the blast** |
+| hook | **does not catch** – it bounces off and reels back. And whoever latched on just before has their rope snapped by the shield coming up |
+| volcanic bomb | swallows the hit and the launch into the air |
+| a crash from a rival | the bodywork stays intact (two cars shoving each other is physics, that still applies – and the attacker hurts themselves) |
 
-Naměřeno proti každé zbrani zvlášť (nahoře bez štítu, dole se štítem): vulcan 70 → 0 hp, breaker 65 → 0, laser 90 → 0, EMP 22 hp a 1,5 s rušení → 0 a 0, raketa 90 → 0, mina 70 → 0, míčky 68 → 0, hák zahákne → nechytí se.
+Measured against every weapon separately (above without the shield, below with it): vulcan 70 → 0 hp, breaker 65 → 0, laser 90 → 0, EMP 22 hp and 1.5 s of jamming → 0 and 0, rocket 90 → 0, mine 70 → 0, balls 68 → 0, hook latches on → does not catch.
 
-V simulaci je to jedno místo: všechno poškození teče přes `damage()`, a to se u zapnutého štítu rovnou vrátí a pošle událost `guard`. Zvlášť jsou pak ošetřené jen ty tři cesty, které poškození neřeší: rušení od EMP, odhození výbuchem a úchyt háku.
+In the simulation it is a single place: all damage flows through `damage()`, and with the shield on it returns immediately and sends a `guard` event. Only the three paths that do not go through damage are handled separately: EMP jamming, the knock-back from a blast and the hook's catch.
 
-**Co štít nezastaví, jsou dvě věci.** První je **zábrana** – kdo jede za cizí stěnou, ten se přes ni s polem ani bez pole nedostane (ověřeno: auto se zapnutým štítem zůstalo 4 m za majitelem stěny). Druhá je **trať sama**: láva pálí dál (jinak by se s polem dalo stát v lávovém kanálu) a utopit se jde taky. Štít je proti útokům, ne povolení jezdit, kam se nedá.
+**There are two things the shield does not stop.** The first is the **blocker** – whoever is behind somebody else's wall does not get past it, with or without the field (verified: a car with its shield on stayed 4 m behind the wall's owner). The second is **the track itself**: lava still burns (otherwise you could stand in the lava channel with the field on) and you can still drown. The shield is against attacks, not permission to drive where you cannot.
 
-Sám o sobě **nijak nepomáhá dopředu**: neubližuje, nezrychluje a soupeře nezastaví. Na obrazovce je to drátěná bublina kolem auta, která tepe a **poslední vteřinu bliká**, ať je poznat, že dohasíná.
+By itself it **does not help you forward at all**: it does no harm, it does not speed you up and it does not stop a rival. On screen it is a wire bubble around the car that pulses and **blinks in the last second**, so you can tell it is running out.
 
-**ZÁBRANA** je přesný opak – nechrání, ale **drží pozici**. Za autem se napříč celou tratí postaví stěna a **jede s ním**. Kdo je za ní, ten se přes ni nedostane: stěna mu sebere jen tu část rychlosti, kterou ji dohání, takže **se srovná na tempo majitele a jede dál za ním** – nezůstane stát a neodrazí se dozadu.
+**THE BLOCKER** is the exact opposite – it does not protect, it **holds your position**. A wall goes up across the whole track behind the car and **travels with it**. Whoever is behind it does not get through: the wall takes away only the part of their speed with which they are gaining on it, so **they match the owner's pace and carry on behind them** – they do not come to a stop and are not bounced backwards.
 
-**Zapnout se dá kdykoli**: na jakékoli trati, i na volném placu, i když jedna stěna zrovna běží (pak se jen rozběhne znovu od pěti vteřin). Jediné, co ji zastaví, je prázdný zásobník.
+**It can be switched on at any time**: on any track, on the open ground too, and even while one wall is already running (it simply restarts from five seconds). The only thing that stops it is an empty magazine.
 
-Stěna stojí **4,2 m za středem auta**, tedy necelé dva metry za zadním nárazníkem. Je to schválně takhle těsně: kdyby stála dál, ten, kdo ti v tu chvíli sedí na nárazníku, by zůstal **před** ní a v klidu by předjel. Takhle se dá zapnout i na poslední chvíli. Jediná situace, kterou nezachrání, je soupeř, který už je **bokem vedle tebe** – ten je před stěnou a tu stěna zpátky nevrátí.
+The wall stands **4.2 m behind the centre of the car**, so just under two metres behind the rear bumper. It is deliberately that tight: if it stood further back, whoever is on your bumper right then would stay **in front** of it and sail past. This way it can be switched on at the last moment too. The only situation it does not save is a rival who is already **alongside you** – they are in front of the wall and the wall does not bring them back.
 
-Geometrie stěny je v `game/barrier.ts` a používá ji **jak fyzika, tak vykreslování**, takže stěna opravdu stojí tam, kde je vidět. Šířka sedí na vozovku (ve volném úseku na celý koridor), výška je 5 m – kdo po skoku letí výš, ten stěnou proletí. Okno, ve kterém stěna auto chytá, se roztahuje o dráhu, kterou auto urazí za jeden snímek, takže **stěnou nikdo neproletí ani se zapnutým nitrem**.
+The geometry of the wall is in `game/barrier.ts` and it is used by **both the physics and the renderer**, so the wall really stands where you see it. Its width matches the roadway (the whole corridor in an open section), its height is 5 m – whoever flies higher after a jump goes straight over it. The window in which the wall catches a car widens by the distance the car covers in one frame, so **nobody shoots through the wall even with nitro on**.
 
-Naměřeno (boti řídí sami, vedoucí jede pomalejší auto a slabšího bota, takže by ho stíhač normálně nechal stát):
+Measured (bots driving themselves, the leader in a slower car and with a weaker bot, so a chaser would normally leave it standing):
 
-| situace | výsledek |
+| situation | result |
 | --- | --- |
-| bez zábrany | stíhač předjede a za 6 s je 160 m vepředu |
-| se zábranou | nikdo nepředjede, drží se 4 m za majitelem |
-| zábrana vyprší | stíhač předjede a je 202 m vepředu |
-| tři stíhači najednou | nepředjede ani jeden |
-| zapnuto, až když je stíhač 3 m za mnou | nepředjede |
-| stíhač s nitrem (95 m/s) | nepředjede, stěnou neproletí |
-| stíhač už je bokem vedle mě | projede – stěna je za ním |
+| no blocker | the chaser overtakes and is 160 m ahead after 6 s |
+| with the blocker | nobody overtakes, they stay 4 m behind the owner |
+| the blocker expires | the chaser overtakes and is 202 m ahead |
+| three chasers at once | none of them gets past |
+| switched on when the chaser is 3 m behind me | does not get past |
+| a chaser with nitro (95 m/s) | does not get past, does not shoot through the wall |
+| the chaser is already alongside me | gets past – the wall is behind them |
 
 
-AI zbraň používá podle toho, co dostala: raketu posílá na cíl před sebou, hák na toho, kdo ujíždí (a je dál než 12 m, aby se vyplatil), miny i míčky pouští, až když jí někdo sedí na zadku, opravu nechává na chvíli, kdy jí zbývá pod 45 % plechu, nitro pálí na rovince, štít zapíná, až když to schytává (pod 70 % plechu nebo do 2,5 s od zásahu), a zábranu staví jen tehdy, když jí někdo opravdu sedí na zadku (do 26 m). Do hlavního slotu dostávají boti jen útočné zbraně – bot, který by uměl jen opravovat, by v závodě nikomu nevadil.
+The AI uses its weapon according to what it got: it sends a rocket at a target ahead, the hook at somebody pulling away (and further than 12 m, so it is worth it), it drops mines and balls only when somebody is sitting on its tail, it saves the repair for when it is below 45 % bodywork, it fires nitro on a straight, it switches the shield on only when it is taking hits (below 70 % bodywork or within 2.5 s of a hit), and it raises the blocker only when somebody really is on its tail (within 26 m). Bots only get attacking weapons in the main slot – a bot that could only repair would bother nobody in a race.
 
-### Dvě zbraně FIRE 2 najednou
+### Two FIRE 2 weapons at once
 
-Tři auta (**RUST BOX**, **BUBBLE**, **SCRAPPER**) si místo jedné zbraně FIRE 2 vezou **dvě**. Zaplatí za to jízdními vlastnostmi: ve všech čtyřech ukazatelích jsou pod úrovní celého zbytku startovního pole (3–5 z 10), takže se s nimi nedá vyhrát rychlostí – jen tím, co vezou. V datech je to jediné číslo: `secSlots: 2` v `content/cars.ts`.
+Three cars (**RUST BOX**, **BUBBLE**, **SCRAPPER**) carry **two** FIRE 2 weapons instead of one. They pay for it in handling: in all four stat bars they are below the whole rest of the grid (3–5 out of 10), so they cannot win on speed – only on what they carry. In the data it is a single number: `secSlots: 2` in `content/cars.ts`.
 
-Co se změní:
+What changes:
 
-* **Výběr auta** ukáže u těchhle vozů odznak **2× FIRE 2**.
-* **Výběr zbraně FIRE 2** si vyžádá dvě: na telefonu se ťukáním přidávají a ubírají (třetí ťuknutí vymění tu starší), na PC jezdí šipky kurzorem a `MEZERNÍK` zbraň přidá nebo ubere. Potvrdit jde až s oběma.
-* Na PC je u těchhle aut výběr přestavěný, ať je na první pohled jasné, co se vybírá: nadpis říká **VYBER DVĚ ZBRANĚ**, pod modelem jsou **dvě políčka – LEVÁ PŮLKA a PRAVÁ PŮLKA** (přesně jak sedí na tlačítku FIRE 2 na telefonu) a pod nimi **pásek s celou nabídkou**. Vybrané zbraně v něm svítí a nesou značku `L` / `P`, kurzor má bílý rámeček se šipkou.
-* **Tlačítko FIRE 2 na telefonu se rozdělí na dvě půlky** – vlevo první zbraň, vpravo druhá, každá s vlastním počitadlem nábojů. Platí to v obou rozloženích padu (tlačítka i náklon) a rozsvěcí se vždycky jen ta půlka, kterou držíš.
-* **Na klávesnici** je druhá zbraň na `R` (první zůstává na `E` / `F`).
-* **HUD na PC** přidá druhou ikonu s počitadlem nad tu první.
-* **Bedna s municí** doplní obě zbraně naráz.
+* **The car picker** shows a **2× FIRE 2** badge on these cars.
+* **The FIRE 2 weapon picker** asks for two: on the phone they are added and removed by tapping (a third tap swaps the older one), on the PC the arrows move a cursor and `SPACE` adds or removes a weapon. You can only confirm with both.
+* On the PC the picker is rebuilt for these cars, so it is obvious at a glance what is being chosen: the heading says **PICK TWO WEAPONS**, under the model there are **two boxes – LEFT HALF and RIGHT HALF** (exactly as they sit on the FIRE 2 button on the phone) and below them **a strip with the whole catalogue**. The chosen weapons light up in it and carry an `L` / `R` mark, the cursor has a white frame with an arrow.
+* **The FIRE 2 button on the phone splits into two halves** – the first weapon on the left, the second on the right, each with its own ammo counter. This applies in both pad layouts (buttons and tilt) and only the half you are holding ever lights up.
+* **On the keyboard** the second weapon is on `R` (the first stays on `E` / `F`).
+* **The HUD on the PC** adds a second icon with a counter above the first.
+* **An ammo crate** refills both weapons at once.
 
-### Auta a jízda
+### Cars and driving
 
-Auta se liší tak, aby to bylo poznat hned v první zatáčce:
+The cars differ enough to be noticeable in the very first corner:
 
-| | nejlepší | nejhorší |
+| | best | worst |
 | --- | --- | --- |
-| rychlost | HYPERION 259 km/h | BUBBLE 162 km/h |
-| zatáčení | DUNE RAT a NEEDLE | HAULER |
-| pancíř | HAULER 200 | BUBBLE 62 |
+| speed | HYPERION 259 km/h | BUBBLE 162 km/h |
+| cornering | DUNE RAT and NEEDLE | HAULER |
+| armour | HAULER 200 | BUBBLE 62 |
 
-**HYPERION** je hypersport – nejvyšší rychlost a špička skoro ve všem, platí za to jen průměrným
-pancířem. **NEEDLE** (formule) s ním na klikaté trati drží krok, ale rozbije se po pár zásazích.
+**HYPERION** is the hypercar – the highest top speed and near the top in almost everything, paying for it
+only with average armour. **NEEDLE** (the formula car) keeps up with it on a twisty track, but breaks after a few hits.
 
-Klíčová je hodnota `steerRef` v `game/content/cars.ts`: **nad touhle rychlostí auto začne nedotáčet**.
-Formule zatáčí i ve dvou stech, náklaďák se v té samé zatáčce jen vzepře a jede rovně – před zatáčkou se
-musí brzdit. Nízká `grip` (muscle car, hot rod) znamená, že zadek ujíždí; auto se dá krásně driftovat,
-ale v zatáčce ho to nese ven.
+The key value is `steerRef` in `game/content/cars.ts`: **above this speed the car starts to understeer**.
+A formula car still turns at two hundred, a truck just fights back in the same corner and runs straight – it has to brake
+before the corner. A low `grip` (the muscle car, the hot rod) means the tail steps out; the car drifts beautifully,
+but it runs wide in a corner.
 
-Další arkádové vychytávky: rozjetý smyk chvíli vydrží, plný plyn ve vysoké rychlosti rozhoupe zadek,
-a jakmile pustíš volant, auto se samo srovná po směru jízdy (jinak by se s tlačítky na telefonu
-ze smyku skoro nedalo dostat).
+More arcade touches: a slide that has started holds on for a while, full throttle at high speed unsettles the tail,
+and as soon as you let go of the wheel the car straightens itself into the direction of travel (otherwise, with buttons
+on a phone, getting out of a slide would be almost impossible).
 
-**Nárazy neubližují.** Do svodidel se auto jen otře – ztratí rychlost, poškrábe lak, ale životy ne.
-Náraz do jiného auta hlavně odhazuje (těžký TITAN odhodí buginu přes půl silnice) a ubere jen pár životů.
-Ničí se **zbraněmi**, ne ježděním do zdi.
+**Crashes do not hurt.** The car only scrapes along the guardrails – it loses speed and scratches the paint, but not health.
+A crash into another car mainly throws cars apart (a heavy TITAN throws a buggy across half the road) and takes only a few points of health.
+You destroy with **weapons**, not by driving into walls.
 
-## Struktura projektu
+## Project structure
 
 ```
-server/index.ts              Express + Socket.IO + Vite; místnosti, přeposílání vstupů z telefonů
-server/net.ts                IP adresy pro QR kódy (první je síťovka s výchozí bránou)
-client/index.html            obrazovka (PC / TV)
-client/controller.html       ovladač (telefon)
-client/public/               manifest a ikony ovladače
-client/src/shared/           protokol zpráv mezi obrazovkou a ovladačem
-client/src/game/             čistá herní logika bez grafiky
-    content/tracks.ts        DATA: seznam tratí (sem se přidávají nové)
-    content/cars.ts          DATA: seznam aut (sem se přidávají nová)
-    content/guns.ts          DATA: seznam zbraní FIRE 1 (sem se přidávají nové)
-    content/secondaries.ts   DATA: seznam zbraní FIRE 2 (rakety, miny, oprava, nitro)
-    content/terrains.ts      DATA: krajina pod tratí (výška, povrchy, překážky)
-    cars.ts                  typy pro auta, paleta barev
-    guns.ts                  typy pro zbraně FIRE 1 (+ pravidla paprsku)
-    secondary.ts             typy pro zbraně FIRE 2
-    track.ts                 geometrie trati (křivka, vzorky, volné úseky)
-    terrain.ts               výškové pole a povrchy – sdílené s vykreslováním
-    sim.ts                   fyzika, zbraně, bedny, kola, pořadí
-    ai.ts                    AI soupeři
-client/src/render/           Three.js (svět, modely aut, částice, textury, kamery, split-screen)
-    terrain.ts               síť terénu z výškového pole
-    gunModel.ts              procedurální modely zbraní FIRE 1 do nabídky
-    secModel.ts              modely rakety, miny a míčků (nabídka i to, co leží na trati)
-    showroom.ts              garáž pro výběr aut i zbraní + náhledy pro telefon
-client/src/screen/           obrazovka na PC
-    main.ts                  jen propojení: vytvoří App, zaregistruje obrazovky, hlavní smyčka
-    app.ts                   společný kontext: grafika, zvuk, ukázka na pozadí, přepínání obrazovek
-    session.ts               hráči a spojení s ovladači
-    previews.ts              náhledy tratí (vyrenderují se jednou, pak se berou z úložiště prohlížeče)
-    screens/lobby.ts         připojení hráčů
-    screens/trackSelect.ts   výběr tratě (karty)
-    screens/carSelect.ts     výběr aut (panel s 3D autem pro každého hráče)
-    screens/weaponSelect.ts  výběr zbraně FIRE 1 i FIRE 2 (jedna obrazovka, dva kroky)
-    screens/race.ts          odpočet, závod, výsledky
-    hud.ts, audio.ts         HUD a zvuky
-client/src/controller/       logika ovladače
-scripts/simtest.ts           test simulace bez grafiky
-scripts/trackcheck.ts        rychlá kontrola geometrie tratí (délka, výšky, sklony)
+server/index.ts              Express + Socket.IO + Vite; rooms, forwarding the inputs from the phones
+server/net.ts                IP addresses for the QR codes (the card with the default gateway comes first)
+client/index.html            the screen (PC / TV)
+client/controller.html       the controller (phone)
+client/public/               the controller's manifest and icons
+client/src/shared/           the message protocol between the screen and the controller
+client/src/game/             pure game logic with no graphics
+    content/tracks.ts        DATA: the list of tracks (new ones are added here)
+    content/cars.ts          DATA: the list of cars (new ones are added here)
+    content/guns.ts          DATA: the list of FIRE 1 weapons (new ones are added here)
+    content/secondaries.ts   DATA: the list of FIRE 2 weapons (rockets, mines, repair, nitro)
+    content/terrains.ts      DATA: the landscape under the track (height, surfaces, obstacles)
+    cars.ts                  types for the cars, the colour palette
+    guns.ts                  types for the FIRE 1 weapons (+ the beam rules)
+    secondary.ts             types for the FIRE 2 weapons
+    track.ts                 track geometry (the curve, the samples, the open sections)
+    terrain.ts               the height field and the surfaces – shared with the renderer
+    sim.ts                   physics, weapons, crates, laps, positions
+    ai.ts                    the AI rivals
+client/src/render/           Three.js (the world, car models, particles, textures, cameras, split screen)
+    terrain.ts               the terrain mesh from the height field
+    gunModel.ts              procedural models of the FIRE 1 weapons for the menu
+    secModel.ts              models of the rocket, the mine and the balls (the menu and what lies on the track)
+    showroom.ts              the garage for the car and weapon pickers + the previews for the phone
+client/src/screen/           the screen on the PC
+    main.ts                  only the wiring: it creates the App, registers the screens, the main loop
+    app.ts                   the shared context: graphics, sound, the background demo, switching screens
+    session.ts               players and the connection to the controllers
+    previews.ts              track previews (rendered once, then taken from the browser's storage)
+    screens/lobby.ts         players joining
+    screens/trackSelect.ts   the track picker (cards)
+    screens/carSelect.ts     the car picker (a panel with a 3D car for every player)
+    screens/weaponSelect.ts  the FIRE 1 and FIRE 2 weapon picker (one screen, two steps)
+    screens/race.ts          the countdown, the race, the results
+    hud.ts, audio.ts         the HUD and the sounds
+client/src/controller/       the controller logic
+scripts/simtest.ts           the simulation test without graphics
+scripts/trackcheck.ts        a quick geometry check of the tracks (length, heights, slopes)
 ```
 
-Hra (fyzika i grafika) běží v prohlížeči na obrazovce; server jen přeposílá zprávy.
+The game (physics and graphics) runs in the browser on the screen; the server only forwards messages.
 
-**Když je odezva v ovladači vysoká, hledej ji v tomhle pořadí:** snímkování obrazovky (prohlížeč zpracuje paket mezi snímky, takže 30 fps = až 33 ms navíc a к tomu ještě vykreslení), režim TV (bez „game mode" přidá televize klidně 50–150 ms), Wi-Fi telefonu (úsporný režim rádia) a až pak síť samotná – přeposlání přes server trvá na localhostu 0,3 ms (měřeno 300 pakety: medián 0,31 ms, 95 % pod 0,57 ms).
+**When the controller feels laggy, look for it in this order:** the screen's frame rate (the browser processes a packet between frames, so 30 fps = up to 33 ms extra, plus the rendering on top), the TV's mode (without "game mode" a television easily adds 50–150 ms), the phone's Wi-Fi (the radio's power saving) and only then the network itself – forwarding through the server takes 0.3 ms on localhost (measured over 300 packets: median 0.31 ms, 95 % under 0.57 ms).
 
-### Cesta vstupu z telefonu (proč je odezva krátká)
+### The path of an input from the phone (why the latency is low)
 
-Ovladač → server → obrazovka → simulace. Na každém kroku se škrtalo, co se dalo:
+Controller → server → screen → simulation. Everything that could be cut was cut at every step:
 
-1. **Telefon počítá v obsluze senzoru**, ne v časovači – mezi pohybem a odeslením není žádné čekání na další tik.
-2. **Adaptivní filtr** (`deviceorientation`): v klidu hladí silně, při pohybu se otevře. Skok na plný rejd je na 90 % za ~60 ms, při reálném otočení rukou (~250 ms) nepřidá prakticky nic.
-3. **Jeden malý paket**: celý stav ovladače (zatáčení, brzda, tři tlačítka) se balí do jednoho čísla (`packInput` / `unpackInput` v `shared/protocol.ts`) a posílá se událostí `i` – paket má ~14 B místo ~60 B a nic se nestringifikuje. Posílá se jen při změně, v klidu drží pojistka 8 paketů/s, při plném kroucení volantem ~40/s.
-4. **Volatile emit**: zastaralý paket se zahodí, místo aby se tlačil ve frontě za novějším.
-5. **Vypnutý Nagle** na serveru (`setNoDelay`) – jinak by TCP malé pakety slučoval a přidal desítky ms. Komprese je vypnutá taky.
-6. **Odezva se dá změřit**: telefon každou vteřinu pošle `ping`, obrazovka hned odpoví `pong` (odpovídá přímo `session.ts`, ne až herní smyčka) a v liště ovladače svítí odezva v ms – zeleně do 35 ms, žlutě do 80, červeně nad.
-7. **Simulace bere vstup hned**: `beforeStep` přepíše vstupy aut těsně před krokem fyziky (max jeden snímek zpoždění) a u plynulého zatáčení (náklon) se volant smí otáčet 24/s místo 5/s, takže rampa, která u tlačítek dělá plynulost za hráče, nepřidává až dvě desetiny vteřiny.
+1. **The phone computes in the sensor handler**, not in a timer – there is no waiting for the next tick between the movement and the send.
+2. **An adaptive filter** (`deviceorientation`): it smooths hard at rest and opens up while moving. A jump to full lock is 90 % done in ~60 ms; with a real turn of the hand (~250 ms) it adds practically nothing.
+3. **One small packet**: the whole controller state (steering, brake, three buttons) is packed into a single number (`packInput` / `unpackInput` in `shared/protocol.ts`) and sent as an `i` event – the packet is ~14 B instead of ~60 B and nothing is stringified. It is sent only on change; at rest a fallback keeps 8 packets/s, with the wheel turning fully ~40/s.
+4. **Volatile emit**: a stale packet is dropped instead of queueing behind a newer one.
+5. **Nagle switched off** on the server (`setNoDelay`) – otherwise TCP would merge small packets and add tens of ms. Compression is off too.
+6. **The latency can be measured**: every second the phone sends a `ping`, the screen answers `pong` immediately (answered directly by `session.ts`, not by the game loop) and the latency in ms glows in the controller's bar – green up to 35 ms, amber up to 80, red above.
+7. **The simulation takes the input at once**: `beforeStep` writes the car inputs in just before the physics step (at most one frame of delay) and with smooth steering (tilt) the wheel may turn at 24/s instead of 5/s, so the ramp that does the smoothing for the player with buttons does not add up to two tenths of a second.
 
-### Jak se to rozšiřuje
+### How it is extended
 
-- **Nová trať:** další záznam v `game/content/tracks.ts`. Karta ve výběru, náhled i obrys vzniknou samy. Nepovinné `elevation` přidá převýšení (stejný počet čísel jako `points`), `theme` vybere prostředí.
-- **Nové auto:** další záznam v `game/content/cars.ts`. Ve výběru aut se objeví samo – 3D model, dlaždice na telefonu i ukazatele se spočítají z dat. Vzhled skládá `shape` z dílů, žádný soubor s modelem není potřeba:
+- **A new track:** another entry in `game/content/tracks.ts`. The card in the picker, the preview and the outline appear by themselves. The optional `elevation` adds height (the same count of numbers as `points`), `theme` picks the setting.
+- **A new car:** another entry in `game/content/cars.ts`. It shows up in the car picker by itself – the 3D model, the tile on the phone and the stat bars are all computed from the data. The look is assembled by `shape` from parts, no model file is needed:
 
-  | přepínač | co udělá |
+  | switch | what it does |
   | --- | --- |
-  | `nose` | 0 tupá příď dodávky … 1 nízký klín supersportu |
-  | `spoiler` | 0 nic, 1 lipa, 2 velké GT křídlo, 3 křídlo na labutích krcích, 4 vysoké rovné křídlo na stojkách |
-  | `flares` | rozšířené blatníky (0–1) |
-  | `intakes` | boční sání s lamelami před zadními koly |
-  | `scoop` | 1 nasávání na kapotě, 2 kompresor trčící ven |
-  | `splitter` | přední splitter a difuzor se žebry |
-  | `sideExhaust` | chromovaný svod podél prahu místo zadních výfuků |
-  | `deckVents` / `roofScoop` | lamely na víku motoru / hřeben ze střechy na víko |
-  | `rugged` / `bed` / `spare` | offroad rám a rampa / korba / rezerva |
-  | `roofless` / `openWheels` | otevřený kokpit / kola mimo karoserii |
+  | `nose` | 0 the blunt nose of a van … 1 the low wedge of a supercar |
+  | `spoiler` | 0 none, 1 a lip, 2 a big GT wing, 3 a swan-neck wing, 4 a tall straight wing on posts |
+  | `flares` | flared arches (0–1) |
+  | `intakes` | side intakes with louvres ahead of the rear wheels |
+  | `scoop` | 1 a bonnet scoop, 2 a supercharger sticking out |
+  | `splitter` | a front splitter and a diffuser with fins |
+  | `sideExhaust` | a chrome pipe along the sill instead of rear exhausts |
+  | `deckVents` / `roofScoop` | louvres on the engine cover / a spine from the roof onto the cover |
+  | `rugged` / `bed` / `spare` | an off-road frame and light bar / a bed / a spare wheel |
+  | `roofless` / `openWheels` | an open cockpit / wheels outside the body |
   | `lights` | `slim`, `round`, `quad`, `strip` |
   | `livery` | `center`, `twin`, `flash`, `none` (+ `liveryColor`) |
-  | `rimSpokes`, `rimColor`, `rimCap` | kola: počet paprsků (hodně = tenké), barva z `RIM`, středová krytka v barvě vozu |
+  | `rimSpokes`, `rimColor`, `rimCap` | the wheels: the number of spokes (many = thin ones), a colour from `RIM`, a centre cap in the car's colour |
 
-- **Barvy:** každý typ auta má **svoji pevnou barvu** (`color` v `content/cars.ts`) – stejnou pro hráče i pro boty, takže VIPER GT je vždy červená, HYPERION světle modrý, HAULER bílý atd. Barva patří vozu, ne hráči: i když si dva hráči vyberou stejné auto, obě jedou ve stejné barvě (`carColor()` vrací prostě barvu typu). Kdo je kdo se pozná podle barvy jména nad autem, tečky na minimapě a rámečku v HUD – to je `tagColor` (barva slotu hráče z `PLAYER_COLORS`), která je oddělená od barvy laku. K hlavní barvě má každý typ vlastní **druhou barvu** (`accentColor`) a seznam dílů, které ji dostanou (`accent`: `hood`, `roof`, `flares`, `wing`, `mirrors`, `lower`, `bed`, `spine`) – PIXIE má bílou střechu jako Mini, SPECTER černou kapotu i střechu, HYPERION grafitový hřbet (`spine` = klín na kapotě + víko motoru, k tomu střecha). `finish` určuje povrch laku (`gloss`, `matte`, `metallic`, `pearl`), `liveryColor` barvu pruhů a `caliperColor` barvu brzdových třmenů, které jsou vidět mezi paprsky kol. Pojmenované barvy jsou v `PAINT` v `game/cars.ts`.
-- **Maska a světla** sedí na šikmém čele samy: `noseAt()` v `carModel.ts` spočítá bod a sklon přídě, takže ani u ostrého klínu nic netrčí z karoserie.
-- **Nová zbraň:** další záznam v `game/content/guns.ts`. Objeví se sama ve výběru na PC i na telefonu (model do nabídky se poskládá podle `shape`: tělo, hlaveň, chladicí plášť s dírami, úsťová brzda, bedna s municí, energetické prstence) a simulace si z ní vezme čísla. `kind: 'bullet'` střílí projektily, `kind: 'beam'` se nabíjí a pak drží paprsek; `mount` říká, kde zbraň na autě sedí (`hood` = kulomety na kapotě, `side` = děla na dveřích) a `twin: true` střílí z obou stran naráz.
-- **Nová sekundární zbraň:** další záznam v `game/content/secondaries.ts` – objeví se sama ve výběru na PC i na telefonu. Chování se liší podle `id` (`rocket` letí dopředu a navádí se, `mine` zůstane ležet, `ball` se rozletí a kutálí, `hook` táhne na laně); model do nabídky je v `render/secModel.ts`.
-- **Nový krok v menu:** nový soubor ve `screen/screens/` (stejné rozhraní `Screen` jako `weaponSelect.ts`) a jeden řádek `app.register(...)` v `main.ts`. Nabídka na telefonu je obecná – mřížka s náhledy se staví ze zpráv `catalog` (`kind` říká, co se vybírá), takže pro výběr další věci stačí posílat jiný katalog.
-- **Náhledy tratí** se ukládají do úložiště prohlížeče. Když změníš vzhled hry a chceš je vygenerovat znovu, zvyš `PREVIEW_VERSION` v `previews.ts`.
+- **Colours:** every car type has **its own fixed colour** (`color` in `content/cars.ts`) – the same for players and bots, so VIPER GT is always red, HYPERION light blue, HAULER white and so on. The colour belongs to the car, not the player: even if two players pick the same car, both race in the same colour (`carColor()` simply returns the type's colour). Who is who is told by the colour of the name above the car, the dot on the minimap and the frame in the HUD – that is `tagColor` (the player's slot colour from `PLAYER_COLORS`), which is separate from the paint colour. Alongside the main colour, every type has its own **second colour** (`accentColor`) and a list of parts that get it (`accent`: `hood`, `roof`, `flares`, `wing`, `mirrors`, `lower`, `bed`, `spine`) – PIXIE has a white roof like a Mini, SPECTER a black bonnet and roof, HYPERION a graphite spine (`spine` = the wedge on the bonnet + the engine cover, plus the roof). `finish` sets the paint finish (`gloss`, `matte`, `metallic`, `pearl`), `liveryColor` the stripe colour and `caliperColor` the colour of the brake calipers that show between the wheel spokes. The named colours are in `PAINT` in `game/cars.ts`.
+- **The grille and the lights** sit on the raked front by themselves: `noseAt()` in `carModel.ts` computes the point and the rake of the nose, so even on a sharp wedge nothing sticks out of the body.
+- **A new weapon:** another entry in `game/content/guns.ts`. It appears by itself in the picker on the PC and on the phone (the menu model is assembled from `shape`: the body, the barrel, a cooling shroud with holes, a muzzle brake, an ammo box, energy rings) and the simulation takes its numbers from it. `kind: 'bullet'` fires projectiles, `kind: 'beam'` charges and then holds a beam; `mount` says where the weapon sits on the car (`hood` = machine guns on the bonnet, `side` = cannons on the doors) and `twin: true` fires from both sides at once.
+- **A new secondary weapon:** another entry in `game/content/secondaries.ts` – it appears by itself in the picker on the PC and on the phone. The behaviour differs by `id` (`rocket` flies forward and homes, `mine` stays lying, `ball` scatters and rolls, `hook` pulls on a rope); the menu model is in `render/secModel.ts`.
+- **A new menu step:** a new file in `screen/screens/` (the same `Screen` interface as `weaponSelect.ts`) and one `app.register(...)` line in `main.ts`. The catalogue on the phone is generic – the grid with previews is built from `catalog` messages (`kind` says what is being picked), so for picking something else it is enough to send a different catalogue.
+- **The track previews** are saved into the browser's storage. When you change the look of the game and want them regenerated, bump `PREVIEW_VERSION` in `previews.ts`.
 
-## Další příkazy
+## Other commands
 
-| Příkaz | Co dělá |
+| Command | What it does |
 | --- | --- |
-| `npm run dev` | vývojový server (Vite, změny v kódu se projeví hned) |
-| `npm run test:sim` | odjede závody AI se všemi auty na všech tratích bez grafiky a zkontroluje, že dojedou |
-| `npm run check:tracks` | vypíše délku, výšky, největší sklon a nejmenší vzdálenost úseků všech tratí |
-| `npm run gen:elev` | přepočítá výšky trati Cinder Bay z terénu (po změně tvaru ostrova) |
-| `npm run typecheck` | kontrola typů TypeScriptu |
-| `npm run build` + `npm run prod` | sestavení do `dist/` a spuštění bez Vite |
+| `npm run dev` | the development server (Vite, code changes take effect at once) |
+| `npm run test:sim` | runs AI races with every car on every track without graphics and checks that they finish |
+| `npm run check:tracks` | prints the length, heights, largest slope and smallest section distance of every track |
+| `npm run gen:elev` | recomputes the heights of the Cinder Bay track from the terrain (after the island's shape changes) |
+| `npm run typecheck` | TypeScript type checking |
+| `npm run build` + `npm run prod` | a build into `dist/` and running it without Vite |
 
-V konzoli prohlížeče je pro ladění objekt `fbc` (`fbc.sim`, `fbc.view`, `fbc.session.players`, `fbc.show('track')`).
+In the browser console there is an `fbc` object for debugging (`fbc.sim`, `fbc.view`, `fbc.session.players`, `fbc.show('track')`).
 
-## Stav
+## Status
 
-Ověřeno: test simulace (AI dojede všechny tratě), kontrola typů, hra v Chrome (lobby, závod, split-screen, výsledky) a ovladač s emulovaným dotykem včetně odpojení a znovupřipojení.
-**Neověřeno:** skutečný telefon, výkon na konkrétním PC a `npm run build` / `npm run prod`.
-Jízdní vlastnosti a obtížnost jsou vyladěné jen podle simulace – čísla jsou v `game/content/cars.ts` a nahoře v `sim.ts`.
+Verified: the simulation test (the AI finishes every track), type checking, the game in Chrome (lobby, race, split screen, results) and the controller with emulated touch including disconnecting and reconnecting.
+**Not verified:** a real phone, performance on a specific PC and `npm run build` / `npm run prod`.
+The handling and the difficulty are tuned from the simulation only – the numbers are in `game/content/cars.ts` and at the top of `sim.ts`.
 
-Nápady na další rozšíření: kariéra a odemykání aut, další zbraně, střídání dne a noci, hudba, vlastní lak nad barvu typu.
+Ideas for further additions: a career mode and unlocking cars, more weapons, a day/night cycle, music, custom paint over the type's colour.
 
 ## Licence
 
-AGPL-3.0-only – viz soubor `LICENSE`.
+AGPL-3.0-only – see the `LICENSE` file.

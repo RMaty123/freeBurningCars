@@ -1,20 +1,20 @@
 /**
- * Zprávy mezi obrazovkou (host) a telefonem (ovladač).
- * Server je jen přeposílá, takže tenhle soubor je jediná "smlouva" mezi oběma stranami.
+ * Messages between the screen (host) and the phone (controller).
+ * The server only forwards them, so this file is the only "contract" between the two sides.
  */
 import type { SecKind } from '../game/secondary';
 
-/** Stav ovladače – posílá se při každé změně. Plyn drží hra sama, hráč jen zatáčí, brzdí a střílí. */
+/** The controller state – sent on every change. The throttle is held by the game itself, the player only steers, brakes and shoots. */
 export interface InputState {
-  /** zatáčení -1 (vlevo) … 1 (vpravo) */
+  /** steering -1 (left) … 1 (right) */
   s: number;
-  /** brzda / zpátečka 0…1 */
+  /** brake / reverse 0…1 */
   b: number;
   /** FIRE 1 – kulomet */
   f: boolean;
-  /** FIRE 2 – sekundární zbraň (rakety / miny) */
+  /** FIRE 2 – the secondary weapon (rockets / mines) */
   r: boolean;
-  /** druhá půlka tlačítka FIRE 2 – jen auta se dvěma sloty */
+  /** the second half of the FIRE 2 button – cars with two slots only */
   r2: boolean;
   /** drift */
   d: boolean;
@@ -23,10 +23,10 @@ export interface InputState {
 export const EMPTY_INPUT: InputState = { s: 0, b: 0, f: false, r: false, r2: false, d: false };
 
 /**
- * Vstup se po síti posílá jako jedno celé číslo, ne jako objekt – ušetří to většinu paketu
- * (z ~60 bajtů na ~14) i práci s JSONem na obou stranách. Rozložení bitů:
+ * The input is sent over the network as a single integer, not as an object – that saves most of the packet
+ * (from ~60 bytes to ~14) and the JSON work on both sides. Bit layout:
  *   bit 0 = FIRE 1, bit 1 = FIRE 2, bit 2 = drift, bity 3–6 = brzda 0–10,
- *   bity 7–14 = zatáčení 0–200, bit 15 = druhá půlka FIRE 2.
+ *   bits 7–14 = steering 0–200, bit 15 = the second half of FIRE 2.
  */
 export function packInput(i: InputState): number {
   const s = Math.round((Math.max(-1, Math.min(1, i.s)) + 1) * 100);   // 0…200
@@ -46,47 +46,47 @@ export function unpackInput(n: number): InputState {
 }
 
 /**
- * Ovladač -> obrazovka (spolehlivé zprávy).
- * nav / select / back jsou obecné příkazy pro menu (LEFT / SELECT / RIGHT / zpět) –
- * používá je výběr tratě a půjdou použít i pro další výběry (auta, zbraně…).
+ * Controller -> screen (reliable messages).
+ * nav / select / back are generic menu commands (LEFT / SELECT / RIGHT / back) –
+ * the track picker uses them and they will work for other pickers too (cars, weapons…).
  */
 export type CtrlMsg =
   | { type: 'laps'; dir: 1 | -1 }
-  /** přepnutí způsobu zatáčení (tlačítka / náklon telefonu) – smí jen první hráč */
+  /** switching the steering type (buttons / phone tilt) – the first player only */
   | { type: 'assist' }
-  /** počet AI soupeřů (0 = jede se jen s lidmi) */
+  /** the number of AI rivals (0 = humans only) */
   | { type: 'bots'; dir: 1 | -1 }
   | { type: 'nav'; dir: 1 | -1 }
   | { type: 'select' }
   | { type: 'back' }
-  /** výběr auta / zbraně: ťuknutí na položku v nabídce (ještě nepotvrzeno) */
+  /** car / weapon picker: tapping an entry in the catalogue (not confirmed yet) */
   | { type: 'pick'; idx: number }
-  /** výběr auta / zbraně: potvrzení / zrušení potvrzení */
+  /** car / weapon picker: confirming / un-confirming */
   | { type: 'ready'; on: boolean }
-  /** měření odezvy: obrazovka hned vrátí stejné `t` zpátky (viz 'pong') */
+  /** latency measurement: the screen sends the same `t` straight back (see 'pong') */
   | { type: 'ping'; t: number }
-  /** vypnutí / nastartování motoru (jen na testovacím placu) */
+  /** switching the engine off / starting it (test ground only) */
   | { type: 'engine'; on: boolean };
 
 /** lobby → track → cars → guns (FIRE 1) → secs (FIRE 2) → countdown → race → results → track … */
 export type Phase = 'lobby' | 'track' | 'cars' | 'guns' | 'secs' | 'countdown' | 'race' | 'results';
 
-/** Co se zrovna vybírá – nabídka na telefonu je pro všechno stejná. */
+/** What is being picked – the catalogue on the phone is the same for everything. */
 export type PickKind = 'car' | 'gun' | 'sec';
 
-/** Co má ovladač ukázat na obrazovce menu (LEFT / SELECT / RIGHT). */
+/** What the controller should show on the menu screen (LEFT / SELECT / RIGHT). */
 export interface MenuInfo {
-  /** nadpis, např. "VÝBĚR TRATĚ" */
+  /** the heading, e.g. "TRACK PICKER" */
   title: string;
-  /** právě vybraná položka */
+  /** the currently selected entry */
   label: string;
-  /** doplňkový řádek, např. "2 / 3 · 1,7 km" */
+  /** an extra line, e.g. "2 / 3 · 1.7 km" */
   sub: string;
-  /** jméno hráče, který vybírá */
+  /** the name of the player who is picking */
   by: string;
 }
 
-/** Obrazovka -> ovladač. */
+/** Screen -> controller. */
 export type HostMsg =
   | {
       type: 'state';
@@ -94,30 +94,30 @@ export type HostMsg =
       slot: number;
       color: string;
       name: string;
-      /** vybrané auto a zbraně (indexy do nabídek) a jestli je výběr potvrzený */
+      /** the chosen car and weapons (indices into the catalogues) and whether the choice is confirmed */
       carIdx: number;
       gunIdx: number;
       secIdx: number;
-      /** druhá zbraň FIRE 2 (auta se dvěma sloty), jinak -1 */
+      /** the second FIRE 2 weapon (cars with two slots), otherwise -1 */
       secIdx2: number;
-      /** kolik zbraní FIRE 2 si tohle auto vybírá (1 nebo 2) */
+      /** how many FIRE 2 weapons this car picks (1 or 2) */
       secSlots: number;
       ready: boolean;
       master: boolean;
-      /** připojil se během závodu a čeká na další */
+      /** joined during a race and is waiting for the next one */
       waiting: boolean;
       laps: number;
-      /** kolik AI soupeřů pojede */
+      /** how many AI rivals will race */
       bots: number;
-      /** typ hry: true = zatáčí se náklonem telefonu, false = tlačítky LEFT/RIGHT */
+      /** control type: true = steering by tilting the phone, false = the LEFT/RIGHT buttons */
       tilt: boolean;
-      /** zapnuté cheaty (nastavuje se jen na PC): vypínač motoru všude a nabídka pomocných brzd */
+      /** cheats on (set on the PC only): the engine switch everywhere and the braking assist on offer */
       cheats: boolean;
-      /** pomocné brzdy tohohle hráče – každý si je zapíná sám, výchozí je vypnuto */
+      /** this player's braking assist – everyone switches it on themselves, off by default */
       assist: boolean;
-      /** testovací plac: volná jízda bez kol, na ovladači přibude vypínač motoru */
+      /** test ground: free drive with no laps, the controller gains an engine switch */
       open: boolean;
-      /** vyplněno ve fázích s menu (výběr tratě…) */
+      /** filled in during phases with a menu (track picker…) */
       menu?: MenuInfo;
     }
   | {
@@ -126,31 +126,31 @@ export type HostMsg =
       total: number;
       lap: number;
       laps: number;
-      /** na volné ploše místo kol: kolik aut hráč zničil (jinak chybí) */
+      /** on open ground instead of laps: how many cars the player has wrecked (otherwise missing) */
       kills?: number;
-      /** běží motor? (vypínač na testovacím placu – stav drží obrazovka) */
+      /** is the engine running? (the switch on the test ground – the state is held by the screen) */
       engine: boolean;
-      /** pomocné brzdy právě přibrzďují (ovladač to ukáže na tlačítku BRZDY) */
+      /** the braking assist is braking right now (the controller shows it on the BRAKE button) */
       braking?: boolean;
       hp: number;
-      /** zbývající boost 0…1 */
+      /** remaining boost 0…1 */
       nitro: number;
-      /** smí se teď přepínat motor? (plac, nebo zapnuté cheaty) */
+      /** can the engine be switched right now? (the test ground, or cheats on) */
       engineSw: boolean;
-      /** která sekundární zbraň (ikona v HUD na telefonu) */
+      /** which secondary weapon (the HUD icon on the phone) */
       sec: SecKind;
       ammo: number;
-      /** druhá zbraň FIRE 2, když ji auto má – tlačítko se pak rozdělí na dvě půlky */
+      /** the second FIRE 2 weapon, when the car has one – the button then splits into two halves */
       sec2?: SecKind;
       ammo2?: number;
       dead: boolean;
       finished: boolean;
-      /** nabití laseru 0…1 (u ostatních zbraní 0) */
+      /** laser charge 0…1 (0 for the other weapons) */
       charge: number;
-      /** zbývající paprsek 0…1 */
+      /** remaining beam 0…1 */
       beam: number;
     }
-  /** jedna položka nabídky (aut nebo zbraní) – posílá se při vstupu do výběru, kus po kuse */
+  /** one catalogue entry (cars or weapons) – sent entry by entry when a picker opens */
   | {
       type: 'catalog';
       kind: PickKind;
@@ -158,12 +158,12 @@ export type HostMsg =
       total: number;
       name: string;
       tagline: string;
-      /** náhled (data URL) */
+      /** preview (data URL) */
       img: string;
       /** ukazatele 1–10 s popiskem, co je co */
       ratings: { l: string; v: number }[];
     }
   | { type: 'buzz'; ms: number }
-  /** odpověď na 'ping' – telefon z toho spočítá odezvu tam a zpátky */
+  /** the answer to 'ping' – the phone computes the round-trip latency from it */
   | { type: 'pong'; t: number }
   | { type: 'kicked'; reason: string };

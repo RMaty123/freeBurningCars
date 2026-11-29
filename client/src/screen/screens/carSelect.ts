@@ -1,11 +1,11 @@
 /**
- * Výběr aut – každý hráč má na obrazovce vlastní výřez garáže s 3D autem; dole je jmenovka hráče a staty auta.
+ * Car picker – every player gets their own slice of the garage with a 3D car; below it the player name and the car stats.
  *
- * Na telefonu si hráč ťukne na auto v nabídce (auto se hned ukáže na obrazovce) a pak ho musí POTVRDIT –
- * ťuknout vedle je snadné, proto dva kroky. Potvrzení jde vzít zpět. Když mají potvrzeno všichni, startuje závod.
- * Klávesnice na PC: ←/→ auto, ENTER potvrdit, ESC zpět.
+ * On the phone a player taps a car in the catalogue (it shows up on the screen right away) and then has to CONFIRM it –
+ * tapping next to it is easy, hence two steps. A confirmation can be taken back. Once everyone has confirmed, the race starts.
+ * Keyboard on the PC: ←/→ car, ENTER confirm, ESC back.
  *
- * Nabídka se staví z game/content/cars.ts (peníze ani zamykání aut tu zatím nejsou).
+ * The catalogue is built from game/content/cars.ts (there is no money or car unlocking yet).
  */
 import { PLAYER_COLORS, hexCss } from '../../game/cars';
 import { CAR_TYPES, carRatings, carColor } from '../../game/content/cars';
@@ -13,36 +13,36 @@ import type { CtrlMsg } from '../../shared/protocol';
 import { $, App, Screen } from '../app';
 import { KBD, Player } from '../session';
 
-/** jak dlouho po potvrzení posledního hráče se čeká, než začne závod (s) */
+/** how long after the last player confirms the race waits before it starts (s) */
 const START_DELAY = 1.3;
 
-/** řádky ukazatelů pod jmenovkou */
+/** the stat rows under the name tag */
 const STAT_ROWS: [keyof ReturnType<typeof carRatings>, string][] = [
-  ['speed', 'RYCHLOST'], ['armor', 'PANCÍŘ'], ['handling', 'ŘÍZENÍ'],
+  ['speed', 'SPEED'], ['armor', 'ARMOUR'], ['handling', 'HANDLING'],
 ];
 
 interface Panel {
   pid: string;
-  /** panel = zároveň oblast, do které se kreslí 3D auto */
+  /** the panel = also the area the 3D car is drawn into */
   el: HTMLElement;
-  /** co je v panelu vypsané ("index auta|potvrzeno"), ať se nepřepisuje zbytečně */
+  /** what is written in the panel ("car index|confirmed"), so it is not rewritten for nothing */
   shown: string;
 }
 
 export class CarSelectScreen implements Screen {
   private panels: Panel[] = [];
-  /** odpočet do startu, když mají všichni potvrzeno (-1 = neběží) */
+  /** countdown to the start once everyone has confirmed (-1 = not running) */
   private startT = -1;
 
   constructor(private app: App) {}
 
-  /** garáž sdílená s výběrem zbraní */
+  /** the garage shared with the weapon picker */
   private get room() {
     return this.app.showroom;
   }
 
-  // ------------------------------------------------------------ panely hráčů
-  /** Postaví panely pro aktuální hráče (jen když se sestava změnila). */
+  // ------------------------------------------------------------ player panels
+  /** Builds the panels for the current players (only when the line-up changed). */
   private build() {
     const players = this.app.session.active();
     const same = players.length === this.panels.length && players.every((p, i) => this.panels[i].pid === p.pid);
@@ -55,7 +55,7 @@ export class CarSelectScreen implements Screen {
       el.className = 'cs-panel';
       el.style.setProperty('--pc', hexCss(PLAYER_COLORS[p.slot]));
       el.innerHTML = `
-        <div class="cs-stamp">PŘIPRAVEN</div>
+        <div class="cs-stamp">READY</div>
         <div class="cs-plate">
           <div class="cs-car"></div>
           <div class="cs-name"></div>
@@ -70,11 +70,11 @@ export class CarSelectScreen implements Screen {
     this.room.setCount(players.length);
   }
 
-  /** Přepíše panely a auta v garáži podle toho, co mají hráči vybráno. */
+  /** Rewrites the panels and the cars in the garage to match what the players have picked. */
   private sync() {
     this.build();
     const players = this.app.session.active();
-    // auto v garáži stojí v barvě, ve které se pojede – barva patří vozu, ne hráči
+    // the car stands in the garage in the colour it will race in – the colour belongs to the car, not the player
     players.forEach((p, i) => {
       const panel = this.panels[i];
       const car = CAR_TYPES[p.carIdx];
@@ -85,7 +85,7 @@ export class CarSelectScreen implements Screen {
       panel.shown = key;
       const q = (s: string) => panel.el.querySelector(s) as HTMLElement;
       q('.cs-car').textContent = car.name;
-      // šrot má mizerné jízdní vlastnosti, zato si veze dvě zbraně FIRE 2 – ať je to vidět hned
+      // the junk handles terribly but carries two FIRE 2 weapons – make that obvious right away
       q('.cs-perk').hidden = (car.secSlots ?? 1) < 2;
       const r = carRatings(car);
       panel.el.querySelectorAll<HTMLElement>('.cs-pips').forEach((row) => {
@@ -93,14 +93,14 @@ export class CarSelectScreen implements Screen {
         Array.from(row.children).forEach((pip, k) => pip.classList.toggle('on', k < n));
       });
       panel.el.classList.toggle('ready', p.ready);
-      q('.cs-status').textContent = p.ready ? '✔ POTVRZENO' : p.pid === KBD ? '←/→ vyber · ENTER potvrď' : 'vybírá na telefonu…';
+      q('.cs-status').textContent = p.ready ? '✔ CONFIRMED' : p.pid === KBD ? '←/→ pick · ENTER confirm' : 'picking on the phone…';
     });
     const all = this.allReady();
     $('cs-banner').hidden = !all;
     if (all && this.startT < 0) this.startT = START_DELAY;
     if (!all) this.startT = -1;
     const waiting = players.filter((p) => !p.ready).map((p) => p.name);
-    $('cs-hint').textContent = all ? 'VŠICHNI POTVRDILI – TEĎ ZBRAŇ!' : `POTVRĎTE AUTO · ČEKÁ SE NA: ${waiting.join(', ')}`;
+    $('cs-hint').textContent = all ? 'EVERYONE CONFIRMED – NOW THE WEAPON!' : `CONFIRM YOUR CAR · WAITING FOR: ${waiting.join(', ')}`;
   }
 
   private allReady(): boolean {
@@ -108,16 +108,16 @@ export class CarSelectScreen implements Screen {
     return players.length > 0 && players.every((p) => p.ready);
   }
 
-  /** Pošle hráči nabídku aut – každé auto v náhledu ve své barvě. */
+  /** Sends the player the car catalogue – every car previewed in its own colour. */
   private sendCatalog(p: Player) {
     if (p.pid === KBD) return;
     CAR_TYPES.forEach((car, idx) => {
       const r = carRatings(car);
       this.app.session.send(p, {
         type: 'catalog', kind: 'car', idx, total: CAR_TYPES.length, name: car.name,
-        tagline: car.tagline + ((car.secSlots ?? 1) > 1 ? ' · DVĚ ZBRANĚ FIRE 2' : ''),
+        tagline: car.tagline + ((car.secSlots ?? 1) > 1 ? ' · TWO FIRE 2 WEAPONS' : ''),
         img: this.room.thumbnail(car, car.color),
-        ratings: [{ l: 'RYCHLOST', v: r.speed }, { l: 'ZRYCHLENÍ', v: r.accel }, { l: 'ŘÍZENÍ', v: r.handling }, { l: 'PANCÍŘ', v: r.armor }],
+        ratings: [{ l: 'SPEED', v: r.speed }, { l: 'ACCELERATION', v: r.accel }, { l: 'HANDLING', v: r.handling }, { l: 'ARMOUR', v: r.armor }],
       });
     });
   }
@@ -158,7 +158,7 @@ export class CarSelectScreen implements Screen {
     }
   }
 
-  /** Místo trati se kreslí garáž – pro každý panel jeden výřez. */
+  /** Instead of a track, the garage is drawn – one slice per panel. */
   render(): boolean {
     this.room.render(this.panels.map((p) => {
       const r = p.el.getBoundingClientRect();
@@ -170,7 +170,7 @@ export class CarSelectScreen implements Screen {
   command(p: Player, m: CtrlMsg) {
     const { app } = this;
     if (m.type === 'pick') {
-      // potvrzené auto se nedá omylem přepnout – nejdřív je potřeba potvrzení zrušit
+      // a confirmed car cannot be switched by accident – the confirmation has to be taken back first
       if (p.ready || !Number.isInteger(m.idx) || m.idx < 0 || m.idx >= CAR_TYPES.length) return;
       p.carIdx = m.idx;
       app.audio.ui();

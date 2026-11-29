@@ -1,6 +1,6 @@
 /**
- * Vykreslování hry: scéna, auta, střely, bedny, kamery a split-screen.
- * Simulaci jen čte – nic v ní nemění.
+ * Rendering the game: the scene, cars, projectiles, crates, cameras and split screen.
+ * It only reads the simulation – it changes nothing in it.
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -25,13 +25,13 @@ interface CarView {
   wrecked: boolean;
   roll: number; pitch: number;
   smokeAcc: number; tireAcc: number; fireAcc: number; dustAcc: number;
-  /** otáčky svazku hlavní minigunu (rad/s) – roztáčí se při střelbě a pak dobíhá */
+  /** revs of the minigun barrel bundle (rad/s) – it spins up while firing and then winds down */
   gunSpin: number;
 }
 
 interface Rig {
   cam: THREE.PerspectiveCamera;
-  carId: number; // -1 = televizní kamera
+  carId: number; // -1 = the TV camera
   heading: number;
   fov: number;
   shake: number;
@@ -46,22 +46,22 @@ function angDiff(a: number, b: number): number {
   return d;
 }
 
-/** typy televizních záběrů */
+/** types of TV shot */
 const SHOT_CHASE = 0, SHOT_FLYBY = 1, SHOT_CRANE = 2;
-/** Kolik háků se naráz vykreslí – simulace jich víc než jeden na auto nepustí. */
+/** How many hooks are drawn at once – the simulation allows no more than one per car. */
 const MAX_HOOKS = 8;
-/** barvy prachu podle povrchu – počítají se jednou a pak se jen čtou */
+/** dust colours by surface – computed once and then only read */
 const SURF_COLORS = new Map<SurfaceId, THREE.Color>();
 function surfColor(id: SurfaceId): THREE.Color {
   let c = SURF_COLORS.get(id);
   if (!c) { c = new THREE.Color(SURFACES[id].dustColor); SURF_COLORS.set(id, c); }
   return c;
 }
-/** nejvíc sopečných pum ve vzduchu naráz */
+/** the most volcanic bombs in the air at once */
 const MAX_BOMBS = 28;
-/** poloměr výstražného kroužku pumy (m) – o kousek víc, než kam sahá výbuch */
+/** radius of a bomb's warning ring (m) – a little more than the blast reaches */
 const BOMB_MARK_R = 10;
-/** Osa, podél které jsou postavené lano i hlavice háku. */
+/** The axis the rope and the hook head are built along. */
 const FWD = new THREE.Vector3(0, 0, 1);
 
 export class GameView {
@@ -70,7 +70,7 @@ export class GameView {
   effects = new Effects();
   world: World | null = null;
   private track: Track | null = null;
-  /** v menu (lobby, výběr tratě) kamera jen pomalu letí nad tratí místo televizní režie */
+  /** in a menu (lobby, track picker) the camera only drifts slowly above the track instead of TV direction */
   menuCam = false;
   private droneS = 0;
   quality: 'high' | 'low' = 'high';
@@ -82,7 +82,7 @@ export class GameView {
   private envRT: THREE.WebGLRenderTarget | null = null;
 
   private bullets: THREE.InstancedMesh;
-  /** paprsky laseru – jeden na auto, staví se až když je potřeba */
+  /** laser beams – one per car, built only when needed */
   private beams: THREE.Mesh[] = [];
   private beamGeo: THREE.BufferGeometry | null = null;
   private tmpColor = new THREE.Color();
@@ -90,27 +90,27 @@ export class GameView {
   private tmpDir = new THREE.Vector3();
   private tmpVec2 = new THREE.Vector3();
   private rockets: THREE.InstancedMesh;
-  /** miny: tělo, výstražný pruh a svítící čočka – každý materiál jedna instancovaná síť */
+  /** mines: the body, the warning stripe and the glowing lens – one instanced mesh per material */
   private mines: THREE.InstancedMesh[] = [];
-  /** ta z nich, co svítí – každá mina si v ní blikne vlastní barvou */
+  /** the glowing one of them – every mine blinks its own colour in it */
   private mineLight: THREE.InstancedMesh | null = null;
-  /** míčky: skořápka a červené pruhy */
+  /** balls: the shell and the red stripes */
   private balls: THREE.InstancedMesh[] = [];
-  /** rozpínající se EMP vlny: prstenec ve výšce aut a druhý po zemi (jedna dvojice na vlnu) */
+  /** expanding EMP waves: a ring at car height and another along the ground (one pair per wave) */
   private waves: THREE.Mesh[] = [];
   private waveRings: THREE.Mesh[] = [];
   private waveGeo: THREE.BufferGeometry | null = null;
   private waveRingGeo: THREE.BufferGeometry | null = null;
-  /** hlavice háků ve vzduchu a lana k nim (jedno na auto) */
+  /** hook heads in the air and the ropes to them (one per car) */
   private hookHeads: THREE.InstancedMesh;
-  /** sopečné pumy a jejich výstražné kroužky na zemi */
+  /** volcanic bombs and their warning rings on the ground */
   private bombRocks: THREE.InstancedMesh;
   private bombMarks: THREE.InstancedMesh;
   private ropes: THREE.Mesh[] = [];
-  /** silové pole štítu (jedno na auto, které ho má zapnuté) */
+  /** the shield force field (one per car that has it on) */
   private guards: THREE.Group[] = [];
   private guardGeo: THREE.BufferGeometry | null = null;
-  /** energetické stěny zábran proti předjíždění */
+  /** the energy walls of the anti-overtaking blockers */
   private barriers: THREE.Mesh[] = [];
   private barrierTex: THREE.Texture | null = null;
   private pickupGroup = new THREE.Group();
@@ -122,11 +122,11 @@ export class GameView {
   private blobTex = blobTexture();
   private dummy = new THREE.Object3D();
   private time = 0;
-  /** vzdálenost televizní kamery od auta */
+  /** distance of the TV camera from the car */
   tvDist = 12.5;
   private tvTarget = 0;
   private tvSwitch = 0;
-  /** televizní kamera: typ záběru, zbývající čas, pevný bod (průlet / jeřáb) a vyhlazená pozice */
+  /** the TV camera: shot type, time left, the fixed point (fly-by / crane) and the smoothed position */
   private tvShot = SHOT_CHASE;
   private tvShotT = 0;
   private tvCut = true;
@@ -146,7 +146,7 @@ export class GameView {
 
     this.scene.add(this.carGroup, this.pickupGroup, this.effects.group);
 
-    // střely
+    // projectiles
     const bulletGeo = new THREE.BoxGeometry(0.1, 0.1, 2.8);
     this.bullets = new THREE.InstancedMesh(bulletGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }), 400);
     const rocketGeo = mergeGeometries([
@@ -155,9 +155,9 @@ export class GameView {
       new THREE.BoxGeometry(0.5, 0.04, 0.3).translate(0, 0, -0.45),
       new THREE.BoxGeometry(0.04, 0.5, 0.3).translate(0, 0, -0.45),
     ])!;
-    // olivový trup, motor zezadu žhne – stejná barva jako raketa v nabídce
+    // an olive body, the engine glowing at the back – the same colour as the rocket in the menu
     this.rockets = new THREE.InstancedMesh(rocketGeo, new THREE.MeshStandardMaterial({ color: ROCKET_COLORS.metal, metalness: 0.5, roughness: 0.45, emissive: 0x3a2a04 }), 24);
-    // miny leží na zemi: stejný model jako v nabídce, jen kreslený instancovaně
+    // mines lie on the ground: the same model as in the menu, only drawn instanced
     const mp = mineParts();
     const lightMat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
     const mineMats: [THREE.BufferGeometry[], THREE.Material][] = [
@@ -174,7 +174,7 @@ export class GameView {
       if (mat === lightMat) this.mineLight = im;
       this.mines.push(im);
     }
-    // míčky: je jich hodně a jsou malé, takže bez stínů – jinak by to zbytečně zdražilo snímek
+    // balls: there are many of them and they are small, so no shadows – otherwise they would needlessly cost a frame
     const bp = ballParts();
     const ballMats: [THREE.BufferGeometry[], THREE.Material][] = [
       [bp.shell, new THREE.MeshStandardMaterial({ color: BALL_COLORS.shell, metalness: 0.25, roughness: 0.45 })],
@@ -184,7 +184,7 @@ export class GameView {
       const geo = mergeParts(parts);
       if (geo) this.balls.push(new THREE.InstancedMesh(geo, mat, MAX_DROPS));
     }
-    // sopečné pumy: rozžhavený kus čediče a kroužek na zemi, kam dopadne
+    // volcanic bombs: a red-hot lump of basalt and a ring on the ground where it will land
     this.bombRocks = new THREE.InstancedMesh(
       new THREE.IcosahedronGeometry(2.6, 0),
       new THREE.MeshStandardMaterial({ color: 0x2a1a14, emissive: 0xff5208, emissiveIntensity: 2.4, roughness: 1, flatShading: true }),
@@ -199,7 +199,7 @@ export class GameView {
       MAX_BOMBS,
     );
 
-    // hlavice háku: stejný kus železa jako v nabídce
+    // the hook head: the same piece of iron as in the menu
     const hookGeo = mergeParts(hookHeadParts())!;
     this.hookHeads = new THREE.InstancedMesh(hookGeo, new THREE.MeshStandardMaterial({ color: HOOK_COLORS.metal, metalness: 0.85, roughness: 0.3 }), MAX_HOOKS);
     this.hookHeads.castShadow = true;
@@ -216,8 +216,8 @@ export class GameView {
 
   resize() {
     this.width = window.innerWidth; this.height = window.innerHeight;
-    // Na 4K TV znamená pixelRatio 2 čtyřnásobek pixelů a tím i delší snímek – a delší snímek
-    // je přímo odezva ovládání (vstup se zpracuje mezi snímky). 1,5 je rozumný strop.
+    // On a 4K TV a pixelRatio of 2 means four times the pixels and therefore a longer frame – and a longer frame
+    // is control latency outright (input is processed between frames). 1.5 is a sensible cap.
     this.renderer.setPixelRatio(this.quality === 'high' ? Math.min(window.devicePixelRatio || 1, 1.5) : 1);
     this.renderer.setSize(this.width, this.height, false);
   }
@@ -231,7 +231,7 @@ export class GameView {
     this.resize();
   }
 
-  // ------------------------------------------------------------ trať / svět
+  // ------------------------------------------------------------ track / world
   setTrack(track: Track) {
     this.track = track;
     this.droneS = 0;
@@ -245,12 +245,12 @@ export class GameView {
     this.effects.dust.setHex(th.dust);
     this.world.sun.castShadow = this.quality === 'high';
 
-    // odrazy na laku: environment mapa z oblohy (v noci navíc pár "neonů")
+    // paint reflections: an environment map from the sky (plus a few "neons" at night)
     const envScene = new THREE.Scene();
     const sky = this.world.sky.clone();
     envScene.add(sky);
     if (th.night) {
-      // barvy "neonů" v odrazech laku: letiště má sodíkovou oranžovou a studenou runway modř
+      // the colours of the "neons" in the paint reflections: the airport has sodium orange and cold runway blue
       const cards: [number, number, number, number][] = this.track.def.theme === 'airport'
         ? [[0xffa23c, 300, 120, 0], [0x6fa8ff, -300, 100, 80], [0xff7a2a, 0, 160, -320], [0xe8f2ff, 80, 90, 320]]
         : [[0xff2bd0, 300, 120, 0], [0x22e0ff, -300, 100, 80], [0xffb060, 0, 160, -320], [0x8060ff, 80, 90, 320]];
@@ -267,7 +267,7 @@ export class GameView {
     this.scene.environmentIntensity = th.env;
   }
 
-  // ------------------------------------------------------------ nový závod
+  // ------------------------------------------------------------ a new race
   setSim(sim: Sim, viewCarIds: number[]) {
     for (const c of this.cars) { this.carGroup.remove(c.v.root); disposeCar(c.v); (c.tag.material as THREE.SpriteMaterial).map?.dispose(); c.tag.material.dispose(); }
     this.cars = [];
@@ -323,7 +323,7 @@ export class GameView {
     this.setViews(viewCarIds);
   }
 
-  /** Rozdělení obrazovky: 1 hráč = celá, 2 = nad sebou, 3–4 = mřížka 2×2 (při 3 hráčích je čtvrté okno TV kamera). */
+  /** Screen split: 1 player = the whole screen, 2 = above each other, 3–4 = a 2×2 grid (with 3 players the fourth window is the TV camera). */
   setViews(carIds: number[]) {
     const n = carIds.length;
     const ids = n === 0 ? [-1] : n === 3 ? [...carIds, -1] : carIds.slice(0, 4);
@@ -337,12 +337,12 @@ export class GameView {
     }));
   }
 
-  /** Obdélníky jednotlivých pohledů v CSS pixelech (pro HUD). */
+  /** The rectangles of the individual views in CSS pixels (for the HUD). */
   getRects(): ViewRect[] {
     return this.rigs.map((r) => ({ x: r.rect.x * this.width, y: r.rect.y * this.height, w: r.rect.w * this.width, h: r.rect.h * this.height, carId: r.carId }));
   }
 
-  /** Mesh paprsku pro auto `i` (válec podél osy Z o jednotkové délce). */
+  /** The beam mesh for car `i` (a cylinder along the Z axis of unit length). */
   private beam(i: number): THREE.Mesh {
     let m = this.beams[i];
     if (m) return m;
@@ -358,13 +358,13 @@ export class GameView {
   }
 
   /**
-   * EMP vlna `i`: dva tenké prstence (jeden po zemi, druhý ve výšce aut), které se rozjíždějí ven.
-   * Schválně to není koule ani průhledná stěna – kamera bývá vlně v cestě a plocha přes půl
-   * obrazovky by s aditivním mícháním obraz vybílila. Dva prstence jsou levné a čitelné.
+   * EMP wave `i`: two thin rings (one along the ground, the other at car height) that race outwards.
+   * Deliberately not a sphere or a transparent wall – the camera is often in the wave's way and a surface across half
+   * the screen would wash the image out with additive blending. Two rings are cheap and readable.
    */
   private wave(i: number): [THREE.Mesh, THREE.Mesh] {
     if (this.waves[i]) return [this.waves[i], this.waveRings[i]];
-    // mezikruží: při zvětšení zůstane poměrně tenké, ať je vlna jakkoli velká
+    // an annulus: when scaled up it stays relatively thin, however big the wave gets
     this.waveGeo ??= new THREE.RingGeometry(0.93, 1, 48).rotateX(-Math.PI / 2);
     this.waveRingGeo ??= new THREE.RingGeometry(0.965, 1, 48).rotateX(-Math.PI / 2);
     const mat = () => new THREE.MeshBasicMaterial({
@@ -379,7 +379,7 @@ export class GameView {
     return [high, ground];
   }
 
-  /** Mesh lana pro hák `i` (stejný válec jako paprsek, jen tmavý a tenký). */
+  /** The rope mesh for hook `i` (the same cylinder as the beam, only dark and thin). */
   private rope(i: number): THREE.Mesh {
     let m = this.ropes[i];
     if (m) return m;
@@ -392,8 +392,8 @@ export class GameView {
   }
 
   /**
-   * Bublina štítu `i`: plná koule a přes ni drátěná síť, obě sčítací –
-   * zevnitř i zvenku je to pořád vidět a auto to nezakryje.
+   * Shield bubble `i`: a solid sphere with a wire net over it, both additive –
+   * it stays visible from inside and outside and does not hide the car.
    */
   private guard(i: number): THREE.Group {
     let g = this.guards[i];
@@ -418,7 +418,7 @@ export class GameView {
     return g;
   }
 
-  /** Stěna zábrany `i`: svislá plocha napříč tratí s posouvající se mříží. */
+  /** Blocker wall `i`: a vertical surface across the track with a scrolling grid. */
   private barrier(i: number): THREE.Mesh {
     let m = this.barriers[i];
     if (m) return m;
@@ -433,7 +433,7 @@ export class GameView {
     return m;
   }
 
-  // ------------------------------------------------------------ události → efekty
+  // ------------------------------------------------------------ events → effects
   handleEvents(sim: Sim, events: SimEvent[]) {
     const fx = this.effects;
     for (const e of events) {
@@ -449,12 +449,12 @@ export class GameView {
           break;
         case 'spark': fx.sparks(e.x, (e.y ?? 0) + 0.7, e.z, 4, 7); break;
         case 'guard':
-          // rána se rozprskla o štít – modrý záblesk, auto to ani neškublo
+          // the shot scattered against the shield – a blue flash, the car did not even twitch
           fx.flash(e.x, e.y, e.z, 2.4, 1.1, 2.4, 3.4, 0.14);
           fx.sparks(e.x, e.y, e.z, 5, 7, 1.0, 2.2, 3.4);
           break;
         case 'barrier':
-          // auto se opřelo do cizí stěny – fialové jiskry a škubnutí kamery
+          // the car leaned into somebody else's wall – purple sparks and a camera jolt
           fx.sparks(e.x, e.y, e.z, 6, 8, 2.6, 1.2, 3.4);
           if (e.force > 12) this.shakeCar(e.car, Math.min(0.3, e.force * 0.012));
           break;
@@ -472,7 +472,7 @@ export class GameView {
           this.shakeCar(e.car, Math.min(0.7, e.force * 0.04));
           break;
         case 'land': {
-          // dopad ze seskokové rampy: prach od kol a lehké zatřesení
+          // a landing from the drop ramp: dust off the wheels and a light shake
           const n = Math.min(14, 3 + Math.round(e.force * 0.4));
           for (let k = 0; k < n; k++) {
             const a = (k / n) * Math.PI * 2;
@@ -511,7 +511,7 @@ export class GameView {
     for (const r of this.rigs) if (r.carId === carId) r.shake = Math.max(r.shake, amount);
   }
 
-  // ------------------------------------------------------------ synchronizace se simulací
+  // ------------------------------------------------------------ syncing with the simulation
   update(sim: Sim, dt: number) {
     this.time += dt;
     const fx = this.effects;
@@ -530,7 +530,7 @@ export class GameView {
       if (cv.headlight) cv.headlight.visible = !c.dead;
 
       if (c.dead) {
-        // vrak nadskočí a hoří
+        // the wreck bounces and burns
         const k = 2.6 - c.deadT;
         v.root.position.y = c.y + Math.max(0, 7 * k - 9.5 * k * k);
         v.body.rotation.x = Math.min(0.5, k * 1.2) * 0.4;
@@ -542,39 +542,39 @@ export class GameView {
       }
       v.root.visible = c.invuln <= 0 || Math.floor(t * 14) % 2 === 0;
 
-      // náklon karoserie – sklon vozovky se přičítá k rozjezdu/brzdění
+      // body roll – the roadway slope is added to acceleration/braking
       const rollT = THREE.MathUtils.clamp(c.yawRate * c.speed * 0.0017, -0.1, 0.1);
       const pitchT = THREE.MathUtils.clamp(-c.accel * 0.0032, -0.05, 0.07) - Math.atan(c.grade);
       const k = Math.min(1, dt * 9);
       cv.roll += (rollT - cv.roll) * k; cv.pitch += (pitchT - cv.pitch) * k;
       v.body.rotation.z = cv.roll;
       v.body.rotation.x = cv.pitch;
-      v.body.position.y = Math.abs(c.speed) > 3 ? Math.sin(t * 31 + i) * 0.006 : Math.sin(t * 22 + i) * 0.004; // chvění motoru
-      // světelný kužel se na svahu naklopí s vozovkou, ať nezajede do kopce
+      v.body.position.y = Math.abs(c.speed) > 3 ? Math.sin(t * 31 + i) * 0.006 : Math.sin(t * 22 + i) * 0.004; // engine vibration
+      // the light cone tilts with the roadway on a slope, so it does not drive into the hill
       if (cv.headlight) {
         const ga = Math.atan(c.grade);
         cv.headlight.rotation.x = -ga;
         cv.headlight.position.y = 0.08 + Math.tan(ga) * (c.stats.shape.length / 2 + 7.5);
       }
 
-      // kola
+      // wheels
       const spin = (c.speed * dt) / c.stats.shape.wheelR;
       for (let w = 0; w < 4; w++) v.spins[w].rotation.x += spin;
       v.wheels[0].rotation.y = v.wheels[1].rotation.y = -c.steer * 0.42;
 
-      // minigun: při střelbě se svazek hlavní roztočí, po puštění spouště dobíhá
+      // minigun: the barrel bundle spins up while firing and winds down after the trigger is released
       if (v.gunSpins.length) {
         const want = c.fireCd > 0 ? 34 : 0;
         cv.gunSpin += (want - cv.gunSpin) * Math.min(1, dt * (want ? 9 : 2.4));
         if (cv.gunSpin > 0.02) for (const g of v.gunSpins) g.rotation.z += cv.gunSpin * dt;
       }
 
-      // světla + záblesk při zásahu
+      // lights + a flash when hit
       v.rearLights.emissiveIntensity = Math.max(c.input.brake, c.assistK) > 0.1 ? 4.5 : 1.4;
       const fl = c.hitFlash * 3;
       v.paint.emissive.setRGB(fl, fl * 0.8, fl * 0.6);
 
-      // částice
+      // particles
       const rearX = c.x - fxd * (c.stats.shape.length / 2), rearZ = c.z - fzd * (c.stats.shape.length / 2);
       if (c.nitroOn) {
         for (const sx of [-0.5, 0.5]) {
@@ -585,7 +585,7 @@ export class GameView {
         cv.tireAcc += dt * 46;
         while (cv.tireAcc > 1) { cv.tireAcc--; const sx = Math.random() < 0.5 ? -0.8 : 0.8; fx.tireSmoke(rearX - fzd * sx + fxd * 0.6, rearZ + fxd * sx + fzd * 0.6, c.vx, c.vz, c.y); }
       }
-      // prach a sprška podle povrchu – písek sype, mělčina stříká
+      // dust and spray by surface – sand pours, shallows splash
       const sd = SURFACES[c.surf];
       if (!c.air && sd.dust > 0 && Math.abs(c.speed) > 5) {
         const hard = c.drifting || c.slip > 4 ? 1.9 : 1;
@@ -606,21 +606,21 @@ export class GameView {
       }
     });
 
-    // střely
+    // projectiles
     const d = this.dummy;
     let n = 0;
     for (const b of sim.bullets) {
       if (n >= 400) break;
       d.position.set(b.x, b.y, b.z);
       d.rotation.set(0, Math.atan2(b.vx, b.vz), 0);
-      // těžší kulomet má větší a delší stopu
+      // the heavier machine gun has a bigger and longer tracer
       d.scale.set(b.gun.tracer, b.gun.tracer, 0.7 + b.gun.tracer * 0.5);
       d.updateMatrix();
       this.bullets.setMatrixAt(n, d.matrix);
       this.bullets.setColorAt(n, this.tmpColor.setHex(b.gun.color));
       n++;
     }
-    // na GPU posíláme jen když je co kreslit (nebo se to zrovna vyprázdnilo)
+      // we only send to the GPU when there is something to draw (or it has just been emptied)
     const hadBullets = this.bullets.count;
     this.bullets.count = n;
     if (n || hadBullets) {
@@ -628,7 +628,7 @@ export class GameView {
       if (this.bullets.instanceColor) this.bullets.instanceColor.needsUpdate = true;
     }
 
-    // sopečné pumy: rozžhavený kámen padá a na zemi pod ním bliká kroužek
+    // volcanic bombs: a red-hot rock falls and a ring blinks on the ground below it
     let nbomb = 0;
     for (const b of sim.bombs) {
       if (nbomb >= MAX_BOMBS) break;
@@ -637,7 +637,7 @@ export class GameView {
       d.scale.setScalar(1);
       d.updateMatrix();
       this.bombRocks.setMatrixAt(nbomb, d.matrix);
-      // kroužek se s blížícím dopadem stahuje a zrychluje blikání
+      // the ring shrinks and blinks faster as the impact approaches
       const k = Math.max(0, Math.min(1, 1 - b.eta / 2.8));
       const blink = 0.55 + 0.45 * Math.sin(this.time * (6 + k * 26));
       const r = BOMB_MARK_R * (1.9 - 0.9 * k) * (0.88 + 0.12 * blink);
@@ -657,15 +657,15 @@ export class GameView {
       this.bombMarks.instanceMatrix.needsUpdate = true;
     }
 
-    // paprsky laseru: vedou z ústí zbraní (u PRISM z obou dveří) a končí tam, kam dosáhly
+    // laser beams: they run from the weapon muzzles (for PRISM out of both doors) and end where they reached
     this.beams.forEach((m) => (m.visible = false));
     sim.cars.forEach((c, i) => {
       const cv = this.cars[i];
       if (!cv) return;
-      // čočky zbraně svítí podle nabití, ať je na autě vidět, že se chystá pálit
+      // the weapon lenses glow by charge, so you can see on the car that it is about to fire
       if (c.gun.kind !== 'bullet') {
         const k = c.beam > 0 ? 1 : c.charge / (c.gun.chargeMax ?? 1);
-        // u EMP plně nabité jádro ještě pulzuje, ať je poznat, že se dá vystřelit
+        // on a fully charged EMP the core still pulses, so you can tell it can be fired
         const pulse = c.gun.kind === 'emp' && k >= 1 ? 1.15 + Math.sin(t * 9) * 0.35 : 0.3 + 0.7 * k;
         cv.v.laser.color.setHex(c.gun.color).multiplyScalar(c.gun.kind === 'emp' ? pulse : 0.3 + 0.7 * k);
       }
@@ -677,7 +677,7 @@ export class GameView {
         const m = this.beam(i * 2 + k);
         const len = Math.max(0.8, raw);
         const r = (0.15 + Math.sin(t * 48 + i + k) * 0.015) * fade; // lehce pulzuje
-        // začátek paprsku je přesně v ústí hlavně
+        // the start of the beam is exactly at the muzzle
         const mz = cv.v.muzzles[Math.min(k, cv.v.muzzles.length - 1)];
         const o = mz ? cv.v.body.localToWorld(this.tmpVec.copy(mz)) : this.tmpVec.set(c.x + fx2 * 1.6, c.y + cv.v.shoulder, c.z + fz2 * 1.6);
         const ox = o.x, oy = o.y, oz = o.z;
@@ -706,24 +706,24 @@ export class GameView {
     this.rockets.count = n;
     if (n || hadRockets) this.rockets.instanceMatrix.needsUpdate = true;
 
-    // miny a míčky leží v jednom seznamu, každý se ale kreslí svou sadou sítí
+    // mines and balls lie in one list, but each is drawn with its own set of meshes
     n = 0;
     let nb = 0;
     for (const m of sim.drops) {
       if (m.def.id === 'ball') {
         if (nb >= MAX_DROPS) continue;
         d.position.set(m.x, m.gy + m.y + BALL_R, m.z);
-        d.rotation.set(m.roll, m.yaw, 0, 'YXZ');  // kutálí se ve směru, kterým letí
+        d.rotation.set(m.roll, m.yaw, 0, 'YXZ');  // it rolls in the direction it flies
         d.updateMatrix();
         for (const im of this.balls) im.setMatrixAt(nb, d.matrix);
         nb++;
         continue;
       }
       if (n >= MAX_DROPS) continue;
-      // mina: nenatažená jen slabě doutná, natažená zvolna pulzuje, zapálená bliká naplno
+      // mine: unarmed it only smoulders, armed it pulses slowly, triggered it blinks at full
       d.position.set(m.x, m.gy, m.z);
       d.rotation.set(0, m.id * 1.37, 0);
-      d.scale.setScalar(m.arm > 0 ? 0.75 + 0.25 * (1 - m.arm / (m.def.arm ?? 0.8)) : 1); // při položení "dosedne"
+      d.scale.setScalar(m.arm > 0 ? 0.75 + 0.25 * (1 - m.arm / (m.def.arm ?? 0.8)) : 1); // it "settles" when dropped
       d.updateMatrix();
       for (const im of this.mines) im.setMatrixAt(n, d.matrix);
       const blink = m.fuse > 0 ? 1 : m.arm > 0 ? 0.2 : 0.45 + Math.sin(t * 5 + m.id) * 0.4;
@@ -739,7 +739,7 @@ export class GameView {
     const hadBalls = this.balls[0]?.count ?? 0;
     if (nb || hadBalls) for (const im of this.balls) { im.count = nb; im.instanceMatrix.needsUpdate = true; }
 
-    // háky: hlavice ve vzduchu a napnuté lano od vrhače na kapotě
+    // hooks: the head in the air and the taut rope from the launcher on the bonnet
     this.ropes.forEach((m) => (m.visible = false));
     let nh = 0;
     for (const h of sim.hooks) {
@@ -756,10 +756,10 @@ export class GameView {
       const dx = h.x - ox, dy = hy - oy, dz = h.z - oz;
       const len = Math.max(0.4, Math.hypot(dx, dy, dz));
       this.tmpDir.set(dx / len, dy / len, dz / len);
-      // hlavice míří po laně od auta pryč
+      // the head points along the rope away from the car
       d.position.set(h.x, hy, h.z);
       d.quaternion.setFromUnitVectors(FWD, this.tmpDir);
-      d.rotation.z += h.id;                        // ať nemají všechny drápy stejně
+      d.rotation.z += h.id;                        // so the claws are not all the same
       d.updateMatrix();
       this.hookHeads.setMatrixAt(nh, d.matrix);
       // lano
@@ -773,7 +773,7 @@ export class GameView {
     const hadHooks = this.hookHeads.count;
     if (nh || hadHooks) { this.hookHeads.count = nh; this.hookHeads.instanceMatrix.needsUpdate = true; }
 
-    // štíty kolem aut a zábrany za nimi
+    // shields around the cars and the blockers behind them
     this.guards.forEach((g) => (g.visible = false));
     this.barriers.forEach((m) => (m.visible = false));
     let ng = 0, nw = 0;
@@ -787,7 +787,7 @@ export class GameView {
         g.position.set(c.x, c.y + sh.ground + r * 0.5, c.z);
         g.scale.set(r, r * 0.72, r);
         g.rotation.y = t * 0.5;
-        // poslední vteřina bliká, ať je poznat, že pole dohasíná
+        // the last second blinks, so you can tell the field is running out
         const dim = c.guard < 1 && Math.floor(t * 13) % 2 === 0 ? 0.3 : 1;
         const pulse = 1 + Math.sin(t * 6.5 + c.id) * 0.22;
         (g.children[0] as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>).material.opacity = 0.13 * pulse * dim;
@@ -799,7 +799,7 @@ export class GameView {
         m.visible = true;
         m.position.set(b.x, b.y + BARRIER_HEIGHT * 0.42, b.z);
         m.scale.set(b.half * 2, BARRIER_HEIGHT, 1);
-        // stěna stojí čelem po směru jízdy
+        // the wall stands facing the direction of travel
         m.rotation.set(0, Math.atan2(b.tx, b.tz), 0);
         const mat = m.material as THREE.MeshBasicMaterial;
         mat.opacity = (c.wall < 1 ? 0.45 * c.wall : 0.45) * (1 + Math.sin(t * 9) * 0.12);
@@ -810,7 +810,7 @@ export class GameView {
       }
     }
 
-    // EMP vlny: stěna, která se rozjíždí od auta ven a cestou bledne
+    // EMP waves: a wall that races outwards from the car and fades along the way
     this.waves.forEach((m) => (m.visible = false));
     this.waveRings.forEach((m) => (m.visible = false));
     sim.waves.forEach((w, i) => {
@@ -820,7 +820,7 @@ export class GameView {
       const fade = (1 - k) ** 0.7;
       high.visible = ground.visible = true;
       high.position.set(w.x, w.y + 1.4, w.z);
-      high.scale.set(w.r * 0.93, 1, w.r * 0.93);     // horní prstenec kousek pozadu, jako čelo vlny
+      high.scale.set(w.r * 0.93, 1, w.r * 0.93);     // the upper ring a little behind, like the face of the wave
       ground.position.set(w.x, w.y + 0.06, w.z);
       ground.scale.set(w.r, 1, w.r);
       for (const [m, o] of [[high, 0.8], [ground, 1]] as const) {
@@ -850,21 +850,21 @@ export class GameView {
 
   private updateCameras(sim: Sim, dt: number) {
     const t = this.time;
-    // televizní kamera: krouží kolem auta a občas přepne na jiné
+    // the TV camera: it circles the car and now and then cuts to another one
     this.tvSwitch -= dt;
     if (this.tvSwitch <= 0 || !sim.cars[this.tvTarget] || sim.cars[this.tvTarget].dead) {
       this.tvSwitch = 11;
       const alive = sim.cars.filter((c) => !c.dead);
       const lead = alive.sort((a, b) => a.rank - b.rank)[Math.floor(Math.random() * Math.min(3, alive.length))];
       this.tvTarget = lead ? lead.id : 0;
-      this.tvShotT = 0; // nové auto = nový záběr
+      this.tvShotT = 0; // a new car = a new shot
     }
     for (const r of this.rigs) {
       const cam = r.cam;
       const c = sim.cars[r.carId >= 0 ? r.carId : this.tvTarget];
       if (!c) continue;
       r.shake = Math.max(0, r.shake - dt * 2.4);
-      // k nárazům se přidá drncání podle povrchu – na písku a lávě se kamera chvěje
+      // on top of the impacts there is shaking by surface – on sand and lava the camera trembles
       const sh = r.shake * r.shake + c.rumble * 1.8;
       const sx = (Math.random() - 0.5) * sh, sy = (Math.random() - 0.5) * sh;
 
@@ -872,12 +872,12 @@ export class GameView {
         if (this.menuCam) this.droneCamera(r, cam, sim, t, dt);
         else this.tvCamera(r, cam, c, t, dt);
       } else {
-        // za autem: směr kamery se plynule dotahuje ke směru jízdy (v driftu je vidět bok auta)
+      // behind the car: the camera direction eases towards the direction of travel (in a drift you see the car's flank)
         let want = c.h;
         const sp = Math.hypot(c.vx, c.vz);
         if (sp > 6 && c.speed > 0 && !c.dead) want = c.h + angDiff(Math.atan2(c.vx, c.vz), c.h) * 0.55;
         if (!r.init) { r.heading = want; r.init = true; }
-        // kamera se dotahuje svižně – pomalé dotahování působí jako zpoždění ovládání
+      // the camera eases in briskly – slow easing feels like control lag
         r.heading += angDiff(want, r.heading) * (1 - Math.exp(-(c.dead ? 1 : 11) * dt));
         const dx = Math.sin(r.heading), dz = Math.cos(r.heading);
         const speedK = THREE.MathUtils.clamp(Math.abs(c.speed) / 70, 0, 1);
@@ -892,22 +892,22 @@ export class GameView {
   }
 
   /**
-   * Kamera v menu: pomalý „dron“, co plyne nad tratí pořád dopředu a mírně se houpe do stran
-   * i na výšku. Žádné střihy – v lobby a ve výběru tratě je kulisa jen podkres, takže se nic
-   * neděje skokem a dění zůstává u horního a dolního okraje, kde ho nezakrývají karty.
+   * The menu camera: a slow "drone" that drifts above the track, always forward, swaying gently sideways
+   * and in height. No cuts – in the lobby and the track picker the backdrop is only an underlay, so nothing
+   * happens abruptly and the action stays near the top and bottom edges, where the cards do not cover it.
    */
   private droneCamera(r: Rig, cam: THREE.PerspectiveCamera, sim: Sim, t: number, dt: number) {
     const tr = this.track;
     if (!tr) return;
     const L = tr.length;
-    // na okruhu se dron drží kus za vedoucím autem, ať je v záběru pořád nějaké dění
+    // on a circuit the drone keeps a little way behind the leading car, so there is always something happening in shot
     const lead = sim.cars.find((c) => !c.dead && c.rank === 1);
     let step = 17 * dt;
     if (lead && !tr.def.open) {
       let d = lead.ti * tr.step - 120 - this.droneS;
       d = ((d % L) + L) % L;
       if (d > L / 2) d -= L;
-      step = THREE.MathUtils.clamp(d, 9 * dt, 46 * dt); // vždycky dopředu a nikdy trhaně
+      step = THREE.MathUtils.clamp(d, 9 * dt, 46 * dt); // always forward and never jerky
     }
     this.droneS = (this.droneS + step + L) % L;
     const i = Math.floor(this.droneS / tr.step) % tr.n;
@@ -928,33 +928,33 @@ export class GameView {
   }
 
   /**
-   * Televizní kamera v okně bez hráče: střídá tři typy záběrů
-   * (nízká honička za autem, průlet kolem stojící kamery, jeřáb shora) a mezi nimi střihá.
-   * Uvnitř záběru se pozice vyhlazuje, takže kamera „letí“ a necuká.
+   * The TV camera in a window with no player: it alternates three shot types
+   * (a low chase behind the car, a fly-by past a standing camera, a crane from above) and cuts between them.
+   * Within a shot the position is smoothed, so the camera "flies" and does not snatch.
    */
   private tvCamera(r: Rig, cam: THREE.PerspectiveCamera, c: Car, t: number, dt: number) {
     const fx = Math.sin(c.h), fz = Math.cos(c.h);
     const sp = Math.abs(c.speed), speedK = THREE.MathUtils.clamp(sp / 70, 0, 1);
     this.tvShotT -= dt;
-    // průlet skončí, jakmile auto přejede kolem kamery
+    // a fly-by ends as soon as the car drives past the camera
     if (this.tvShot === SHOT_FLYBY && (c.x - this.tvAnchor.x) * fx + (c.z - this.tvAnchor.z) * fz > 26) this.tvShotT = 0;
     if (this.tvShotT <= 0) this.pickTvShot(c, fx, fz, sp);
 
     const want = this.tmpVec.set(0, 0, 0);
     let lookX = c.x, lookY = c.y + 1.1, lookZ = c.z, fov = 52, k = 6;
     if (this.tvShot === SHOT_FLYBY) {
-      // kamera stojí u trati a auto ji mine
+      // the camera stands by the track and the car passes it
       want.copy(this.tvAnchor);
       fov = 44;
       k = 2.5;
     } else if (this.tvShot === SHOT_CRANE) {
-      // jeřáb: shora se snáší za auto
+      // crane: it descends from above behind the car
       const p = THREE.MathUtils.clamp(1 - this.tvShotT / 7, 0, 1);
       want.set(c.x - fx * (30 - p * 12), c.y + 24 - p * 11, c.z - fz * (30 - p * 12));
       fov = 48;
       k = 3;
     } else {
-      // nízká honička za autem (drží se těsně, ať auto neujede)
+      // a low chase behind the car (it keeps close, so the car does not run away)
       const dist = 8 + speedK * 3;
       want.set(c.x - fx * dist, c.y + 1.5 + Math.sin(t * 0.4) * 0.25, c.z - fz * dist);
       lookX = c.x + fx * 7; lookZ = c.z + fz * 7; lookY = c.y + 1.3;
@@ -974,26 +974,26 @@ export class GameView {
     r.init = true;
   }
 
-  /** Vybere další typ záběru (nikdy dvakrát po sobě stejný) a připraví mu pevný bod. */
+  /** Picks the next shot type (never the same one twice in a row) and prepares its fixed point. */
   private pickTvShot(c: Car, fx: number, fz: number, sp: number) {
-    // průlet dává smysl jen na jedoucí auto – stojící by ke kameře nedojelo
+    // a fly-by only makes sense for a moving car – a standing one would never reach the camera
     const opts = sp > 14 ? [SHOT_CHASE, SHOT_FLYBY, SHOT_CRANE] : [SHOT_CHASE, SHOT_CRANE];
     const pool = opts.filter((o) => o !== this.tvShot);
     this.tvShot = pool[Math.floor(Math.random() * pool.length)] ?? SHOT_CHASE;
     this.tvShotT = this.tvShot === SHOT_FLYBY ? 7 : 6 + Math.random() * 3;
     this.tvCut = true;
     if (this.tvShot === SHOT_FLYBY) {
-      // bod kus před autem a stranou – auto kolem něj projede
+      // a point a little ahead of the car and to the side – the car will drive past it
       const side = Math.random() < 0.5 ? 1 : -1;
       const ahead = 36 + sp * 0.9;
       this.tvAnchor.set(c.x + fx * ahead + fz * side * 10, c.y + 2.2, c.z + fz * ahead - fx * side * 10);
     }
   }
 
-  // ------------------------------------------------------------ náhled tratě
+  // ------------------------------------------------------------ track preview
   /**
-   * Vyrenderuje jeden snímek aktuální scény a vrátí ho jako JPEG (data URL).
-   * Používá se pro obrázky na kartách ve výběru tratě. Volat po setTrack() + setSim(sim, []).
+   * Renders a single frame of the current scene and returns it as a JPEG (data URL).
+   * Used for the images on the cards in the track picker. Call after setTrack() + setSim(sim, []).
    */
   snapshot(sim: Sim, width = 640, height = 360): string {
     this.update(sim, 1 / 60);
@@ -1001,7 +1001,7 @@ export class GameView {
     const order = [...sim.cars].sort((a, b) => a.rank - b.rank);
     const c = order[Math.min(1, order.length - 1)];
     if (rig && c) {
-      // kamera šikmo zepředu na druhé auto v pořadí, ať je v záběru auto i kus trati
+      // the camera at an angle from the front onto the second car in the order, so both the car and a bit of track are in shot
       const a = c.h + 0.55;
       rig.cam.position.set(c.x + Math.sin(a) * 9.5, c.y + 2.6, c.z + Math.cos(a) * 9.5);
       rig.cam.lookAt(c.x - Math.sin(c.h) * 4, c.y + 1.1, c.z - Math.cos(c.h) * 4);
@@ -1013,14 +1013,14 @@ export class GameView {
     const out = document.createElement('canvas');
     out.width = width; out.height = height;
     const g = out.getContext('2d')!;
-    // ořez na poměr stran náhledu
+    // crop to the preview aspect ratio
     const k = Math.min(src.width / width, src.height / height);
     const sw = width * k, sh = height * k;
     g.drawImage(src, (src.width - sw) / 2, (src.height - sh) / 2, sw, sh, 0, 0, width, height);
     return out.toDataURL('image/jpeg', 0.82);
   }
 
-  // ------------------------------------------------------------ vykreslení
+  // ------------------------------------------------------------ drawing
   render(sim: Sim | null) {
     const rn = this.renderer;
     const W = this.width, H = this.height;
@@ -1032,25 +1032,25 @@ export class GameView {
     const world = this.world;
     for (const r of this.rigs) {
       const x = Math.round(r.rect.x * W), w = Math.round(r.rect.w * W), h = Math.round(r.rect.h * H);
-      const y = H - Math.round(r.rect.y * H) - h; // WebGL má počátek vlevo dole
+      const y = H - Math.round(r.rect.y * H) - h; // WebGL has its origin at the bottom left
       rn.setViewport(x, y, w, h);
       rn.setScissor(x, y, w, h);
       const cam = r.cam;
       cam.aspect = w / h;
-      // v širokém/nízkém okně držíme vodorovný záběr rozumný
+      // in a wide/low window we keep the horizontal field of view sensible
       cam.fov = cam.aspect > 2.4 ? r.fov * 0.8 : r.fov;
       cam.updateProjectionMatrix();
       pointScale.value = (h * rn.getPixelRatio()) / (2 * Math.tan((cam.fov * Math.PI) / 360));
       if (world) {
-        // stíny: světlo "sleduje" místo, kam se dívá tahle kamera
+        // shadows: the light "follows" the place this camera is looking at
         const c = sim?.cars[r.carId >= 0 ? r.carId : this.tvTarget];
         const fxp = c ? c.x + Math.sin(c.h) * 18 : cam.position.x, fzp = c ? c.z + Math.cos(c.h) * 18 : cam.position.z;
         world.sun.target.position.set(fxp, c ? c.y : 0, fzp);
         world.sun.position.set(fxp + world.theme.sunDir.x * 160, (c ? c.y : 0) + world.theme.sunDir.y * 160, fzp + world.theme.sunDir.z * 160);
         world.sky.position.copy(cam.position).setY(0);
-        world.follow(cam.position.x, cam.position.z); // otevřený plac: zem jede s kamerou
+        world.follow(cam.position.x, cam.position.z); // open ground: the ground travels with the camera
       }
-      // vlastní jmenovku ve svém okně nevidíš (nezaclání ve výhledu)
+      // you do not see your own name tag in your own window (it would block the view)
       const own = r.carId >= 0 ? this.cars[r.carId] : null;
       const was = own ? own.tag.visible : false;
       if (own) own.tag.visible = false;

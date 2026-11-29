@@ -1,6 +1,6 @@
 /**
- * Zvuky syntetizované přes Web Audio – motor, střelba, výbuchy, pípání odpočtu.
- * Žádné zvukové soubory. Prohlížeč povolí zvuk až po prvním kliknutí / stisku klávesy na obrazovce.
+ * Sounds synthesised through Web Audio – the engine, gunfire, explosions, the countdown beeps.
+ * No sound files. The browser only allows sound after the first click / keypress on the screen.
  */
 
 interface Engine { o1: OscillatorNode; o2: OscillatorNode; filter: BiquadFilterNode; gain: GainNode; }
@@ -15,7 +15,7 @@ export class GameAudio {
 
   get ready() { return !!this.ctx && this.ctx.state === 'running'; }
 
-  /** Volat z obsluhy kliknutí / klávesy. */
+  /** Call from a click / key handler. */
   unlock() {
     if (!this.ctx) {
       const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
@@ -75,7 +75,7 @@ export class GameAudio {
     e.gain.gain.setTargetAtTime(vol, t, 0.06);
   }
 
-  // ---------------------------------------------------------------- jednorázové zvuky
+  // ---------------------------------------------------------------- one-shot sounds
   private burst(vol: number, dur: number, type: BiquadFilterType, f0: number, f1: number, q = 1) {
     if (!this.ready || vol < 0.004) return;
     const ctx = this.ctx!, t = ctx.currentTime;
@@ -109,19 +109,19 @@ export class GameAudio {
   shot(vol: number) {
     if (!this.ready) return;
     const now = this.ctx!.currentTime;
-    if (now - this.lastShot < 0.04) return; // ať se střelba šesti aut neslije v šum
+    if (now - this.lastShot < 0.04) return; // so the gunfire of six cars does not blur into noise
     this.lastShot = now;
     this.burst(vol * 0.32, 0.07, 'bandpass', 2400, 700, 0.8);
     this.tone(vol * 0.2, 0.05, 'square', 190, 70);
   }
   hit(vol: number) { this.burst(vol * 0.2, 0.05, 'highpass', 3000, 5000, 0.5); }
-  /** Výstřel laseru: krátký "pshh" a klesající tón, délka podle toho, jak dlouho bude svítit. */
+  /** A laser shot: a short "pshh" and a falling tone, its length from how long it will burn. */
   beam(vol: number, len: number) {
     this.burst(vol * 0.3, Math.min(0.6, 0.15 + len * 0.1), 'bandpass', 900, 3200, 1.6);
     this.tone(vol * 0.45, Math.min(0.9, 0.2 + len * 0.15), 'sawtooth', 1200, 260);
     this.tone(vol * 0.25, Math.min(0.9, 0.2 + len * 0.15), 'square', 600, 130, 0.02);
   }
-  /** Tiché cvaknutí, když je laser nabitý. */
+  /** A quiet click when the laser is charged. */
   charged(vol: number) { this.tone(vol * 0.2, 0.08, 'square', 1500, 1900); }
   boom(vol: number, size: number) {
     this.burst(vol * 0.95, 0.5 + size * 0.5, 'lowpass', 1400, 60, 0.7);
@@ -129,29 +129,29 @@ export class GameAudio {
   }
   crash(vol: number) { this.burst(vol * 0.55, 0.22, 'lowpass', 900, 120, 1); this.tone(vol * 0.3, 0.12, 'triangle', 140, 50); }
   launch(vol: number) { this.burst(vol * 0.4, 0.5, 'bandpass', 500, 2600, 1.4); }
-  /** EMP vlna: hluboké bouchnutí a rozjíždějící se elektrické zavytí. */
+  /** The EMP wave: a deep thud and an electric howl spinning up. */
   wave(vol: number) {
     this.burst(vol * 0.5, 0.35, 'lowpass', 900, 160, 1.0);
     this.tone(vol * 0.3, 0.5, 'sawtooth', 90, 900, 0.03);
   }
-  /** EMP se začal nabíjet: krátké cvaknutí relé. */
+  /** The EMP started charging: a short relay click. */
   charge(vol: number) { this.tone(vol * 0.18, 0.1, 'square', 330, 660, 0.01); }
-  /** Hák se zakousl do cizího auta: kovové cvaknutí a zadrnčení napnutého lana. */
+  /** The hook bit into another car: a metallic click and the twang of a taut rope. */
   hook(vol: number) { this.burst(vol * 0.3, 0.07, 'bandpass', 900, 2400, 1.1); this.tone(vol * 0.22, 0.26, 'sawtooth', 240, 120, 0.02); }
-  /** Položená mina: cvaknutí zámku a krátké pípnutí, že se natahuje. */
+  /** A mine laid down: the click of a latch and a short beep that it is arming. */
   mine(vol: number) { this.burst(vol * 0.22, 0.05, 'highpass', 2200, 2600, 0.6); this.tone(vol * 0.18, 0.07, 'square', 520, 760, 0.05); }
   pickup(vol: number) { this.tone(vol * 0.25, 0.09, 'triangle', 660, 680); this.tone(vol * 0.25, 0.14, 'triangle', 990, 1010, 0.08); }
   beep(high: boolean) { this.tone(0.3, high ? 0.6 : 0.18, 'square', high ? 880 : 440, high ? 880 : 440); }
   lap() { this.tone(0.2, 0.1, 'triangle', 784, 784); this.tone(0.2, 0.16, 'triangle', 1175, 1175, 0.1); }
   finish() { [523, 659, 784, 1047].forEach((f, i) => this.tone(0.24, 0.22, 'triangle', f, f, i * 0.12)); }
   respawn(vol: number) { this.tone(vol * 0.2, 0.3, 'sine', 300, 900); }
-  /** naskočil štít – krátké nadechnutí pole nahoru */
+  /** the shield came up – a short inhale of the field */
   guard(vol: number) { this.tone(vol * 0.22, 0.26, 'sine', 420, 1080, 0.01); this.tone(vol * 0.14, 0.4, 'triangle', 210, 300, 0.04); }
-  /** rána o štít – zvonivé cinknutí, ne plech */
+  /** a hit on the shield – a ringing chime, not sheet metal */
   guardHit(vol: number) { this.tone(vol * 0.2, 0.12, 'sine', 1500, 900); }
-  /** postavila se zábrana – hluboké bzučení */
+  /** the blocker went up – a deep buzz */
   barrier(vol: number) { this.tone(vol * 0.2, 0.45, 'sawtooth', 150, 90, 0.01); this.tone(vol * 0.12, 0.3, 'square', 300, 240, 0.05); }
-  /** auto se opřelo do zábrany */
+  /** a car leaned into the blocker */
   barrierHit(vol: number) { this.burst(vol * 0.3, 0.12, 'bandpass', 700, 1800, 1.2); this.tone(vol * 0.2, 0.14, 'square', 260, 150); }
   ui() { this.tone(0.12, 0.05, 'square', 600, 600); }
 }

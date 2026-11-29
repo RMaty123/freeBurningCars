@@ -1,4 +1,4 @@
-/* Free Burning Cars – obrazovka (lobby, HUD, výsledky) */
+/* Free Burning Cars – the screen (lobby, HUD, results) */
 :root {
   --fire1: #ff3d00;
   --fire2: #ffb300;
@@ -31,9 +31,9 @@ kbd {
   font-size: clamp(44px, 9.5vh, 120px);
   background: linear-gradient(180deg, #fff3c4 0%, var(--fire2) 38%, var(--fire1) 78%, #a81800 100%);
   -webkit-background-clip: text; background-clip: text; color: transparent;
-  /* kurzíva přetéká za okraj rámečku a gradient se ořezává přesně na něj – bez odsazení
-     by poslední písmeno zůstalo bez barvy (vypadá to jako uříznuté). Gradient je svislý,
-     takže vodorovné odsazení barvy neposune. */
+  /* italics overflow past the edge of the box and the gradient is clipped exactly to it – without padding
+     the last letter would be left without colour (it looks cut off). The gradient is vertical,
+     so horizontal padding does not shift the colour. */
   padding: 0 0.16em;
   filter: drop-shadow(0 0.06em 0 rgba(0, 0, 0, 0.55)) drop-shadow(0 0 0.5em rgba(255, 90, 0, 0.35));
   transform: skewX(-6deg);
@@ -55,7 +55,7 @@ kbd {
 .url { font-family: Consolas, 'Courier New', monospace; font-size: clamp(11px, 1.7vh, 18px); color: #fff; margin-top: 1.2vh; word-break: break-all; }
 .net { color: var(--dim); font-size: clamp(10px, 1.45vh, 15px); margin-top: 0.4vh; }
 #fs-hint { color: var(--fire2); }
-/* přepínač síťovek pod QR kódem – zabalený do nenápadného odkazu, rozbalí se až po kliknutí */
+/* the network-card switch under the QR code – wrapped in an unobtrusive link, expands only on click */
 .net-pick { position: relative; margin-top: auto; padding-top: 1.2vh; width: 100%; }
 .net-toggle {
   background: none; border: 0; padding: 0.3vh 0.6vw; color: var(--dim); font-family: var(--body);
@@ -64,7 +64,7 @@ kbd {
 .net-toggle:hover { color: var(--fire2); opacity: 1; }
 .net-toggle[hidden] { display: none; }
 
-/* vysunutý seznam: samostatná tmavá kartička nad tlačítkem, aby nesplývala s pozadím */
+/* the pop-out list: a separate dark card above the button so it does not blend into the background */
 .net-list {
   position: absolute; left: 50%; bottom: calc(100% + 0.9vh); transform: translateX(-50%); z-index: 6;
   display: flex; flex-direction: column; gap: 0.35vh; width: max-content; min-width: 88%; max-width: 100%;
@@ -73,7 +73,7 @@ kbd {
   box-shadow: 0 2vh 4vh rgba(0, 0, 0, 0.75), 0 0 0 0.6vh rgba(0, 0, 0, 0.35);
 }
 .net-list[hidden] { display: none; }
-/* špička dolů k tlačítku */
+/* a tip pointing down at the button */
 .net-list::after {
   content: ''; position: absolute; top: 100%; left: 50%; transform: translateX(-50%);
   border: 0.9vh solid transparent; border-top-color: #0a0b11;
@@ -84,7 +84,7 @@ kbd {
 .net-head { margin-bottom: 0.4vh; color: var(--fire2); opacity: 0.85; }
 .net-foot { margin-top: 0.5vh; letter-spacing: 0.04em; opacity: 0.7; }
 
-/* jeden řádek = jedna síťovka: tečka, název, adresa */
+/* one row = one network card: dot, name, address */
 .net-opt {
   display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0.8vw; width: 100%;
   padding: 0.7vh 0.9vw; border: 1px solid transparent; border-radius: 0.8vh;
@@ -134,7 +134,7 @@ kbd {
 @keyframes pulse { 50% { transform: scale(1.03); filter: brightness(1.15); } }
 #lobby footer { color: var(--dim); font-size: clamp(10px, 1.5vh, 15px); letter-spacing: 0.04em; }
 
-/* ------------------------------------------------------------------ výběr tratě */
+/* ------------------------------------------------------------------ track picker */
 #trackselect {
   position: fixed; inset: 0; z-index: 30; overflow: hidden; display: flex; flex-direction: column;
   background:
@@ -166,7 +166,7 @@ kbd {
 .ts-card header { position: absolute; left: calc(var(--u) * 3.6); top: calc(var(--u) * 2.6); right: calc(var(--u) * 3); font-family: var(--display); font-style: italic; line-height: 0.95; }
 .ts-card header small { display: block; font-size: calc(var(--u) * 6.4); letter-spacing: 0.08em; color: var(--fire2); }
 .ts-card header h2 { font-weight: 400; font-size: calc(var(--u) * 14.5); letter-spacing: 0.02em; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* náhled tratě ve zkoseném výřezu */
+/* the track preview in a slanted cut-out */
 .ts-img {
   position: absolute; left: calc(var(--u) * 3.6); bottom: calc(var(--u) * 4); top: calc(var(--u) * 27); width: 71%;
   background: #1c1e26 center / cover no-repeat; clip-path: polygon(0 0, 100% 0, 76% 100%, 0 100%);
@@ -190,12 +190,12 @@ kbd {
 #ts-info { grid-column: 1; grid-row: 1; color: #e9e7ee; }
 #ts-room { grid-column: 3; grid-row: 1; text-align: right; }
 
-/* ------------------------------------------------------------------ výběr aut */
-/* 3D garáž (render/showroom.ts) se kreslí přes celou plochu každého panelu; HTML je jen nadpis nahoře
-   a jmenovka se staty dole uprostřed. */
+/* ------------------------------------------------------------------ car picker */
+/* the 3D garage (render/showroom.ts) is drawn across the whole area of every panel; the HTML is only the heading on top
+   and the name tag with the stats at the bottom centre. */
 .pickscreen { position: fixed; inset: 0; z-index: 30; overflow: hidden; --wide: 'Arial Black', 'Segoe UI Black', Arial, sans-serif; }
 .pickscreen[hidden] { display: none; }
-/* černý pruh s potrhaným spodním okrajem */
+/* a black band with a torn bottom edge */
 .pickscreen > header {
   position: absolute; left: 0; right: 0; top: 0; z-index: 3; padding: 1.2vh 1.2vw 5vh; background: #0b0b0b; pointer-events: none;
   clip-path: polygon(0 0, 100% 0, 100% 74%, 97% 80%, 94% 73%, 90% 79%, 86% 72%, 83% 77%, 79% 71%, 75% 78%, 71% 73%, 67% 80%, 62% 74%, 58% 79%, 54% 72%, 50% 78%, 46% 73%, 42% 81%, 38% 75%, 34% 80%, 30% 73%, 26% 79%, 22% 74%, 18% 82%, 14% 76%, 10% 83%, 6% 78%, 3% 86%, 0 80%);
@@ -208,21 +208,21 @@ kbd {
   font-family: var(--wide); font-weight: 900; color: #fff; font-size: clamp(12px, 3.4vh, 42px); letter-spacing: 0.02em; margin-top: 0.4vh;
   transform: scaleX(1.12); transform-origin: left; white-space: nowrap; text-shadow: 0 0.08em 0 rgba(0, 0, 0, 0.9);
 }
-/* Mřížka výřezů. Bez pozadí (pod ní je 3D plátno) a s pevnou výškou řádků – obsah panelů je umístěný
-   absolutně, takže by jinak panely měly nulovou výšku. Mezery mezi výřezy vyplní černé plátno. */
+/* The grid of slices. No background (the 3D canvas is underneath) and with fixed row heights – the panel content is positioned
+   absolutely, so the panels would otherwise have zero height. The gaps between the slices are filled by the black canvas. */
 .pick-stage { position: absolute; inset: 0; display: grid; gap: 3px; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
 .pick-stage.n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .pick-stage.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-/* čtyři hráči: dva řádky začínají až pod nadpisem, ať horní auta nezakrývá černý pruh */
+/* four players: the two rows start below the heading so the black band does not cover the top cars */
 .pick-stage.n4 { top: 13vh; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); }
-/* panel je průhledný – pod ním je vidět 3D auto */
+/* the panel is transparent – the 3D car shows through it */
 .cs-panel { position: relative; min-width: 0; min-height: 0; overflow: hidden; --u: 1vh; }
 .pick-stage.n2 .cs-panel { --u: 0.85vh; }
 .pick-stage.n3 .cs-panel { --u: 0.68vh; }
 .pick-stage.n4 .cs-panel { --u: 0.56vh; }
 .cs-panel::after { content: ''; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 0 0 #58e36a; transition: box-shadow 0.25s; }
 .cs-panel.ready::after { box-shadow: inset 0 0 0 calc(var(--u) * 0.9) #58e36a; }
-/* jmenovka + staty dole uprostřed */
+/* the name tag + stats at the bottom centre */
 .cs-plate { position: absolute; left: 50%; bottom: calc(var(--u) * 3); transform: translateX(-50%); width: calc(var(--u) * 42); display: flex; flex-direction: column; font-family: var(--wide); }
 .cs-car { text-align: center; color: #fff; font-weight: 900; font-size: calc(var(--u) * 3); letter-spacing: 0.06em; text-shadow: 0 0.1em 0.3em #000, 0 0 1em #000; margin-bottom: calc(var(--u) * 0.8); white-space: nowrap; }
 .cs-name {
@@ -280,7 +280,7 @@ kbd {
 .bar.nitro { width: 78%; }
 .bar.nitro i { background: linear-gradient(90deg, #1470ff, #38d6ff); }
 .bar.nitro i.on { background: linear-gradient(90deg, #7fe6ff, #fff); }
-/* nabíjení a vypalování laseru (jen když má hráč PRISM) */
+/* charging and firing the laser (only when the player has PRISM) */
 .bar.laser { width: 78%; }
 .bar.laser i { background: linear-gradient(90deg, #0b6f86, #6ff0ff); }
 .bar.laser i.full { background: linear-gradient(90deg, #6ff0ff, #fff); }
@@ -290,7 +290,7 @@ kbd {
 .v-weapon canvas { width: calc(var(--u) * 7); height: calc(var(--u) * 7); }
 .v-weapon b { font-weight: 400; font-size: calc(var(--u) * 6.4); }
 .view.noammo .v-weapon { opacity: 0.4; }
-/* auta se dvěma zbraněmi FIRE 2 mají druhé počitadlo hned nad prvním */
+/* cars with two FIRE 2 weapons have a second counter right above the first */
 .v-weapon.two { bottom: calc(var(--u) * 22); }
 .v-weapon.two.noammo { opacity: 0.4; }
 .v-msg { position: absolute; left: 0; right: 0; top: 24%; text-align: center; font-style: italic; font-size: calc(var(--u) * 11); letter-spacing: 0.03em; opacity: 0; transform: scale(0.7) skewX(-6deg); transition: opacity 0.25s, transform 0.25s; color: #fff; -webkit-text-stroke: calc(var(--u) * 0.3) rgba(0, 0, 0, 0.75); paint-order: stroke fill; }
@@ -308,15 +308,15 @@ kbd {
 #minimap.corner { right: 1.5vw; top: 19vh; }
 #minimap.mid-right { right: 1.2vw; top: 50%; transform: translateY(-50%); width: 20vh; height: 20vh; }
 #minimap.center { left: 50%; top: 50%; transform: translate(-50%, -50%); width: 21vh; height: 21vh; background: rgba(0, 0, 0, 0.55); border-radius: 50%; }
-/* volná jízda: nejede se o pořadí, ukazatel pozice nemá co říct */
+/* free drive: there is no race for position, so the position readout has nothing to say */
 #hud.radar .v-pos { display: none; }
-/* vlastní radar v okně hráče (volná jízda) – každý vidí svoje okolí */
+/* the player's own radar in their window (free drive) – everyone sees their own surroundings */
 .v-radar { position: absolute; right: calc(var(--u) * 3.2); top: calc(var(--u) * 17); width: calc(var(--u) * 27); height: calc(var(--u) * 27); pointer-events: none; }
-/* split-screen: HUD se vyhne společné minimapě (s vlastními radary není čemu uhýbat) */
+/* split screen: the HUD gets out of the way of the shared minimap (with own radars there is nothing to dodge) */
 #hud:not(.radar) .view.h0 .v-speed, #hud:not(.radar) .view.h1 .v-top { right: calc(var(--u) * 3.2 + 23vh); }
 #hud:not(.radar) .view.q0 .v-speed, #hud:not(.radar) .view.q2 .v-top { right: calc(var(--u) * 3.2 + 11vh); }
 #hud:not(.radar) .view.q1 .v-bars, #hud:not(.radar) .view.q1 .v-weapon, #hud:not(.radar) .view.q3 .v-pos, #hud:not(.radar) .view.q3 .tv-label { left: calc(var(--u) * 3.2 + 11vh); }
-/* se svým radarem si rychlost a jméno nepřekáží */
+/* with their own radar, the speed and the name do not get in each other's way */
 #hud.radar .view .v-speed { bottom: calc(var(--u) * 3); }
 #feed { position: fixed; z-index: 12; left: 50%; top: 1.4vh; transform: translateX(-50%); display: grid; gap: 0.5vh; justify-items: center; pointer-events: none; font-weight: 800; font-size: clamp(11px, 2vh, 20px); }
 #feed div { background: rgba(0, 0, 0, 0.62); padding: 0.4vh 1.2vw; border-radius: 0.8vh; animation: feedIn 0.25s ease-out; white-space: nowrap; }
@@ -328,7 +328,7 @@ kbd {
 #countdown span.go { color: #8dff5a; text-shadow: 0 0 6vh rgba(80, 255, 60, 0.8); }
 @keyframes count { 0% { transform: scale(2.2); opacity: 0; } 20% { transform: scale(1); opacity: 1; } 75% { opacity: 1; } 100% { transform: scale(0.8); opacity: 0; } }
 
-/* ------------------------------------------------------------------ výsledky */
+/* ------------------------------------------------------------------ results */
 #results { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.6vh; background: rgba(6, 6, 10, 0.86); backdrop-filter: blur(8px); }
 #results table { border-collapse: separate; border-spacing: 0 0.9vh; width: min(1100px, 90vw); font-size: clamp(13px, 2.5vh, 28px); }
 #results th { text-align: left; color: var(--dim); font-size: 0.55em; letter-spacing: 0.2em; padding: 0 1.2vw; font-weight: 600; }
@@ -350,10 +350,10 @@ kbd {
   .card { min-height: 0; }
 }
 
-/* zapnuté cheaty v menu svítí, ať je na první pohled jasné, že se nehraje načisto */
+/* cheats on light up in the menu, so it is obvious at a glance that this is not a clean game */
 .opt b.on { color: #7cffa8; }
 
-/* ---------- přezdívka hráče na klávesnici (lobby, klávesa N) */
+/* ---------- the keyboard player's nickname (lobby, the N key) */
 .name-ask { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.72); z-index: 40; }
 .name-ask[hidden] { display: none; }
 .name-box { background: #15171c; border: 2px solid #ffb300; border-radius: 1.4vh; padding: 3vh 4vh; text-align: center; box-shadow: 0 2vh 6vh rgba(0, 0, 0, 0.7); }
@@ -362,7 +362,7 @@ kbd {
 .name-box input:focus { border-color: #ffb300; }
 .name-box p { margin: 1.6vh 0 0; font-size: 2vh; color: #9aa0aa; }
 
-/* ---------- výběr dvou zbraní FIRE 2 (šrot: RUST BOX, BUBBLE, SCRAPPER) */
+/* ---------- picking two FIRE 2 weapons (the junk: RUST BOX, BUBBLE, SCRAPPER) */
 .ws-slots { display: flex; gap: calc(var(--u) * 1); margin-bottom: calc(var(--u) * 1); }
 .ws-slot {
   flex: 1; min-width: 0; text-align: center; padding: calc(var(--u) * 0.6) calc(var(--u) * 0.8);
@@ -372,7 +372,7 @@ kbd {
 .ws-slot b { display: block; font-size: calc(var(--u) * 2.4); letter-spacing: 0.04em; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ws-slot.empty { border-style: dashed; border-color: #5a6068; }
 .ws-slot.empty b { color: #6f757d; }
-/* pásek s celou nabídkou: vybrané svítí, kurzor má rámeček */
+/* the strip with the whole catalogue: the chosen ones light up, the cursor has a frame */
 .ws-strip { display: flex; flex-wrap: wrap; justify-content: center; gap: calc(var(--u) * 0.5); margin-bottom: calc(var(--u) * 1); }
 .ws-chip {
   padding: calc(var(--u) * 0.3) calc(var(--u) * 0.9); border-radius: calc(var(--u) * 0.6);

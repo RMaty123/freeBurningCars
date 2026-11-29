@@ -1,12 +1,12 @@
 /**
- * Free Burning Cars – ovladač (telefon).
- * V závodě: plyn drží hra sama, tlačítka FIRE 1 (kulomet), DRIFT, FIRE 2 (raketa), LEFT, BRAKE, RIGHT.
- * Druhý typ hry ("náklon"): LEFT/RIGHT zmizí, zatáčí se nakláněním telefonu jako volantem
- * (viz blok "zatáčení náklonem" níž) a pad má jen FIRE 1 | FIRE 2 nahoře a DRIFT | BRAKE dole.
- * V menu (výběr tratě…): LEFT / SELECT / RIGHT / zpět – co se vybírá, říká obrazovka (HostMsg.menu).
- * Výběr auta i zbraně (FIRE 1): stejná obrazovka – lišta (zpět | jméno | potvrzení) a mřížka;
- * nabídku s náhledy posílá obrazovka. Ťuknutím vybereš, tlačítkem POTVRDIT potvrdíš.
- * Stav tlačítek se posílá na obrazovku přes Socket.IO.
+ * Free Burning Cars – the controller (phone).
+ * In a race: the throttle is held by the game itself, buttons FIRE 1 (gun), DRIFT, FIRE 2 (rocket), LEFT, BRAKE, RIGHT.
+ * The second control type ("tilt"): LEFT/RIGHT disappear, you steer by tilting the phone like a wheel
+ * (see the "tilt steering" block below) and the pad has only FIRE 1 | FIRE 2 on top and DRIFT | BRAKE below.
+ * In a menu (track picker…): LEFT / SELECT / RIGHT / back – what is being picked is said by the screen (HostMsg.menu).
+ * Car and weapon picking (FIRE 1): the same screen – a bar (back | name | confirm) and a grid;
+ * the catalogue with previews is sent by the screen. Tap to pick, the CONFIRM button confirms.
+ * Button states are sent to the screen over Socket.IO.
  */
 import { io } from 'socket.io-client';
 import { packInput, type CtrlMsg, type HostMsg, type InputState, type Phase, type PickKind } from '../shared/protocol';
@@ -22,13 +22,13 @@ function store(key: string, value?: string): string {
 }
 
 const pid = store('fbc-pid') || store('fbc-pid', Math.random().toString(36).slice(2) + Date.now().toString(36));
-// ať telefon během závodu nezhasne obrazovku
+// so the phone does not switch its screen off during a race
 keepScreenAwake();
 
 const params = new URLSearchParams(location.search);
 const nameEl = $<HTMLInputElement>('name');
 nameEl.value = store('fbc-name');
-// kód místnosti se nikde neopisuje – buď přijde z QR kódu, nebo se vezme jediná běžící hra
+// the room code is never typed in – it either comes from the QR code or the only running game is used
 let room = (params.get('room') ?? '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
 
 const socket = io({ transports: ['websocket', 'polling'] });
@@ -41,25 +41,25 @@ let retryTimer = 0;
 type ScreenId = 's-join' | 's-lobby' | 's-menu' | 's-cars' | 's-pad' | 's-results';
 function show(id: ScreenId) {
   for (const s of document.querySelectorAll('.screen')) s.classList.toggle('active', s.id === id);
-  // 'landscape' = obrazovky jen na šířku (v režimu na výšku se ukáže výzva k otočení telefonu)
+  // 'landscape' = screens for landscape only (in portrait a prompt to turn the phone is shown)
   document.body.classList.toggle('landscape', id === 's-pad' || id === 's-menu' || id === 's-cars');
-  // 'playing' = obrazovky s tlačítky přes celou plochu (žádné posouvání stránky prstem)
+  // 'playing' = screens with buttons across the whole area (no finger-scrolling the page)
   document.body.classList.toggle('playing', id === 's-pad' || id === 's-menu');
   if (id !== 's-pad') resetInput();
-  // při vstupu do závodu si zapamatuj, jak hráč drží telefon (a zkus zapnout senzor, kdyby čekal na dotyk)
+  // on entering a race, remember how the player holds the phone (and try to start the sensor in case it waits for a touch)
   if (id === 's-pad') { void tiltEnable(false); tiltZeroNow(); if (!engineOn) setEngine(true); }
 }
 
 function send(m: CtrlMsg) { socket.emit('ctrl:msg', m); }
 
 function join(auto = false) {
-  const name = (nameEl.value.trim() || 'HRÁČ').toUpperCase().slice(0, 12);
+  const name = (nameEl.value.trim() || 'PLAYER').toUpperCase().slice(0, 12);
   store('fbc-name', name);
-  $('join-err').textContent = auto ? '' : 'Připojuji…';
-  if (!socket.connected) socket.connect(); // po "Odejít ze hry" je socket odpojený (zpráva počká ve frontě)
+  $('join-err').textContent = auto ? '' : 'Connecting…';
+  if (!socket.connected) socket.connect(); // after "Leave the game" the socket is disconnected (the message waits in the queue)
   socket.emit('ctrl:join', { room, pid, name }, (r: { ok: boolean; error?: string; room?: string }) => {
     if (r.ok) {
-      room = r.room ?? room; // ať se po výpadku vracíme do té samé hry
+      room = r.room ?? room; // so that after a dropout we come back to the same game
       joined = true;
       $('menu-btn').hidden = false;
       armBack();
@@ -68,15 +68,15 @@ function join(auto = false) {
       $('join-err').textContent = '';
       if (document.querySelector('.screen.active')?.id === 's-join') show('s-lobby');
     } else if (!joined) {
-      $('join-err').textContent = r.error ?? 'Nepodařilo se připojit.';
+      $('join-err').textContent = r.error ?? 'Could not connect.';
     }
   });
 }
 
-// ------------------------------------------------------------------ celá obrazovka
-// Prohlížeč ji povolí jen jako reakci na dotyk. Dokud z ní hráč sám neodejde, zkoušíme ji zapnout při každém dotyku.
-// Jakmile ji vypne (menu, gesto Zpět, systémová lišta), přestaneme ji vnucovat – zapnout jde zase v menu.
-// iPhone (Safari) celou obrazovku pro stránky neumí – tam pomůže "Přidat na plochu" (manifest + apple meta v HTML).
+// ------------------------------------------------------------------ full screen
+// The browser only allows it in response to a touch. Until the player leaves it themselves, we try to enter it on every touch.
+// Once they switch it off (menu, Back gesture, system bar), we stop forcing it – it can be switched on again from the menu.
+// iPhone (Safari) cannot do full screen for pages – there "Add to Home Screen" helps (manifest + apple meta in the HTML).
 type FsDoc = Document & { webkitFullscreenElement?: Element; webkitExitFullscreen?: () => void };
 type FsEl = HTMLElement & { webkitRequestFullscreen?: () => void };
 const fsDoc = document as FsDoc;
@@ -92,36 +92,36 @@ function goFullscreen() {
     if (el.requestFullscreen) {
       el.requestFullscreen({ navigationUI: 'hide' })
         .then(() => (screen.orientation as unknown as { lock?: (o: string) => Promise<void> }).lock?.('landscape'))
-        .catch(() => { /* nepovoleno – zkusí se při dalším dotyku */ });
+        .catch(() => { /* not allowed – will be tried on the next touch */ });
     } else el.webkitRequestFullscreen?.();
-  } catch { /* nevadí */ }
+  } catch { /* never mind */ }
 }
 function exitFullscreen() {
   try {
     if (document.exitFullscreen && fsDoc.fullscreenElement) void document.exitFullscreen().catch(() => {});
     else fsDoc.webkitExitFullscreen?.();
-  } catch { /* nevadí */ }
+  } catch { /* never mind */ }
 }
 function updateFsButton() {
   const b = $('m-fs');
   b.hidden = !fsSupported || standalone;
-  b.textContent = isFs() ? 'ZRUŠIT CELOU OBRAZOVKU' : 'CELÁ OBRAZOVKA';
+  b.textContent = isFs() ? 'EXIT FULL SCREEN' : 'FULL SCREEN';
 }
 for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) {
   document.addEventListener(ev, () => {
-    if (!isFs()) autoFs = false; // hráč z ní odešel sám → už ji nevnucuj
+    if (!isFs()) autoFs = false; // the player left it themselves → stop forcing it
     updateFsButton();
   });
 }
-// pointerup/touchend/click jsou podle prohlížečů "aktivační" události (pointerdown u dotyku ne)
+// pointerup/touchend/click are the "activation" events across browsers (pointerdown on touch is not)
 const onTouch = () => {
   if (autoFs) goFullscreen();
   if (joined) armBack();
 };
 for (const ev of ['pointerup', 'touchend', 'click']) document.addEventListener(ev, onTouch, { passive: true });
 
-// ------------------------------------------------------------------ menu + tlačítko Zpět
-// Do historie vložíme jeden "falešný" krok. Zpět ho spotřebuje a místo opuštění stránky se otevře menu.
+// ------------------------------------------------------------------ menu + the Back button
+// We push one "fake" step into the history. Back consumes it and opens the menu instead of leaving the page.
 function armBack() {
   if ((history.state as { fbc?: string } | null)?.fbc !== 'menu') history.pushState({ fbc: 'menu' }, '');
 }
@@ -148,10 +148,10 @@ function leave() {
   $('offline').hidden = true;
   autoFs = false;
   exitFullscreen();
-  // po obnovení stránky se nepřipojovat automaticky zpět
+  // after a page reload, do not reconnect automatically
   history.replaceState(null, '', location.pathname);
   show('s-join');
-  $('join-err').textContent = 'Odpojil ses ze hry. Připojit se jde znovu tlačítkem níž.';
+  $('join-err').textContent = 'You left the game. You can join again with the button below.';
 }
 
 $('menu-btn').addEventListener('click', openMenu);
@@ -182,10 +182,10 @@ updateFsButton();
 socket.on('host:gone', rejoinLoop);
 socket.on('host:back', () => join(true));
 
-// ------------------------------------------------------------------ zprávy z obrazovky
+// ------------------------------------------------------------------ messages from the screen
 /**
- * Zmenší písmo, dokud se text vejde do své škatulky (dlouhé názvy tratí se tak neuseknou).
- * Měří se až po vykreslení – ve skryté obrazovce mají prvky nulovou šířku.
+ * Shrinks the type until the text fits its box (so long track names are not cut off).
+ * It is measured after rendering – in a hidden screen elements have zero width.
  */
 function fitText(el: HTMLElement) {
   requestAnimationFrame(() => {
@@ -204,28 +204,28 @@ socket.on('host:msg', (m: HostMsg) => {
     isMaster = m.master;
     document.documentElement.style.setProperty('--pc', m.color);
     $('l-name').textContent = m.name;
-    $('l-slot').textContent = 'hráč ' + (m.slot + 1);
+    $('l-slot').textContent = 'player ' + (m.slot + 1);
     $('l-laps').textContent = String(m.laps);
-    $('l-bots').textContent = m.bots ? String(m.bots) : 'žádní';
+    $('l-bots').textContent = m.bots ? String(m.bots) : 'none';
     setTiltMode(m.tilt);
-    // pomocné brzdy: nabídnou se jen se zapnutými cheaty a každý hráč si je přepíná sám
+    // braking assist: offered only with cheats on, and every player switches it on for themselves
     $('p-assist').hidden = !m.cheats;
     $('p-assist-val').textContent = m.assist ? 'ZAP' : 'VYP';
     $('p-assist').classList.toggle('on', m.assist);
-    if (!m.cheats && !m.open) { $('b-engine').hidden = true; if (!engineOn) setEngine(true); } // bez cheatů mimo plac motor vždycky jede
+    if (!m.cheats && !m.open) { $('b-engine').hidden = true; if (!engineOn) setEngine(true); } // without cheats off the test ground the engine always runs
     $('t-name').textContent = m.name;
     $('master-box').style.display = m.master && !m.waiting ? '' : 'none';
     const wait = $('l-wait');
     wait.style.display = m.master && !m.waiting ? 'none' : '';
-    wait.textContent = m.waiting ? 'Závod právě běží – naskočíš do dalšího.' : 'Čekej, až první hráč vybere trať…';
+    wait.textContent = m.waiting ? 'A race is running – you will join the next one.' : 'Wait for the first player to pick a track…';
     $('continue').style.display = m.master ? '' : 'none';
     $('r-wait').style.display = m.master ? 'none' : '';
     if (m.menu) {
       $('mn-title').textContent = m.menu.title;
       $('mn-label').textContent = m.menu.label;
       fitText($('mn-label'));
-      // kdo nevybírá, vidí místo podrobností, kdo právě vybírá
-      $('mn-sub').textContent = m.master ? m.menu.sub : `vybírá ${m.menu.by}`;
+      // whoever is not picking sees who is picking instead of the details
+      $('mn-sub').textContent = m.master ? m.menu.sub : `${m.menu.by} is picking`;
       $('s-menu').classList.toggle('locked', !m.master);
     }
     if (m.phase === 'lobby') show('s-lobby');
@@ -238,14 +238,14 @@ socket.on('host:msg', (m: HostMsg) => {
   } else if (m.type === 'hud') {
     $('p-pos').textContent = String(m.pos);
     $('p-total').textContent = '/' + m.total;
-    // na testovacím placu se nejezdí na kola – místo počitadla jsou zničená auta
+    // on the test ground there are no laps – instead of a counter there are wrecked cars
     document.body.classList.toggle('free', m.kills !== undefined);
     const lapBox = $('p-lap').parentElement as HTMLElement;
-    if (m.kills === undefined) { lapBox.innerHTML = 'KOLO <b id="p-lap"></b>'; $('p-lap').textContent = `${m.lap}/${m.laps}`; }
-    else { lapBox.innerHTML = 'ZNIČENO <b id="p-lap"></b>'; $('p-lap').textContent = String(m.kills); }
+    if (m.kills === undefined) { lapBox.innerHTML = 'LAP <b id="p-lap"></b>'; $('p-lap').textContent = `${m.lap}/${m.laps}`; }
+    else { lapBox.innerHTML = 'WRECKED <b id="p-lap"></b>'; $('p-lap').textContent = String(m.kills); }
     $('p-hp').style.transform = `scaleX(${m.hp})`;
     $('p-nitro').style.transform = `scaleX(${m.nitro})`;
-    // FIRE 2: s jednou zbraní celé tlačítko, se dvěma se rozpůlí (vlevo první, vpravo druhá)
+    // FIRE 2: with one weapon the whole button, with two it splits (first on the left, second on the right)
     secSplit = m.sec2 !== undefined;
     $('b-sec').classList.toggle('split', secSplit);
     if (secSplit) {
@@ -263,22 +263,22 @@ socket.on('host:msg', (m: HostMsg) => {
     chg.classList.toggle('on', lvl > 0.001);
     chg.classList.toggle('fire', m.beam > 0);
     chg.style.transform = `scaleX(${lvl})`;
-    // vypínač motoru patří jen živému autu – u vraku by jen ležel přes nápis
+    // the engine switch belongs to a live car only – on a wreck it would just lie across the caption
     $('b-engine').hidden = !m.engineSw || m.dead || m.finished;
-    $('p-assist').classList.toggle('now', !!m.braking); // svítí, zrovna když asistent brzdí
-    // Stav motoru drží obrazovka (vrací ho třeba po respawnu), ale hned po ťuknutí má přednost
-    // to, co hráč zrovna zmáčkl – jinak by starší zpráva "v letu" na chvilku přepsala nápis zpátky.
+    $('p-assist').classList.toggle('now', !!m.braking); // lit exactly while the assist is braking
+    // The engine state is held by the screen (it sends it back after a respawn, say), but right after a tap
+    // what the player just pressed wins – otherwise an older message "in flight" would briefly overwrite the caption.
     if (m.engine !== engineOn && performance.now() - engineTapAt > 700) showEngine(m.engine);
     const ov = $('pad-overlay');
     ov.classList.toggle('show', m.dead || m.finished);
     ov.classList.toggle('fin', m.finished);
-    ov.textContent = m.finished ? `CÍL · ${m.pos}. MÍSTO` : m.dead ? 'ZNIČEN!' : '';
+    ov.textContent = m.finished ? `FINISH · PLACE ${m.pos}` : m.dead ? 'WRECKED!' : '';
   } else if (m.type === 'catalog') {
     catalogItem(m);
   } else if (m.type === 'pong') {
     pingShow(performance.now() - m.t);
   } else if (m.type === 'buzz') {
-    try { navigator.vibrate?.(m.ms); } catch { /* iPhone vibrace neumí */ }
+    try { navigator.vibrate?.(m.ms); } catch { /* iPhones cannot vibrate */ }
   } else if (m.type === 'kicked') {
     joined = false;
     closeMenu();
@@ -288,9 +288,9 @@ socket.on('host:msg', (m: HostMsg) => {
   }
 });
 
-// ------------------------------------------------------------------ lobby tlačítka
+// ------------------------------------------------------------------ lobby buttons
 const tap = (id: string, fn: () => void) => $(id).addEventListener('click', fn);
-const vibe = (ms: number) => { try { navigator.vibrate?.(ms); } catch { /* iPhone vibrace neumí */ } };
+const vibe = (ms: number) => { try { navigator.vibrate?.(ms); } catch { /* iPhones cannot vibrate */ } };
 tap('laps-dec', () => send({ type: 'laps', dir: -1 }));
 tap('laps-inc', () => send({ type: 'laps', dir: 1 }));
 tap('bots-dec', () => send({ type: 'bots', dir: -1 }));
@@ -302,38 +302,38 @@ tap('t-zero', () => { tiltZeroNow(); vibe(30); });
 tap('b-engine', () => setEngine(!engineOn));
 tap('continue', () => send({ type: 'select' }));
 
-// ------------------------------------------------------------------ menu (výběr tratě…)
+// ------------------------------------------------------------------ menu (track picker…)
 tap('mn-left', () => send({ type: 'nav', dir: -1 }));
 tap('mn-right', () => send({ type: 'nav', dir: 1 }));
 tap('mn-select', () => send({ type: 'select' }));
 tap('mn-back', () => send({ type: 'back' }));
 
-// ------------------------------------------------------------------ výběr auta a zbraně
-// Obojí vypadá a funguje stejně, jen jiná mřížka a jiný nadpis.
+// ------------------------------------------------------------------ picking a car and a weapon
+// Both look and work the same, only the grid and the heading differ.
 type CatalogMsg = Extract<HostMsg, { type: 'catalog' }>;
 const KINDS: PickKind[] = ['car', 'gun', 'sec'];
-/** jak se sekundární zbraň jmenuje na tlačítku FIRE 2 */
+/** what the secondary weapon is called on the FIRE 2 button */
 const SEC_LABEL: Record<string, string> = {
-  rocket: 'rakety', mine: 'miny', ball: 'míčky', hook: 'hák', repair: 'oprava', nitro: 'nitro',
-  shield: 'štít', block: 'zábrana',
+  rocket: 'rockets', mine: 'mines', ball: 'balls', hook: 'hook', repair: 'repair', nitro: 'nitro',
+  shield: 'shield', block: 'blocker',
 };
 const GRID: Record<PickKind, string> = { car: 'cs-grid', gun: 'gs-grid', sec: 'ss-grid' };
-const TITLE: Record<PickKind, string> = { car: 'VYBER AUTO', gun: 'VYBER ZBRAŇ · FIRE 1', sec: 'VYBER ZBRAŇ · FIRE 2' };
+const TITLE: Record<PickKind, string> = { car: 'PICK YOUR CAR', gun: 'PICK WEAPON · FIRE 1', sec: 'PICK WEAPON · FIRE 2' };
 const catalog: Record<PickKind, CatalogMsg[]> = { car: [], gun: [], sec: [] };
 const picked: Record<PickKind, number> = { car: 0, gun: 0, sec: 0 };
-/** druhá zbraň FIRE 2 (jen auta se dvěma sloty), -1 = žádná */
+/** the second FIRE 2 weapon (cars with two slots only), -1 = none */
 let picked2 = -1;
-/** kolik zbraní FIRE 2 si vybrané auto veze */
+/** how many FIRE 2 weapons the chosen car carries */
 let secSlots = 1;
-let pickKind: PickKind = 'car'; // co se zrovna vybírá
-let pickReady = false;          // už potvrzeno?
+let pickKind: PickKind = 'car'; // what is being picked right now
+let pickReady = false;          // confirmed already?
 
-/** Vybrané zbraně FIRE 2 v pořadí, jak je hráč ťukal. */
+/** The chosen FIRE 2 weapons in the order the player tapped them. */
 function secPicks(): number[] {
   return picked2 >= 0 ? [picked.sec, picked2] : [picked.sec];
 }
 
-/** Přišla (nebo se změnila) jedna položka nabídky → vytvoř / aktualizuj dlaždici. */
+/** One catalogue entry arrived (or changed) → create / update its tile. */
 function catalogItem(m: CatalogMsg) {
   const list = catalog[m.kind];
   list[m.idx] = m;
@@ -347,7 +347,7 @@ function catalogItem(m: CatalogMsg) {
     tile.innerHTML = '<img alt="" /><span></span>';
     tile.addEventListener('click', () => {
       if (pickReady || pickKind !== m.kind) return;
-      // hned zvýrazni (obrazovka to vzápětí potvrdí stavem); u dvou slotů se zbraně přepínají
+      // highlight right away (the screen confirms it with a state message straight after); with two slots the weapons toggle
       if (m.kind === 'sec' && secSlots > 1) {
         const cur = secPicks();
         const at = cur.indexOf(m.idx);
@@ -360,7 +360,7 @@ function catalogItem(m: CatalogMsg) {
       renderPick();
       send({ type: 'pick', idx: m.idx });
     });
-    // dlaždice drž v pořadí podle indexu, i kdyby zprávy přišly napřeskáčku
+    // keep the tiles in index order, even if the messages arrive out of order
     const after = [...grid.children].find((c) => Number((c as HTMLElement).dataset.i) > m.idx);
     grid.insertBefore(tile, after ?? null);
   }
@@ -378,7 +378,7 @@ function pickState(kind: PickKind, idx: number, ready: boolean, master: boolean,
   pickReady = ready;
   $('cs-player').textContent = name;
   $('cs-what').textContent = TITLE[kind];
-  // o krok zpět může poprosit jen první hráč
+    // only the first player can ask for a step back
   $('cs-back').style.visibility = master ? 'visible' : 'hidden';
   renderPick();
 }
@@ -389,9 +389,9 @@ function renderPick() {
   const two = kind === 'sec' && secSlots > 1;
   const sel = two ? secPicks() : [picked[kind]];
   for (const t of $(GRID[kind]).children) t.classList.toggle('on', sel.includes(Number((t as HTMLElement).dataset.i)));
-  // po potvrzení se nabídka zamkne: ostatní dlaždice zešednou a místo POTVRDIT je ZMĚNIT
+    // after confirming, the catalogue locks: the other tiles grey out and CONFIRM becomes CHANGE
   $('s-cars').classList.toggle('locked', pickReady);
-  // se dvěma sloty se dá potvrdit až s oběma zbraněmi
+    // with two slots you can only confirm once both weapons are chosen
   const full = sel.length >= (two ? 2 : 1);
   $('cs-confirm').hidden = pickReady;
   $('cs-confirm').classList.toggle('off', !full);
@@ -400,9 +400,9 @@ function renderPick() {
   const label = $('cs-carname');
   label.classList.toggle('two', names.length > 1);
   label.textContent = names.length
-    ? (pickReady ? '✔ ' : '') + names.join(' + ') + (two && !full ? ' · vyber ještě jednu' : '')
+    ? (pickReady ? '✔ ' : '') + names.join(' + ') + (two && !full ? ' · pick one more' : '')
     : '—';
-  // na tlačítkách FIRE ať je vidět, s čím se jede
+    // let the FIRE buttons show what you are running
   const gun = catalog.gun[picked.gun];
   if (gun) $('fire-name').textContent = gun.name.toLowerCase();
   const sec = catalog.sec[picked.sec];
@@ -410,55 +410,55 @@ function renderPick() {
 }
 
 tap('cs-confirm', () => {
-  // bez obou zbraní tlačítko nic nedělá (je zašedlé)
+    // without both weapons the button does nothing (it is greyed out)
   if (pickKind === 'sec' && secSlots > 1 && secPicks().length < 2) return;
   pickReady = true; renderPick(); send({ type: 'ready', on: true });
 });
 tap('cs-change', () => { pickReady = false; renderPick(); send({ type: 'ready', on: false }); });
 tap('cs-back', () => send({ type: 'back' }));
 
-// ------------------------------------------------------------------ zatáčení náklonem (gyroskop)
+// ------------------------------------------------------------------ tilt steering (gyroscope)
 /*
  * Jak to funguje:
- *  1) senzor  – 'deviceorientation' dá beta/gamma; podle natočení obrazovky (screen.orientation.angle)
- *               z nich vybereme úhel, o který je telefon natočený kolem osy pohledu (jako volant).
- *  2) nula    – při zapnutí (a tlačítkem SROVNAT nebo na startu závodu) si zapamatujeme, jak hráč drží
- *               telefon; počítá se jen odchylka od téhle nuly, takže je jedno, jestli leží nebo stojí.
- *  3) křivka  – do mrtvé zóny (5°) se nezatáčí vůbec (klid v rukou), TILT_FULL = 46° je plný rejd
- *               a mezi tím mocninná křivka s jemnějším středem. Rozsah je natvrdo, nenastavuje se:
- *               46° je tak akorát na to, aby se dalo doma na gauči korigovat po malých kouscích
- *               a zároveň se telefonem nemuselo máchat.
- *  4) hlazení – adaptivní filtr (á la "1€"): když telefon leží v klidu, hladí silně (klid v ruce),
- *               jakmile s ním hneš, se otevře a skoro nezpožďuje. Pevný filtr by buď šuměl, nebo zpožďoval.
- *  5) odesílání – počítá se rovnou v obsluze senzoru (žádné čekání na časovač), hodnota se zaokrouhlí
- *               na 0,02 a pošle jen při změně – jeden malý paket, nejvýš tolikrát, kolikrát tiká senzor.
- *  6) pojistka – když do 1,8 s nepřijde ze senzoru nic (nepovolený přístup, chybí HTTPS, starý telefon),
- *               ovladač se sám vrátí k tlačítkům a napíše proč.
+ *  1) sensor   – 'deviceorientation' gives beta/gamma; from the screen rotation (screen.orientation.angle)
+ *                we pick the angle by which the phone is rotated around the viewing axis (like a wheel).
+ *  2) zero     – on switching on (and with the LEVEL button or at the start of a race) we remember how the player
+ *                holds the phone; only the deviation from this zero counts, so it makes no difference whether it lies flat or upright.
+ *  3) curve    – inside the dead zone (5°) there is no steering at all (steady hands), TILT_FULL = 46° is full lock
+ *                and in between a power curve with a gentler middle. The range is fixed, it is not configurable:
+ *                46° is just right for making small corrections on the sofa at home
+ *                while not having to wave the phone around.
+ *  4) smoothing – an adaptive filter (à la "1€"): when the phone lies still it smooths hard (steady hands),
+ *                as soon as you move it, it opens up and barely lags. A fixed filter would either hiss or lag.
+ *  5) sending  – computed right in the sensor handler (no waiting for a timer), the value is rounded
+ *                to 0.02 and sent only on change – one small packet, at most as often as the sensor ticks.
+ *  6) fallback – if nothing arrives from the sensor within 1.8 s (permission refused, no HTTPS, an old phone),
+ *                the controller falls back to buttons on its own and says why.
  */
-const TILT_FULL = 46;       // o kolik stupňů se telefon nakloní na plný rejd (napevno)
-const TILT_DEAD = 5;        // mrtvá zóna kolem nuly (°) – klid v rukou se nepočítá
-const TILT_CURVE = 1.47;    // mocnina převodu: střed jemný, kraje rychlé
-// Na kolik se zaokrouhluje posílaná hodnota. Paket unese 201 poloh volantu (0–200), tak ať se
-// využijí všechny – jemnější krok nestojí ani bajt navíc a auto na něj v simulaci slyší.
+const TILT_FULL = 46;       // how many degrees of tilt mean full lock (fixed)
+const TILT_DEAD = 5;        // dead zone around zero (°) – steady hands do not count
+const TILT_CURVE = 1.47;    // the exponent of the mapping: gentle in the middle, quick at the edges
+// What the sent value is rounded to. A packet carries 201 wheel positions (0–200), so let all of them
+// be used – a finer step does not cost a single byte more and the simulation can hear it.
 const TILT_STEP = 1 / 100;
-const TILT_CUT = 2.5;       // Hz – mez filtru v klidu (silnější hlazení)
-const TILT_BETA = 0.06;     // o kolik se filtr otevře na každý °/s pohybu
-const TILT_DCUT = 1.0;      // Hz – hlazení odhadu rychlosti
+const TILT_CUT = 2.5;       // Hz – the filter cutoff at rest (stronger smoothing)
+const TILT_BETA = 0.06;     // how much the filter opens up per °/s of movement
+const TILT_DCUT = 1.0;      // Hz – smoothing of the speed estimate
 
-let tiltMode = false;       // typ hry zvolený na obrazovce
-let tiltLive = false;       // senzor opravdu posílá data
+let tiltMode = false;       // the control type chosen on the screen
+let tiltLive = false;       // the sensor really is sending data
 let tiltListening = false;
-let tiltRaw = 0;            // poslední úhel ze senzoru (°)
-let tiltZero = 0;           // srovnaná nula
-let tiltVal = 0;            // vyhlazený výstup -1…1
-let tiltSeen = 0;           // čas posledního vzorku
-let oeAng = 0, oeVel = 0, oeT = 0, oeReady = false; // stav adaptivního filtru
-let tiltDenied = false;      // povolení senzoru zamítnuto – nezkoušíme to pak při každém ťuknutí
+let tiltRaw = 0;            // the last angle from the sensor (°)
+let tiltZero = 0;           // the levelled zero
+let tiltVal = 0;            // the smoothed output -1…1
+let tiltSeen = 0;           // time of the last sample
+let oeAng = 0, oeVel = 0, oeT = 0, oeReady = false; // state of the adaptive filter
+let tiltDenied = false;      // sensor permission refused – do not try again on every tap
 
 type OrientEvt = DeviceOrientationEvent;
 type PermDOE = typeof DeviceOrientationEvent & { requestPermission?: () => Promise<'granted' | 'denied'> };
 
-/** Úhel natočení telefonu kolem osy pohledu, přepočtený podle toho, jak je otočená obrazovka. */
+/** The angle the phone is rotated around the viewing axis, converted for the screen orientation. */
 function tiltAngle(e: OrientEvt): number | null {
   if (e.beta == null || e.gamma == null) return null;
   const a = screen.orientation?.angle ?? (window as unknown as { orientation?: number }).orientation ?? 0;
@@ -468,7 +468,7 @@ function tiltAngle(e: OrientEvt): number | null {
   return e.gamma;
 }
 
-/** Adaptivní filtr: v klidu hladí, při pohybu pouští signál skoro bez zpoždění. */
+/** Adaptive filter: smooths at rest, passes the signal almost without lag while moving. */
 function tiltFilter(raw: number, dt: number): number {
   const a = (cut: number) => 1 / (1 + 1 / (2 * Math.PI * cut * dt));
   if (!oeReady) { oeReady = true; oeAng = raw; oeVel = 0; return raw; }
@@ -487,9 +487,9 @@ function onOrient(e: OrientEvt) {
   oeT = now;
   tiltSeen = now;
   tiltRaw = ang;
-  if (!tiltLive) { tiltLive = true; applyPad(); tiltNote('náklon zapnutý ✓', 'ok'); }
-  // hodnota se počítá i posílá hned tady – žádný časovač mezi senzorem a sítí
-  const d = tiltFilter(ang, dt) - tiltZero; // smysl zatáčení je daný, nepřepíná se
+  if (!tiltLive) { tiltLive = true; applyPad(); tiltNote('tilt on ✓', 'ok'); }
+  // the value is computed and sent right here – no timer between the sensor and the network
+  const d = tiltFilter(ang, dt) - tiltZero; // the steering direction is fixed, it does not toggle
   const mag = Math.min(1, Math.max(0, Math.abs(d) - TILT_DEAD) / (TILT_FULL - TILT_DEAD));
   tiltVal = Math.sign(d) * Math.pow(mag, TILT_CURVE);
   const q = Math.round(tiltVal / TILT_STEP) * TILT_STEP;
@@ -504,7 +504,7 @@ function tiltNote(text: string, cls: 'ok' | 'bad' | '') {
   const l = $('tilt-note'), p = $('t-note');
   l.textContent = text; l.className = 'wait ' + cls;
   p.textContent = cls === 'bad' ? text : '';
-  $('tilt-allow').hidden = tiltLive; // když senzor jede, není co povolovat
+  $('tilt-allow').hidden = tiltLive; // with the sensor running there is nothing to allow
 }
 
 function tiltFail(why: string) {
@@ -512,45 +512,45 @@ function tiltFail(why: string) {
   tiltListening = false;
   window.removeEventListener('deviceorientation', onOrient);
   input.s = 0;
-  tiltNote(why + ' Jedeš na tlačítka.', 'bad');
+  tiltNote(why + ' Back to buttons.', 'bad');
   applyPad();
 }
 
-/** Zapne poslouchání senzoru. Na iOS to jde jen jako reakce na dotyk, proto fromTap. */
+/** Starts listening to the sensor. On iOS this only works in response to a touch, hence fromTap. */
 async function tiltEnable(fromTap: boolean) {
   if (!tiltMode || tiltListening) return;
   const DOE = window.DeviceOrientationEvent as PermDOE | undefined;
-  if (!DOE) { tiltFail('Telefon neumí číst náklon.'); return; }
+  if (!DOE) { tiltFail('This phone cannot read tilt.'); return; }
   if (typeof DOE.requestPermission === 'function') {
-    // prohlížeč se musí zeptat na povolení a smí to jen po dotyku
-    if (!fromTap) { tiltNote('Ťukni na ZAPNOUT NÁKLON – telefon se zeptá na povolení.', ''); return; }
+    // the browser has to ask for permission and may only do so after a touch
+    if (!fromTap) { tiltNote('Tap ENABLE TILT – the phone will ask for permission.', ''); return; }
     try {
-      if (await DOE.requestPermission() !== 'granted') { tiltDenied = true; tiltFail('Přístup k pohybovým senzorům je zakázaný.'); return; }
-    } catch { tiltFail('Přístup k senzorům se nepodařilo vyžádat.'); return; }
+      if (await DOE.requestPermission() !== 'granted') { tiltDenied = true; tiltFail('Access to the motion sensors is blocked.'); return; }
+    } catch { tiltFail('Could not request sensor access.'); return; }
   }
   tiltListening = true;
   tiltSeen = 0;
   window.addEventListener('deviceorientation', onOrient);
-  tiltNote('zapínám náklon…', '');
+  tiltNote('starting tilt…', '');
   setTimeout(() => {
     if (tiltListening && !tiltSeen) {
-      tiltFail(window.isSecureContext ? 'Telefon náklon neposílá.' : 'Prohlížeč pustí náklon jen přes HTTPS.');
+      tiltFail(window.isSecureContext ? 'The phone is not sending tilt.' : 'The browser only allows tilt over HTTPS.');
     }
   }, 1800);
 }
 
-/** Zapamatuje si, jak hráč zrovna drží telefon – od téhle polohy se počítá zatáčení. */
+/** Remembers how the player is holding the phone right now – steering is measured from this position. */
 function tiltZeroNow() {
   if (!tiltLive) return;
   tiltZero = tiltRaw;
   tiltVal = 0;
-  oeReady = false; // filtr začne od nové polohy, ať se nula nepřitahuje ze starého stavu
+  oeReady = false; // the filter starts from the new position so the zero is not dragged from the old state
 }
 
-// ------------------------------------------------------------------ vypínač motoru (testovací plac)
+// ------------------------------------------------------------------ engine switch (test ground)
 let engineOn = true;
 let engineTapAt = 0;
-/** Jen popisek tlačítka – nic neposílá (používá se i při zprávě z obrazovky). */
+/** Only the button caption – it sends nothing (also used for a message from the screen). */
 function showEngine(on: boolean) {
   engineOn = on;
   const el = $('b-engine');
@@ -565,7 +565,7 @@ function setEngine(on: boolean) {
 }
 
 function setTiltMode(on: boolean) {
-  // typ zatáčení se nastavuje jen na PC (klávesa T) – ovladač ho jen přijme
+  // the steering type is set on the PC only (the T key) – the controller just receives it
   $('tilt-box').hidden = !on;
   if (on === tiltMode) { if (on) void tiltEnable(false); return; }
   tiltMode = on;
@@ -579,49 +579,49 @@ function setTiltMode(on: boolean) {
   applyPad();
 }
 
-/** Pad má dvě podoby: klasickou (6 tlačítek) a náklonovou (4 tlačítka + ukazatel). */
+/** The pad has two shapes: the classic one (6 buttons) and the tilt one (4 buttons + a gauge). */
 function applyPad() {
   pad.classList.toggle('tilt', tiltOn());
-  padBox = null; // jiné rozložení tlačítek = přeměřit při dalším doteku
+  padBox = null; // a different button layout = measure again on the next touch
   resetInput();
 }
 
-/** Jede se na náklon? (Jen když to obrazovka chce a senzor opravdu posílá data.) */
+/** Are we on tilt? (Only when the screen wants it and the sensor really is sending data.) */
 function tiltOn(): boolean {
   return tiltMode && tiltLive;
 }
 
-// hlídač: kdyby senzor zmlkl (vypnutá obrazovka, odepřené povolení), vrať se k tlačítkům
+// watchdog: if the sensor goes quiet (screen off, permission refused), fall back to buttons
 setInterval(() => {
-  if (tiltOn() && performance.now() - tiltSeen > 1500) tiltFail('Senzor přestal posílat náklon.');
+  if (tiltOn() && performance.now() - tiltSeen > 1500) tiltFail('The sensor stopped sending tilt.');
 }, 500);
 
-// ------------------------------------------------------------------ řízení (multi-touch)
+// ------------------------------------------------------------------ controls (multi-touch)
 type Key = 'f' | 'd' | 'r' | 'r2' | 'left' | 'b' | 'right';
-/** jede se s autem, které má dvě zbraně FIRE 2? (tlačítko je pak rozpůlené) */
+/** are we driving a car with two FIRE 2 weapons? (the button is then split in half) */
 let secSplit = false;
 const input: InputState = { s: 0, b: 0, f: false, r: false, r2: false, d: false };
 let lastSent = -1;
 let lastSentAt = 0;
 const pointers = new Map<number, { x: number; y: number }>();
 const pad = $('pad');
-// pořadí = mřížka 3 × 2: nahoře FIRE 1 | DRIFT | FIRE 2, dole LEFT | BRAKE | RIGHT
+// order = a 3 × 2 grid: FIRE 1 | DRIFT | FIRE 2 on top, LEFT | BRAKE | RIGHT below
 const btns: { el: HTMLElement; key: Key }[] = [
   { el: $('b-fire'), key: 'f' }, { el: $('b-drift'), key: 'd' }, { el: $('b-sec'), key: 'r' },
   { el: $('b-left'), key: 'left' }, { el: $('b-brake'), key: 'b' }, { el: $('b-right'), key: 'right' },
 ];
 
-/** V náklonovém padu jsou čtyři kvadranty: FIRE 1 | FIRE 2 nahoře, DRIFT | BRAKE dole. */
+/** The tilt pad has four quadrants: FIRE 1 | FIRE 2 on top, DRIFT | BRAKE below. */
 const TILT_KEYS: Key[] = ['f', 'r', 'd', 'b'];
 
 /**
- * Rozměry tlačítek se čtou z layoutu, což prohlížeč nutí dopočítat stránku. Při tažení prstem
- * by to bylo několikrát za snímek, takže si je držíme a obnovujeme jen při novém doteku,
- * otočení telefonu nebo změně podoby padu.
+ * Button sizes are read from the layout, which forces the browser to recompute the page. While a finger
+ * is dragging that would happen several times a frame, so we keep them and refresh them only on a new touch,
+ * a phone rotation or a change of the pad shape.
  */
 let padBox: DOMRect | null = null;
 let btnBox: DOMRect[] = [];
-/** svislá dělicí čára rozpůleného tlačítka FIRE 2 */
+/** the vertical divider of the split FIRE 2 button */
 function secMid(): number {
   const r = btnBox[2] ?? $('b-sec').getBoundingClientRect();
   return r.left + r.width / 2;
@@ -638,17 +638,17 @@ function recompute() {
   if (!padBox) measurePad();
   const box = padBox!;
   if (tiltOn()) {
-    // hranice vede středem mezery mezi řadami, takže nikde není hluché místo
+    // the boundary runs through the middle of the gap between the rows, so there is no dead spot anywhere
     const rowY = (btnBox[0].bottom + btnBox[1].top) / 2, colX = box.left + box.width / 2;
     for (const p of pointers.values()) {
       if (p.y < box.top) continue;
       const key = TILT_KEYS[(p.y < rowY ? 0 : 2) + (p.x < colX ? 0 : 1)];
       down[key === 'r' && secSplit && p.x > secMid() ? 'r2' : key] = true;
     }
-    // input.s drží náklon, tlačítka do zatáčení nemluví
+    // input.s holds the tilt, the buttons have no say in steering
   } else {
     const rects = btnBox;
-    // hranice sloupců a řádků leží uprostřed mezer, takže mezi tlačítky není hluché místo
+    // the column and row boundaries lie in the middle of the gaps, so there is no dead spot between buttons
     const colA = (rects[0].right + rects[1].left) / 2, colB = (rects[1].right + rects[2].left) / 2;
     const rowY = (rects[1].bottom + rects[4].top) / 2;
     for (const p of pointers.values()) {
@@ -662,7 +662,7 @@ function recompute() {
   }
   input.b = down.b ? 1 : 0;
   input.f = down.f; input.r = down.r; input.r2 = down.r2; input.d = down.d;
-  // u rozpůleného FIRE 2 se rozsvěcí jen zmáčknutá půlka, ne celé tlačítko
+  // on a split FIRE 2 only the pressed half lights up, not the whole button
   btns.forEach((b) => b.el.classList.toggle('on', b.key === 'r' && secSplit ? false : down[b.key]));
   if (secSplit) {
     $('sec-a').classList.toggle('on', down.r);
@@ -673,7 +673,7 @@ function recompute() {
 
 function flush(force: boolean) {
   if (!joined || (phase !== 'race' && phase !== 'countdown')) return;
-  // celý stav ovladače je jedno číslo – nic se nestringifikuje a paket je pár bajtů
+  // the whole controller state is a single number – nothing is stringified and the packet is a few bytes
   const n = packInput(input);
   if (!force && n === lastSent) return;
   lastSent = n;
@@ -689,14 +689,14 @@ function resetInput() {
   $('sec-a').classList.remove('on');
   $('sec-b').classList.remove('on');
   lastSent = packInput(input);
-  if (joined) socket.emit('i', lastSent); // puštěná tlačítka se musí doručit vždycky
+  if (joined) socket.emit('i', lastSent); // released buttons must always be delivered
 }
 
 pad.addEventListener('pointerdown', (e) => {
-  // SROVNAT / ⇄ uprostřed jsou normální tlačítka, ne část volantu
+  // LEVEL / ⇄ in the middle are normal buttons, not part of the wheel
   if ((e.target as HTMLElement).closest('.tilt-ui, .padbtn')) return;
   e.preventDefault();
-  if (!pointers.size) measurePad(); // první prst v padu: přeměř, layout se mohl změnit
+  if (!pointers.size) measurePad(); // first finger on the pad: measure again, the layout may have changed
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   recompute();
 });
@@ -711,14 +711,14 @@ pad.addEventListener('pointerup', up);
 pad.addEventListener('pointercancel', up);
 pad.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') up(e); });
 
-// iOS pustí senzory jen po ťuknutí – zkusíme to při prvním dotyku kdekoli
+// iOS only releases the sensors after a tap – we try it on the first touch anywhere
 document.addEventListener('pointerdown', () => { if (tiltMode && !tiltListening && !tiltDenied) void tiltEnable(true); }, { capture: true });
 
-// Pojistka proti ztracenému paketu – a zároveň drží Wi-Fi rádio telefonu "teplé".
-// Když ovladač chvíli mlčí, telefon uspí rádio a další paket pak čeká na probuzení (klidně desítky ms).
+// Insurance against a lost packet – and it also keeps the phone's Wi-Fi radio "warm".
+// When the controller goes quiet for a while, the phone puts the radio to sleep and the next packet waits for it to wake (tens of ms).
 setInterval(() => { if (performance.now() - lastSentAt > 35) flush(true); }, 20);
 
-// ------------------------------------------------------------------ měření odezvy (ping)
+// ------------------------------------------------------------------ latency measurement (ping)
 let pingAvg = 0;
 function pingShow(ms: number) {
   pingAvg = pingAvg ? pingAvg * 0.7 + ms * 0.3 : ms;
@@ -731,10 +731,10 @@ setInterval(() => {
   if (joined && (phase === 'race' || phase === 'countdown')) send({ type: 'ping', t: performance.now() });
 }, 1000);
 
-// zákaz zoomu, výběru textu a kontextového menu při hraní
+// no zooming, text selection or context menu while playing
 for (const ev of ['contextmenu', 'gesturestart', 'dblclick']) document.addEventListener(ev, (e) => e.preventDefault());
 document.addEventListener('touchmove', (e) => { if (document.body.classList.contains('playing')) e.preventDefault(); }, { passive: false });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') resetInput(); });
 
-// jméno už známe (z minula) → připoj se rovnou, ať se nikde neťuká
+// we already know the name (from last time) → connect right away so nothing has to be tapped
 if (nameEl.value) socket.once('connect', () => join(true));

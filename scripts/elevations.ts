@@ -1,8 +1,8 @@
 /**
- * Spočítá výšky řídicích bodů trati z terénu – silnice pak leží na krajině, ne na náspu.
+ * Computes the heights of a track's control points from the terrain – the road then lies on the landscape, not on an embankment.
  *
- * Spusť `npm run gen:elev`, zkopíruj výpis do pole `elevation` u trati `cinder`
- * v game/content/tracks.ts. Dělá se to pokaždé, když se změní tvar ostrova.
+ * Run `npm run gen:elev` and copy the output into the `elevation` array of the `cinder` track
+ * in game/content/tracks.ts. This is done every time the shape of the island changes.
  */
 import { TRACKS } from '../client/src/game/content/tracks';
 import { islandHeight } from '../client/src/game/content/terrains';
@@ -16,8 +16,8 @@ for (let i = 0; i < m; i++) {
   const a = P[i], b = P[(i + 1) % m];
   seg.push(Math.hypot(b[0] - a[0], b[1] - a[1]));
 }
-// kde končí asfalt – tam musí silnice ležet přesně na terénu, jinak se vozovka
-// rozejde se zemí a auto se v náběhu volného úseku zaboří nebo visí ve vzduchu
+// where the asphalt ends – there the road has to lie exactly on the terrain, otherwise the roadway
+// parts company with the ground and in the run-in to an open section the car sinks in or hangs in the air
 const tr = buildTrack(def);
 const wildAt = P.map(([x, z]) => {
   let best = Infinity, bi = 0;
@@ -28,7 +28,7 @@ const wildAt = P.map(([x, z]) => {
   return tr.wild[bi];
 });
 
-// 1) výška terénu v bodě (průměr z malého okolí, ať to neskáče po šumu)
+// 1) terrain height at a point (an average of a small neighbourhood, so it does not jump about with the noise)
 let e = P.map(([x, z]) => {
   let s = 0, n = 0;
   for (let k = 0; k < 9; k++) {
@@ -37,12 +37,12 @@ let e = P.map(([x, z]) => {
   }
   return s / n + 0.4;
 });
-// 2) vyhlazení po smyčce
+// 2) smoothing around the loop
 for (let pass = 0; pass < 4; pass++) {
   const o = e.slice();
   e = e.map((_, i) => (o[(i + m - 2) % m] + 2 * o[(i + m - 1) % m] + 3 * o[i] + 2 * o[(i + 1) % m] + o[(i + 2) % m]) / 9);
 }
-// 3) omezení sklonu
+// 3) limiting the slope
 for (let pass = 0; pass < 160; pass++) {
   let worst = 0;
   for (let i = 0; i < m; i++) {
@@ -55,8 +55,8 @@ for (let pass = 0; pass < 160; pass++) {
   }
   if (!worst) break;
 }
-// 4) ve volném úseku (a v jeho náběhu) se vrátíme přesně na terén (bez rokle – tu trať přeletí) – tam se jede po zemi,
-// takže val i rokle u skoku dělá sama krajina a vozovka se od ní nesmí odlepit
+// 4) in an open section (and in its run-in) we return exactly to the terrain (without the gorge – the track flies over that) – you drive on the ground there,
+// so the ridge and the gorge at the jump are made by the landscape itself and the roadway must not lift off it
 const nat = P.map(([x, z]) => {
   let s = 0;
   for (let k = 0; k < 9; k++) {
@@ -66,8 +66,8 @@ const nat = P.map(([x, z]) => {
   return s / 9 + 0.4;
 });
 e = e.map((v, i) => v + (nat[i] - v) * wildAt[i]);
-// 5) poslední jemné vyhlazení: omezování sklonu nechává v profilu ostré zlomy
-//    a na nich auto nechtěně vyskakuje do vzduchu
+// 5) a last gentle smoothing: limiting the slope leaves sharp kinks in the profile
+//    and on those the car hops into the air unintentionally
 for (let pass = 0; pass < 2; pass++) {
   const o = e.slice();
   e = e.map((_, i) => (o[(i + m - 1) % m] + 2 * o[i] + o[(i + 1) % m]) / 4);

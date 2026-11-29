@@ -1,79 +1,79 @@
 /**
- * Typy pro sekundární zbraně (FIRE 2).
- * Čísla jednotlivých zbraní jsou v `content/secondaries.ts` – tady je jen "tvar" dat,
- * aby šly zbraně přidávat bez sahání do simulace a do menu (stejně jako u primárních zbraní).
+ * Types for the secondary weapons (FIRE 2).
+ * The numbers for each weapon live in `content/secondaries.ts` – this is only the "shape" of the data,
+ * so weapons can be added without touching the simulation or the menu (same as the primary weapons).
  */
 
 /**
- * `rocket` = naváděná raketa dopředu,
- * `mine`   = mina položená za auto,
- * `ball`   = dávka míčků, které se za autem rozletí a rozkutálí,
- * `hook`   = lanový hák, který se zahákne do cizího auta a přitáhne k němu to tvoje,
- * `repair` = polní oprava: spraví kus plechu na místě (to samé, co bedna se zdravím),
- * `nitro`  = kanystr s nitrem: nakopne auto (to samé, co bedna s nitrem),
- * `shield` = silové pole kolem auta: chvíli spolkne každý zásah,
- * `block`  = energetická stěna napříč tratí za autem: kdo je za ní, ten nepředjede.
+ * `rocket` = a homing rocket straight ahead,
+ * `mine`   = a mine dropped behind the car,
+ * `ball`   = a volley of balls that scatter and roll behind the car,
+ * `hook`   = a grappling rope that latches onto another car and reels yours in to it,
+ * `repair` = field repair: patches some bodywork on the spot (same as the health crate),
+ * `nitro`  = a can of nitro: kicks the car (same as the nitro crate),
+ * `shield` = a force field around the car: swallows every hit for a while,
+ * `block`  = an energy wall across the track behind the car: whoever is behind it does not get past.
  *
- * Poslední čtyři na nikoho nestřílí – používají se samy na sebe. V datech je pozná `self`.
+ * The last four shoot at nobody – they are used on yourself. In the data, `self` marks them.
  */
 export type SecKind = 'rocket' | 'mine' | 'ball' | 'hook' | 'repair' | 'nitro' | 'shield' | 'block';
 
 export interface SecStats {
   id: SecKind;
   name: string;
-  /** krátký popis do nabídky */
+  /** short description for the menu */
   tagline: string;
-  /** barva ikony v HUD a náhledu */
+  /** icon colour in the HUD and the preview */
   color: number;
 
-  /** kolik kusů má auto na startu a po respawnu */
+  /** how many rounds a car starts with and respawns with */
   ammo: number;
-  /** kolik se jich vejde do zásobníku (strop pro bedny s municí) */
+  /** how many fit in the magazine (the cap for ammo crates) */
   maxAmmo: number;
-  /** kolik kusů přidá bedna s municí */
+  /** how many rounds an ammo crate adds */
   pickup: number;
-  /** prodleva mezi dvěma použitími (s) */
+  /** delay between two uses (s) */
   cd: number;
-  /** kolik kusů vypadne na jedno použití (míčky po osmi; jinak 1) */
+  /** how many rounds come out per use (balls in eights; otherwise 1) */
   count?: number;
 
-  /** poškození uprostřed výbuchu */
+  /** damage at the centre of the blast */
   dmg: number;
-  /** poloměr výbuchu (m) */
+  /** blast radius (m) */
   radius: number;
 
-  /** použije se sám na sebe (oprava, nitro) – nic nevystřelí a nikoho netrefí */
+  /** used on yourself (repair, nitro) – fires nothing and hits nobody */
   self?: boolean;
-  /** `repair`: kolik životů to spraví, jako podíl z maxima (0,45 = 45 %) */
+  /** `repair`: how much health it patches, as a share of the maximum (0.45 = 45 %) */
   heal?: number;
-  /** `nitro`: na kolik sekund to auto nakopne */
+  /** `nitro`: how many seconds it kicks the car for */
   boost?: number;
-  /** `shield`: na kolik sekund se kolem auta rozsvítí štít, který spolkne zásahy */
+  /** `shield`: how many seconds the shield that swallows hits stays lit around the car */
   guard?: number;
-  /** `block`: na kolik sekund se za auto postaví stěna, přes kterou nejde předjet */
+  /** `block`: how many seconds the wall that cannot be overtaken stands behind the car */
   wall?: number;
 
-  /** `mine` a `ball`: za jak dlouho se náboj natáhne a začne reagovat (s) */
+  /** `mine` and `ball`: how long the round takes to arm and start reacting (s) */
   arm?: number;
-  /** `mine` a `ball`: jak dlouho leží na trati, než sám zmizí (s) */
+  /** `mine` and `ball`: how long it lies on the track before it disappears on its own (s) */
   life?: number;
-  /** `mine` a `ball`: na jakou vzdálenost od středu auta to bouchne (m) */
+  /** `mine` and `ball`: how close to the centre of a car it goes off (m) */
   trigger?: number;
-  /** jen `ball`: jak rychle se míčky rozletí (m/s) */
+  /** `ball` only: how fast the balls scatter (m/s) */
   spread?: number;
 
-  /** jen `hook`: jak rychle letí hák (m/s) */
+  /** `hook` only: how fast the hook flies (m/s) */
   hookSpeed?: number;
-  /** jen `hook`: jak daleko hák doletí, než se vrátí (m) */
+  /** `hook` only: how far the hook reaches before it comes back (m) */
   hookRange?: number;
-  /** jen `hook`: jak silně lano přitahuje (m/s²) */
+  /** `hook` only: how hard the rope pulls (m/s²) */
   pull?: number;
-  /** jen `hook`: jak dlouho lano táhne, než se samo pustí (s) */
+  /** `hook` only: how long the rope pulls before it lets go (s) */
   hold?: number;
-  /** jen `hook`: na jakou vzdálenost se hák chytí auta (m) */
+  /** `hook` only: how close to a car the hook latches on (m) */
   grab?: number;
-  /** jen `hook`: jak široký kužel před autem se prohledává po cíli (rad) */
+  /** `hook` only: how wide a cone ahead of the car is searched for a target (rad) */
   cone?: number;
-  /** jen `hook`: o kolik se výstřel smí srovnat na předpověď cíle (rad) */
+  /** `hook` only: how far the shot may be lined up onto the target prediction (rad) */
   aimMax?: number;
 }

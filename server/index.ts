@@ -2,11 +2,11 @@
  * Free Burning Cars – server
  * --------------------------
  * Jeden proces, jeden port:
- *   - Express servíruje hru (ve vývoji přes Vite middleware, v produkci ze složky dist/)
- *   - Socket.IO přeposílá zprávy mezi obrazovkou (host) a telefony (ovladače)
+ *   - Express serves the game (through the Vite middleware in development, from dist/ in production)
+ *   - Socket.IO forwards messages between the screen (host) and the phones (controllers)
  *
- * Samotná hra (fyzika, AI, grafika) běží v prohlížeči na obrazovce, stejně jako u AirConsole.
- * Server je jen "pošťák", díky tomu je odezva ovladačů co nejmenší.
+ * The game itself (physics, AI, graphics) runs in the browser on the screen, just like on AirConsole.
+ * The server is only a "postman", which keeps controller latency as low as possible.
  */
 import express from 'express';
 import { createServer } from 'node:http';
@@ -26,16 +26,16 @@ const MAX_PLAYERS = 4;
 interface Room {
   code: string;
   host: Socket | null;
-  /** pid -> socket ovladače */
+  /** pid -> the controller's socket */
   players: Map<string, Socket>;
-  /** časovač smazání místnosti poté, co se odpojí obrazovka */
+  /** timer for deleting the room after the screen disconnects */
   killTimer: NodeJS.Timeout | null;
 }
 
 const rooms = new Map<string, Room>();
 
 function newRoomCode(): string {
-  const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // bez I a O, ať se to neplete
+  const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // without I and O, so they are not confused
   for (;;) {
     let code = '';
     for (let i = 0; i < 4; i++) code += abc[Math.floor(Math.random() * abc.length)];
@@ -46,10 +46,10 @@ function newRoomCode(): string {
 async function main() {
   const app = express();
   const http = createServer(app);
-  // Nagle slučuje malé pakety a přidal by vstupům z telefonu i desítky ms – vypnout.
+  // Nagle merges small packets and would add tens of ms to the phone inputs – switch it off.
   http.on('connection', (s) => s.setNoDelay(true));
   const io = new Server(http, {
-    // malé zprávy, žádná komprese = menší latence
+    // small messages, no compression = lower latency
     perMessageDeflate: false,
     pingInterval: 5000,
     pingTimeout: 8000,
@@ -59,13 +59,13 @@ async function main() {
     void primaryAddress().then((primary) => res.json({ port: PORT, primary, addresses: allAddresses(), rooms: rooms.size }));
   });
 
-  // ---------- Socket.IO: přeposílání zpráv ----------
+  // ---------- Socket.IO: forwarding messages ----------
   io.on('connection', (socket) => {
     let role: 'host' | 'ctrl' | null = null;
     let room: Room | null = null;
     let pid = '';
 
-    // Obrazovka zakládá (nebo po reloadu znovu přebírá) místnost.
+    // The screen creates (or takes over again after a reload) a room.
     socket.on('host:create', async (data: { room?: string } | undefined, ack?: (r: unknown) => void) => {
       const wanted = String(data?.room ?? '').toUpperCase();
       let r = wanted && rooms.get(wanted);
@@ -80,9 +80,9 @@ async function main() {
       role = 'host';
       room = r;
 
-      // Pro každou síťovku se pošle vlastní adresa i QR kód, ať jde na obrazovce přepnout,
-      // kdyby PC viselo na víc sítích (Wi-Fi + kabel, VPN, virtuální adaptéry…).
-      // První je ta s výchozí bránou – zjišťuje se pokaždé znovu, kdyby se PC přepojilo jinam.
+      // Every network card gets its own address and QR code, so it can be switched on the screen
+      // in case the PC sits on several networks (Wi-Fi + cable, VPN, virtual adapters…).
+      // The first one is the one with the default gateway – looked up every time, in case the PC moved elsewhere.
       const primary = await primaryAddress();
       const rest = allAddresses().filter((a) => a.ip !== primary?.ip);
       const list: LanAddress[] = primary ? [primary, ...rest] : rest.length ? rest : [{ ip: 'localhost', iface: 'localhost' }];
@@ -91,7 +91,7 @@ async function main() {
         let qr = '';
         try {
           qr = await QRCode.toDataURL(url, { margin: 1, width: 360, color: { dark: '#0b0d14', light: '#ffffff' } });
-        } catch { /* QR není kritický */ }
+        } catch { /* the QR code is not critical */ }
         return {
           ip: a.ip, iface: a.iface, url, qr,
           primary: i === 0 && !!primary,
@@ -100,28 +100,28 @@ async function main() {
         };
       }));
       ack?.({ room: r.code, nets, players: [...r.players.keys()] });
-      // ovladače, které přežily reload obrazovky, se ohlásí znovu
+      // controllers that survived a screen reload announce themselves again
       for (const s of r.players.values()) s.emit('host:back');
     });
 
-    // Telefon se připojuje do místnosti.
+    // A phone joins a room.
     socket.on('ctrl:join', (data: { room?: string; pid: string; name: string }, ack?: (r: unknown) => void) => {
       const code = String(data?.room ?? '').toUpperCase().trim();
-      // Bez kódu (telefon ho nikde nezadává) se bere jediná běžící hra; víc her naráz rozliší QR kód.
+      // Without a code (the phone never types one) the only running game is taken; several games at once are told apart by the QR code.
       const live = [...rooms.values()].filter((x) => x.host?.connected);
       const r = code ? rooms.get(code) : live.length === 1 ? live[0] : null;
       if (!r || !r.host) {
         return ack?.({
           ok: false,
           error: live.length > 1
-            ? 'Na síti běží víc her – naskenuj QR kód z obrazovky.'
-            : 'Hra neběží. Spusť ji na počítači a naskenuj QR kód z obrazovky.',
+            ? 'There are several games on the network – scan the QR code from the screen.'
+            : 'No game is running. Start it on the computer and scan the QR code from the screen.',
         });
       }
       const id = String(data.pid || '').slice(0, 40);
-      if (!id) return ack?.({ ok: false, error: 'Chybí ID hráče.' });
+      if (!id) return ack?.({ ok: false, error: 'Player ID missing.' });
       if (!r.players.has(id) && r.players.size >= MAX_PLAYERS) {
-        return ack?.({ ok: false, error: `Místnost je plná (max ${MAX_PLAYERS} hráči).` });
+        return ack?.({ ok: false, error: `The room is full (max ${MAX_PLAYERS} players).` });
       }
       const old = r.players.get(id);
       if (old && old.id !== socket.id) old.disconnect(true);
@@ -129,21 +129,21 @@ async function main() {
       role = 'ctrl';
       room = r;
       pid = id;
-      const name = String(data.name || 'Hráč').replace(/[<>]/g, '').slice(0, 12) || 'Hráč';
+      const name = String(data.name || 'Player').replace(/[<>]/g, '').slice(0, 12) || 'Player';
       r.host.emit('player:join', { pid, name });
       ack?.({ ok: true, room: r.code });
     });
 
-    // Vstupy z ovladače (plyn, zatáčení…) – "volatile": zastaralý paket se klidně zahodí.
-    // Jméno události je krátké a vstup je jedno číslo, ať je paket co nejmenší (latence).
+    // Inputs from a controller (throttle, steering…) – "volatile": a stale packet is simply dropped.
+    // The event name is short and the input is a single number, to keep the packet as small as possible (latency).
     socket.on('i', (n: unknown) => {
       if (role === 'ctrl' && room?.host && typeof n === 'number') room.host.volatile.emit('i', pid, n);
     });
-    // Ostatní zprávy z ovladače (výběr auta, start…) – spolehlivě.
+    // Other messages from a controller (car picking, start…) – reliably.
     socket.on('ctrl:msg', (m: unknown) => {
       if (role === 'ctrl' && room?.host) room.host.emit('player:msg', { pid, m });
     });
-    // Obrazovka -> jeden ovladač / všechny ovladače.
+    // Screen -> one controller / all controllers.
     socket.on('host:to', (data: { pid: string; m: unknown }) => {
       if (role === 'host' && room) room.players.get(data.pid)?.emit('host:msg', data.m);
     });
@@ -162,7 +162,7 @@ async function main() {
         const r = room;
         r.host = null;
         for (const s of r.players.values()) s.emit('host:gone');
-        // po reloadu obrazovky místnost ještě chvíli držíme
+        // after a screen reload we hold the room for a little while longer
         r.killTimer = setTimeout(() => {
           if (!r.host) {
             for (const s of r.players.values()) s.disconnect(true);
@@ -173,11 +173,11 @@ async function main() {
     });
   });
 
-  // ---------- Statické soubory / Vite ----------
+  // ---------- Static files / Vite ----------
   const dist = resolve(ROOT, 'dist');
   if (PROD) {
     if (!existsSync(dist)) {
-      console.error('Složka dist/ neexistuje. Spusť nejdřív "npm run build", nebo použij "npm run dev".');
+      console.error('The dist/ folder does not exist. Run "npm run build" first, or use "npm run dev".');
       process.exit(1);
     }
     app.use(express.static(dist, { extensions: ['html'] }));
@@ -192,26 +192,26 @@ async function main() {
 
   http.on('error', (err: NodeJS.ErrnoException) => {
     if (err.code === 'EADDRINUSE') {
-      console.error(`\nPort ${PORT} už něco používá. Zavři druhý server, nebo spusť s jiným portem:\n  set PORT=3001 && npm run dev\n`);
+      console.error(`\nSomething is already using port ${PORT}. Close the other server, or start with a different port:\n  set PORT=3001 && npm run dev\n`);
     } else console.error(err);
     process.exit(1);
   });
 
   http.listen(PORT, '0.0.0.0', async () => {
     const primary = await primaryAddress();
-    console.log('\n  FREE BURNIN’N CARS  –  server běží\n');
+    console.log('\n  FREE BURNIN’N CARS  –  server running\n');
     console.log(`  Obrazovka (na tomhle PC):  http://localhost:${PORT}`);
     if (primary) {
-      const how = primary.source === 'route' ? `výchozí brána ${primary.gateway}` : primary.source === 'env' ? 'nastaveno v HOST_IP' : primary.source === 'udp' ? 'podle výchozí trasy systému' : 'odhad – výchozí bránu jsem nenašel';
-      console.log(`  Ovladač (telefon):         http://${primary.ip}:${PORT}/controller.html`);
-      console.log(`                             síťovka "${primary.iface}", ${how}`);
+      const how = primary.source === 'route' ? `default gateway ${primary.gateway}` : primary.source === 'env' ? 'set in HOST_IP' : primary.source === 'udp' ? 'from the system default route' : 'a guess – I could not find the default gateway';
+      console.log(`  Controller (phone):        http://${primary.ip}:${PORT}/controller.html`);
+      console.log(`                             network card "${primary.iface}", ${how}`);
       const others = allAddresses().filter((a) => a.ip !== primary.ip);
-      if (others.length) console.log(`  Další adresy tohoto PC:    ${others.map((a) => `${a.ip} (${a.iface})`).join(', ')}`);
+      if (others.length) console.log(`  Other addresses of this PC: ${others.map((a) => `${a.ip} (${a.iface})`).join(', ')}`);
     } else {
-      console.log('  Nenašel jsem žádnou síťovou adresu – telefon se nepřipojí, dokud PC není na Wi-Fi/LAN.');
+      console.log('  I found no network address – no phone will connect until the PC is on Wi-Fi/LAN.');
     }
-    console.log('\n  Nejjednodušší je naskenovat QR kód, který uvidíš na obrazovce.');
-    console.log('  Jinou adresu do QR kódu vynutíš:  set HOST_IP=192.168.x.x && npm run dev\n');
+    console.log('\n  The easiest way is to scan the QR code you see on the screen.');
+    console.log('  To force another address into the QR code:  set HOST_IP=192.168.x.x && npm run dev\n');
   });
 }
 

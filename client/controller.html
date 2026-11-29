@@ -10,42 +10,42 @@
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="apple-touch-icon" href="/icon-192.png" />
   <meta name="theme-color" content="#0b0c11" />
-  <title>Free Burnin’n Cars – ovladač</title>
+  <title>Free Burnin’n Cars – controller</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%230c0d12'/><path d='M17 3c1 5 7 7 7 15a8 8 0 0 1-16 0c0-4 2-6 3-8 1 2 1 3 3 4 0-4 1-7 3-11z' fill='%23ff6a00'/></svg>" />
   <link rel="stylesheet" href="/src/styles/controller.css" />
 </head>
 <body>
-  <!-- 1) připojení -->
+  <!-- 1) joining -->
   <section id="s-join" class="screen active">
     <h1><span>FREE</span> BURNIN’N <span>CARS</span></h1>
-    <p class="sub">ovladač</p>
-    <label>Tvoje jméno
-      <input id="name" maxlength="12" autocomplete="off" autocapitalize="characters" placeholder="JMÉNO" />
+    <p class="sub">controller</p>
+    <label>Your name
+      <input id="name" maxlength="12" autocomplete="off" autocapitalize="characters" placeholder="NAME" />
     </label>
-    <button id="join" class="big">PŘIPOJIT</button>
+    <button id="join" class="big">JOIN</button>
     <p id="join-err" class="err"></p>
   </section>
 
-  <!-- 2) lobby: výběr auta -->
+  <!-- 2) lobby: picking a car -->
   <section id="s-lobby" class="screen">
-    <div class="who"><span class="dot"></span><b id="l-name">HRÁČ</b><i id="l-slot">hráč 1</i></div>
+    <div class="who"><span class="dot"></span><b id="l-name">PLAYER</b><i id="l-slot">player 1</i></div>
     <div id="master-box">
-      <div class="row"><button id="laps-dec" class="arrow sm">−</button><div class="val"><small>KOLA</small><b id="l-laps">3</b></div><button id="laps-inc" class="arrow sm">+</button></div>
-      <div class="row"><button id="bots-dec" class="arrow sm">−</button><div class="val"><small>SOUPEŘI (AI)</small><b id="l-bots">5</b></div><button id="bots-inc" class="arrow sm">+</button></div>
-      <button id="start" class="big">VYBRAT TRAŤ ▶</button>
+      <div class="row"><button id="laps-dec" class="arrow sm">−</button><div class="val"><small>LAPS</small><b id="l-laps">3</b></div><button id="laps-inc" class="arrow sm">+</button></div>
+      <div class="row"><button id="bots-dec" class="arrow sm">−</button><div class="val"><small>RIVALS (AI)</small><b id="l-bots">5</b></div><button id="bots-inc" class="arrow sm">+</button></div>
+      <button id="start" class="big">PICK A TRACK ▶</button>
     </div>
     <div id="tilt-box" hidden>
-      <button id="tilt-allow" class="rowbtn">ZAPNOUT NÁKLON</button>
+      <button id="tilt-allow" class="rowbtn">ENABLE TILT</button>
       <p id="tilt-note" class="wait"></p>
     </div>
-    <p id="l-wait" class="wait">Čekej, až první hráč vybere trať…</p>
+    <p id="l-wait" class="wait">Wait for the first player to pick a track…</p>
   </section>
 
-  <!-- 2b) menu: LEFT / SELECT / RIGHT + zpět. Obecná obrazovka – teď výběr tratě, později i další výběry. -->
+  <!-- 2b) menu: LEFT / SELECT / RIGHT + back. A generic screen – the track picker for now, more pickers later. -->
   <section id="s-menu" class="screen">
-    <button id="mn-back" class="mn-back" aria-label="Zpět"><i></i></button>
+    <button id="mn-back" class="mn-back" aria-label="Back"><i></i></button>
     <div class="mn-panel">
-      <small id="mn-title">VÝBĚR TRATĚ</small>
+      <small id="mn-title">TRACK PICKER</small>
       <b id="mn-label">—</b>
       <i id="mn-sub"></i>
     </div>
@@ -56,15 +56,15 @@
     </div>
   </section>
 
-  <!-- 2c) výběr auta: lišta (zpět | jméno | potvrzení) a pod ní mřížka aut. Ťuknutím vybereš, POTVRDIT potvrdí. -->
+  <!-- 2c) car picker: a bar (back | name | confirm) and a grid of cars below it. Tap to pick, CONFIRM confirms. -->
   <section id="s-cars" class="screen">
     <div class="cs-top">
-      <button id="cs-back" class="cs-backbtn" aria-label="Zpět"><i></i></button>
-      <div class="cs-box cs-who"><b id="cs-player">HRÁČ</b><em id="cs-what">VYBER AUTO</em></div>
+      <button id="cs-back" class="cs-backbtn" aria-label="Back"><i></i></button>
+      <div class="cs-box cs-who"><b id="cs-player">PLAYER</b><em id="cs-what">PICK YOUR CAR</em></div>
       <div class="cs-box cs-pick">
         <span id="cs-carname">—</span>
         <button id="cs-confirm">POTVRDIT</button>
-        <button id="cs-change" hidden>ZMĚNIT</button>
+        <button id="cs-change" hidden>CHANGE</button>
       </div>
     </div>
     <div class="cs-grid" id="cs-grid"></div>
@@ -72,11 +72,11 @@
     <div class="cs-grid" id="ss-grid" hidden></div>
   </section>
 
-  <!-- 3) řízení -->
+  <!-- 3) driving -->
   <section id="s-pad" class="screen">
     <div class="topbar">
       <div class="tb-pos"><b id="p-pos">1</b><small id="p-total">/6</small></div>
-      <div class="tb-lap">KOLO <b id="p-lap">1/3</b></div>
+      <div class="tb-lap">LAP <b id="p-lap">1/3</b></div>
       <div class="tb-ping" id="p-ping" hidden>— ms</div>
       <button class="tb-assist" id="p-assist" hidden>BRZDY <b id="p-assist-val">VYP</b></button>
       <div class="tb-bars">
@@ -84,11 +84,11 @@
         <div class="tbar nitro"><i id="p-nitro" style="transform:scaleX(0)"></i></div>
       </div>
     </div>
-    <!-- Plyn drží hra sama. Nahoře palba a drift, dole zatáčení a brzda. -->
+    <!-- The throttle is held by the game itself. Firing and drift on top, steering and brake below. -->
     <div class="pad" id="pad">
-      <div class="btn fire1" id="b-fire"><i class="chg" id="fire-chg"></i><span><b>FIRE 1</b><small id="fire-name">zbraň</small></span></div>
+      <div class="btn fire1" id="b-fire"><i class="chg" id="fire-chg"></i><span><b>FIRE 1</b><small id="fire-name">weapon</small></span></div>
       <div class="btn drift" id="b-drift"><span><b>DRIFT</b></span></div>
-      <!-- FIRE 2: u aut se dvěma zbraněmi se tlačítko rozdělí na levou a pravou půlku -->
+      <!-- FIRE 2: on cars with two weapons the button splits into a left and a right half -->
       <div class="btn fire2" id="b-sec">
         <span><b>FIRE 2</b><small id="sec-ammo">rakety ×2</small></span>
         <span class="half a" id="sec-a"><b>FIRE 2</b><small id="sec-ammo-a">—</small></span>
@@ -97,11 +97,11 @@
       <div class="btn arrow-l" id="b-left"><b>LEFT</b></div>
       <div class="btn brake" id="b-brake"><span><b>BRAKE</b></span></div>
       <div class="btn arrow-r" id="b-right"><b>RIGHT</b></div>
-      <!-- testovací plac: vypínač motoru uprostřed padu (v obou rozloženích) -->
+      <!-- test ground: the engine switch in the middle of the pad (in both layouts) -->
       <button class="padbtn" id="b-engine" hidden><small>MOTOR</small><b>STOP</b></button>
-      <!-- prostředek při zatáčení náklonem: jméno, ukazatel natočení a srovnání nuly -->
+      <!-- the middle when steering by tilt: name, tilt gauge and levelling the zero -->
       <div class="tiltbar" id="tiltbar">
-        <b id="t-name">HRÁČ</b>
+          <b id="t-name">PLAYER</b>
         <div class="gauge"><i id="t-bubble"></i></div>
         <button class="tilt-ui" id="t-zero">SROVNAT</button>
         <small class="tilt-ui" id="t-note"></small>
@@ -110,28 +110,28 @@
     <div class="overlay" id="pad-overlay"></div>
   </section>
 
-  <!-- 4) výsledky -->
+  <!-- 4) results -->
   <section id="s-results" class="screen">
-    <h2>ZÁVOD SKONČIL</h2>
+    <h2>RACE OVER</h2>
     <p class="sub">mrkni na obrazovku</p>
-    <button id="continue" class="big">POKRAČOVAT</button>
-    <p id="r-wait" class="wait">Čekej na prvního hráče…</p>
+    <button id="continue" class="big">CONTINUE</button>
+    <p id="r-wait" class="wait">Waiting for the first player…</p>
   </section>
 
-  <!-- menu: pokračovat / celá obrazovka / odejít (otevře ho i tlačítko Zpět na telefonu) -->
+  <!-- menu: resume / full screen / leave (the phone's Back button opens it too) -->
   <button id="menu-btn" aria-label="Menu" hidden><i></i><i></i></button>
   <div id="menu" hidden>
     <div class="menu-box">
       <h2>MENU</h2>
-      <button id="m-resume" class="big">POKRAČOVAT</button>
-      <button id="m-fs" class="mbtn">ZRUŠIT CELOU OBRAZOVKU</button>
-      <button id="m-leave" class="mbtn danger">ODEJÍT ZE HRY</button>
-      <p class="hint">Menu otevře i tlačítko / gesto Zpět. Když odejdeš během závodu, tvoje auto dojede AI.</p>
+      <button id="m-resume" class="big">RESUME</button>
+      <button id="m-fs" class="mbtn">EXIT FULL SCREEN</button>
+      <button id="m-leave" class="mbtn danger">LEAVE THE GAME</button>
+      <p class="hint">The Back button / gesture opens this menu too. If you leave during a race, the AI finishes it for you.</p>
     </div>
   </div>
 
-  <div id="rotate"><div>↻</div>Otoč telefon na šířku</div>
-  <div id="offline" hidden>Obrazovka se odpojila – připojuji znovu…</div>
+  <div id="rotate"><div>↻</div>Turn the phone to landscape</div>
+  <div id="offline" hidden>The screen disconnected – reconnecting…</div>
   <script type="module" src="/src/controller/main.ts"></script>
 </body>
 </html>

@@ -1,9 +1,9 @@
 /**
- * Výběr tratě – velké karty, které se posouvají do stran.
- * Ovládá první hráč z telefonu (LEFT / SELECT / RIGHT / zpět) nebo klávesnice na PC (←/→, ENTER, ESC).
+ * Track picker – big cards that slide sideways.
+ * Driven by the first player from their phone (LEFT / SELECT / RIGHT / back) or by the keyboard on the PC (←/→, ENTER, ESC).
  *
- * Karty se staví z dat v game/content/tracks.ts: název, popisek, náhled (previews.ts) a obrys trati.
- * Na pozadí běží ukázka AI na právě vybrané trati.
+ * The cards are built from the data in game/content/tracks.ts: name, tagline, preview (previews.ts) and the track outline.
+ * An AI demo of the currently selected track runs in the background.
  */
 import { THEME_LABEL, TRACKS } from '../../game/content/tracks';
 import type { Track } from '../../game/track';
@@ -11,7 +11,7 @@ import type { CtrlMsg, MenuInfo } from '../../shared/protocol';
 import { $, App, DIFFS, Screen, esc } from '../app';
 import { KBD, Player } from '../session';
 
-/** Obrys trati jako SVG (pohled shora). */
+/** The track outline as SVG (seen from above). */
 function outlineSvg(tr: Track): string {
   let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
   for (let i = 0; i < tr.n; i++) {
@@ -28,7 +28,7 @@ function outlineSvg(tr: Track): string {
   </svg>`;
 }
 
-/** Náhled testovacího placu – místo fotky schéma na milimetrovém papíře (žádný okruh, jen plocha). */
+/** Preview of the test ground – instead of a photo, a plan on graph paper (no circuit, just an area). */
 function testPlanSvg(): string {
   const W = 320, H = 190;
   let grid = '';
@@ -37,12 +37,12 @@ function testPlanSvg(): string {
   let fat = '';
   for (let x = 0; x <= W; x += 50) fat += `<path d="M${x} 0V${H}"/>`;
   for (let y = 0; y <= H; y += 50) fat += `<path d="M0 ${y}H${W}"/>`;
-  // pruhy vozovky přes celou plochu – asfalt nikde nekončí
+  // road lanes across the whole area – the asphalt never ends
   let lanes = '';
   for (let y = 7; y < H; y += 14) lanes += `<path d="M0 ${y}H${W}"/>`;
-  // značky "pokračuje dál" na všech čtyřech stranách
+  // "continues further" markers on all four sides
   const arrow = (x: number, y: number, r: number) => `<g transform="translate(${x} ${y}) rotate(${r})" fill="#ff9d3c" opacity=".75"><path d="M0 -4 L7 0 L0 4Z"/><path d="M-7 -4 L0 0 L-7 4Z" opacity=".45"/></g>`;
-  // pár aut na placu, ať je vidět, že se tu jezdí volně a po sobě střílí
+  // a few cars on the ground, to show that you drive freely here and shoot at each other
   const car = (x: number, y: number, r: number, c: string) => `<g transform="translate(${x} ${y}) rotate(${r})"><rect x="-2.6" y="-4.6" width="5.2" height="9.2" rx="1.4" fill="${c}"/><path d="M0 -6 V-13" stroke="${c}" stroke-opacity=".55" stroke-width="1.2" stroke-dasharray="3 2"/></g>`;
   return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" style="font-family:var(--display);font-style:italic">
     <rect width="${W}" height="${H}" fill="#0f1118"/>
@@ -56,13 +56,13 @@ function testPlanSvg(): string {
     ${arrow(14, H / 2, 180)}${arrow(W - 14, H / 2, 0)}${arrow(W / 2, 12, -90)}${arrow(W / 2, H - 12, 90)}
     <g paint-order="stroke" stroke="#0f1118" stroke-width="3.5" stroke-linejoin="round">
       <text x="12" y="22" fill="#fff" font-size="15" letter-spacing="2">TEST PAD</text>
-      <text x="12" y="36" fill="#ff9d3c" font-size="9" letter-spacing="3">VOLNÁ JÍZDA · PLOCHA BEZ HRANIC</text>
-      <text x="12" y="${H - 12}" fill="#9a9aae" font-size="8.5" letter-spacing="2.5">∞ × ∞ m · ∞ PRUHŮ · BEZ KOL A SVODIDEL</text>
+      <text x="12" y="36" fill="#ff9d3c" font-size="9" letter-spacing="3">FREE DRIVE · AN AREA WITHOUT EDGES</text>
+      <text x="12" y="${H - 12}" fill="#9a9aae" font-size="8.5" letter-spacing="2.5">∞ × ∞ m · ∞ LANES · NO LAPS, NO GUARDRAILS</text>
     </g>
   </svg>`;
 }
 
-/** Obrys testovacího placu – místo okruhu značka plochy, která pokračuje do všech stran. */
+/** Outline of the test ground – instead of a circuit, a mark for an area that carries on in every direction. */
 function testOutlineSvg(): string {
   let lanes = '';
   for (let y = 16; y <= 84; y += 11) lanes += `<path d="M2 ${y}H98"/>`;
@@ -80,7 +80,7 @@ function testOutlineSvg(): string {
 const km = (m: number) => (m / 1000).toFixed(1).replace('.', ',') + ' km';
 
 export class TrackSelectScreen implements Screen {
-  /** náhledy tratí (id → data URL), nastavuje main.ts po startu */
+  /** track previews (id → data URL), set by main.ts after startup */
   previews = new Map<string, string>();
   private sel = 0;
   private cards: HTMLElement[] = [];
@@ -89,7 +89,7 @@ export class TrackSelectScreen implements Screen {
 
   constructor(private app: App) {}
 
-  // ------------------------------------------------------------ zobrazení
+  // ------------------------------------------------------------ display
   private build() {
     if (this.cards.length) return;
     const stage = $('ts-stage');
@@ -98,17 +98,17 @@ export class TrackSelectScreen implements Screen {
       const tr = this.app.track(i);
       const open = !!def.open;
       const url = this.previews.get(def.id);
-      const plan = open && !url; // vyrenderovaný náhled má přednost, schéma je záloha
+      const plan = open && !url; // a rendered preview wins, the plan is the fallback
       const card = document.createElement('article');
       card.className = 'ts-card';
       card.innerHTML = `
-        <header><small>TRAŤ ${i + 1}</small><h2>${esc(def.name)}</h2></header>
+        <header><small>TRACK ${i + 1}</small><h2>${esc(def.name)}</h2></header>
         <div class="ts-img${plan ? ' ts-plan' : ''}">${plan ? testPlanSvg() : ''}</div>
         <div class="ts-side">
           <div class="ts-outline">${open ? testOutlineSvg() : outlineSvg(tr)}</div>
           <dl>
-            <div><dt>${open ? 'REŽIM' : 'DÉLKA'}</dt><dd>${open ? 'Volná jízda' : km(tr.length)}</dd></div>
-            <div><dt>PROSTŘEDÍ</dt><dd>${open ? '∞ asfalt' : esc(THEME_LABEL[def.theme])}</dd></div>
+            <div><dt>${open ? 'MODE' : 'LENGTH'}</dt><dd>${open ? 'Free drive' : km(tr.length)}</dd></div>
+            <div><dt>SETTING</dt><dd>${open ? '∞ asphalt' : esc(THEME_LABEL[def.theme])}</dd></div>
           </dl>
           <p>${esc(def.tagline)}</p>
         </div>`;
@@ -119,7 +119,7 @@ export class TrackSelectScreen implements Screen {
     });
   }
 
-  /** Rozmístí karty kolem vybrané (vybraná uprostřed, sousedé po stranách). */
+  /** Lays the cards out around the selected one (selected in the middle, neighbours to the sides). */
   private layout(instant = false) {
     const n = this.cards.length;
     const dots = $('ts-dots').children;
@@ -127,7 +127,7 @@ export class TrackSelectScreen implements Screen {
       let o = (((i - this.sel) % n) + n) % n;
       if (o > n / 2) o -= n;
       const prev = this.offsets[i];
-      // karta, která "přeskakuje" z jednoho konce na druhý, se nepřesouvá přes celou obrazovku
+      // the card that "jumps" from one end to the other does not travel across the whole screen
       const jump = instant || prev === undefined || Math.abs(o - prev) > 1;
       if (jump) card.classList.add('jump');
       card.style.setProperty('--o', String(o));
@@ -142,16 +142,16 @@ export class TrackSelectScreen implements Screen {
   refresh() {
     const { app } = this;
     const m = app.session.master();
-    const who = !m ? '' : m.pid === KBD ? 'klávesnice' : m.name;
+    const who = !m ? '' : m.pid === KBD ? 'keyboard' : m.name;
     $('ts-who').innerHTML = m && m.pid !== KBD
-      ? `Vybírá <b>${esc(who)}</b>`
-      : 'Vybíráš na klávesnici';
+      ? `<b>${esc(who)}</b> is picking`
+      : 'You are picking on the keyboard';
     const humans = app.session.active().length;
     const laps = app.settings.laps;
     const bots = app.settings.bots;
-    $('ts-info').textContent = `${laps} ${laps === 1 ? 'kolo' : laps < 5 ? 'kola' : 'kol'} · ${humans} ${humans === 1 ? 'hráč' : humans < 5 ? 'hráči' : 'hráčů'} + ${bots} AI · obtížnost ${DIFFS[app.settings.diff].name}`;
+    $('ts-info').textContent = `${laps} ${laps === 1 ? 'lap' : 'laps'} · ${humans} ${humans === 1 ? 'player' : 'players'} + ${bots} AI · ${DIFFS[app.settings.diff].name} difficulty`;
     const net = app.roomInfo?.nets[0];
-    $('ts-room').textContent = net ? `připojení: ${net.url.replace(/^http:\/\//, '').replace(/\/controller.*/, '')}` : '';
+    $('ts-room').textContent = net ? `join at: ${net.url.replace(/^http:\/\//, '').replace(/\/controller.*/, '')}` : '';
   }
 
   // ------------------------------------------------------------ Screen
@@ -163,7 +163,7 @@ export class TrackSelectScreen implements Screen {
     this.layout(true);
     this.refresh();
     $('trackselect').hidden = false;
-    app.view.menuCam = true; // kulisa za kartami jen pomalu plyne
+    app.view.menuCam = true; // the backdrop behind the cards only drifts slowly
     app.startAttract(this.sel);
   }
 
@@ -174,14 +174,14 @@ export class TrackSelectScreen implements Screen {
   }
 
   update() {
-    // všichni odešli → zpátky do lobby
+    // everyone left → back to the lobby
     if (!this.app.session.active().length) this.app.show('lobby');
   }
 
   menu(): MenuInfo {
     const def = TRACKS[this.sel];
     return {
-      title: 'VÝBĚR TRATĚ',
+      title: 'TRACK PICKER',
       label: def.name,
       sub: `${this.sel + 1} / ${TRACKS.length} · ${km(this.app.track(this.sel).length)}`,
       by: this.app.session.master()?.name ?? '',
@@ -210,7 +210,7 @@ export class TrackSelectScreen implements Screen {
     app.settings.trackIdx = this.sel;
     app.audio.ui();
     this.layout();
-    // ukázku na pozadí přepni, až když se výběr na chvíli zastaví (načtení světa chvilku trvá)
+    // switch the background demo only once the picking pauses for a moment (loading a world takes a while)
     clearTimeout(this.bgTimer);
     this.bgTimer = window.setTimeout(() => { if (app.phase === 'track') app.startAttract(this.sel); }, 450);
     app.session.pushStates();

@@ -1,7 +1,7 @@
 {
-  "name": "Free Burning Cars – ovladač",
+  "name": "Free Burnin'n Cars – controller",
   "short_name": "FBC",
-  "description": "Ovladač pro závodní hru Free Burning Cars",
+  "description": "The controller for the racing game Free Burnin'n Cars",
   "start_url": "/controller.html",
   "scope": "/",
   "display": "fullscreen",

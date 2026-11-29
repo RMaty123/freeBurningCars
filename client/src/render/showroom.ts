@@ -1,7 +1,7 @@
 /**
- * Garáž pro výběr aut: auto stojí na betonové podlaze mezi stěnami a rekvizitami.
- * Kreslí se stejným rendererem jako závod, jen vlastní scénou – pro každého hráče jeden výřez obrazovky.
- * Umí taky vyrobit malý náhled auta (obrázek na tmavém pozadí) pro nabídku na telefonu.
+ * The garage for the car picker: the car stands on a concrete floor between walls and props.
+ * It is drawn by the same renderer as the race, only with its own scene – one slice of the screen per player.
+ * It can also make a small preview of a car (an image on a dark background) for the phone menu.
  */
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
@@ -15,19 +15,19 @@ import { buildSec, disposeSec, SecVisual } from './secModel';
 export interface PxRect { x: number; y: number; w: number; h: number }
 
 interface Slot {
-  /** co je právě postavené ("id auta|barva"), ať se model nestaví zbytečně znovu */
+  /** what is currently built ("car id|colour"), so the model is not rebuilt for nothing */
   key: string;
   pivot: THREE.Group;
-  /** postavený model a jak ho uklidit (auto nebo zbraň) */
+  /** the built model and how to clean it up (a car or a weapon) */
   obj: THREE.Object3D | null;
   free: (() => void) | null;
-  /** zbraň se rámuje a natáčí jinak než auto */
+  /** a weapon is framed and turned differently from a car */
   kind: 'car' | 'gun';
-  /** krátké "dosednutí" při výměně */
+  /** a short "settle" when swapping */
   pop: number;
 }
 
-/** Jak velký prostor musí kamera obsáhnout (šířka, výška, kam se dívá) – auto a zbraň. */
+/** How big a space the camera has to cover (width, height, where it looks) – a car and a weapon. */
 const FRAME = { car: [3.6, 2.9, 0.25], gun: [1.75, 1.2, 0.44] } as const;
 
 function canvasTex(size: number, draw: (g: CanvasRenderingContext2D, s: number) => void, repeat?: [number, number]): THREE.CanvasTexture {
@@ -41,7 +41,7 @@ function canvasTex(size: number, draw: (g: CanvasRenderingContext2D, s: number) 
   return t;
 }
 
-/** Popraskaný beton na podlaze garáže. */
+/** Cracked concrete for the garage floor. */
 function concrete(g: CanvasRenderingContext2D, S: number) {
   g.fillStyle = '#8b8279';
   g.fillRect(0, 0, S, S);
@@ -66,7 +66,7 @@ function concrete(g: CanvasRenderingContext2D, S: number) {
   }
 }
 
-/** Plechová / prkenná stěna. */
+/** A sheet-metal / plank wall. */
 function wallPanels(g: CanvasRenderingContext2D, S: number) {
   g.fillStyle = '#6a5a4c';
   g.fillRect(0, 0, S, S);
@@ -87,15 +87,15 @@ function wallPanels(g: CanvasRenderingContext2D, S: number) {
   }
 }
 
-const BG = 0x3b352f;        // teplé šero garáže
-const STUDIO_BG = 0x191919; // tmavé pozadí náhledů pro telefon
+const BG = 0x3b352f;        // the warm gloom of the garage
+const STUDIO_BG = 0x191919; // the dark background of the phone previews
 
 export class Showroom {
   private scene = new THREE.Scene();
   private cam = new THREE.PerspectiveCamera(30, 1, 0.1, 120);
-  /** garáž (podlaha, stěny, rekvizity) – na obrazovce */
+  /** the garage (floor, walls, props) – on the screen */
   private garage = new THREE.Group();
-  /** holé tmavé "studio" – jen pro náhledy aut na telefon */
+  /** a bare dark "studio" – only for the car previews on the phone */
   private studio = new THREE.Group();
   private fog = new THREE.Fog(BG, 38, 90);
   private slots: Slot[] = [];
@@ -113,7 +113,7 @@ export class Showroom {
     this.scene.add(this.garage, this.studio);
     this.studio.visible = false;
 
-    // --- garáž: betonová podlaha, zadní a boční stěny, pár rekvizit
+    // --- the garage: a concrete floor, the back and side walls, a few props
     const floor = new THREE.Mesh(
       new THREE.PlaneGeometry(90, 90).rotateX(-Math.PI / 2),
       new THREE.MeshStandardMaterial({ map: canvasTex(512, concrete, [9, 9]), roughness: 0.9, metalness: 0 }),
@@ -145,7 +145,7 @@ export class Showroom {
     const tyre = new THREE.TorusGeometry(0.42, 0.2, 10, 20).rotateX(Math.PI / 2);
     for (let i = 0; i < 4; i++) prop(tyre, 0x141414, 6.2, 0.2 + i * 0.4, -12.6);
 
-    // --- studio pro náhledy
+    // --- the studio for the previews
     const disc = new THREE.Mesh(
       new THREE.CircleGeometry(14, 40).rotateX(-Math.PI / 2),
       new THREE.MeshStandardMaterial({
@@ -161,7 +161,7 @@ export class Showroom {
     disc.receiveShadow = true;
     this.studio.add(disc);
 
-    // --- světla
+    // --- lights
     this.scene.add(new THREE.HemisphereLight(0xfff1e0, 0x4a4038, 1.0));
     const key = new THREE.DirectionalLight(0xfff0d8, 2.8);
     key.position.set(5, 10, 6);
@@ -177,8 +177,8 @@ export class Showroom {
     this.scene.add(rim);
   }
 
-  // ------------------------------------------------------------ místa pro hráče
-  /** Kolik aut (hráčů) se ukazuje. */
+  // ------------------------------------------------------------ slots for the players
+  /** How many cars (players) are shown. */
   setCount(n: number) {
     while (this.slots.length > n) {
       const s = this.slots.pop()!;
@@ -192,7 +192,7 @@ export class Showroom {
     }
   }
 
-  /** Postaví na místo `i` nový model (nic nedělá, pokud tam už stojí ten samý). */
+  /** Builds a new model in slot `i` (does nothing if the same one already stands there). */
   private put(i: number, key: string, kind: 'car' | 'gun', build: () => { root: THREE.Object3D; free: () => void }) {
     const s = this.slots[i];
     if (!s || s.key === key) return;
@@ -207,7 +207,7 @@ export class Showroom {
     s.pop = 1;
   }
 
-  /** Postaví na místo `i` dané auto v dané barvě (a s vybranými zbraněmi, pokud nějaké má). */
+  /** Builds the given car in the given colour in slot `i` (with the chosen weapons, if it has any). */
   setCar(i: number, car: CarStats, color: number, gun?: GunStats, sec?: SecStats) {
     this.put(i, `car|${car.id}|${color}|${gun?.id ?? '-'}|${sec?.id ?? '-'}`, 'car', () => {
       const v: CarVisual = buildCar(car.shape, color, gun, sec);
@@ -215,7 +215,7 @@ export class Showroom {
     });
   }
 
-  /** Postaví na místo `i` danou zbraň. */
+  /** Builds the given weapon in slot `i`. */
   setGun(i: number, gun: GunStats) {
     this.put(i, `gun|${gun.id}`, 'gun', () => {
       const v: GunVisual = buildGun(gun.shape);
@@ -223,7 +223,7 @@ export class Showroom {
     });
   }
 
-  /** Postaví na místo `i` danou sekundární zbraň (rámuje se stejně jako zbraň). */
+  /** Builds the given secondary weapon in slot `i` (framed the same way as a weapon). */
   setSec(i: number, sec: SecStats) {
     this.put(i, `sec|${sec.id}`, 'gun', () => {
       const v: SecVisual = buildSec(sec);
@@ -236,7 +236,7 @@ export class Showroom {
     for (const s of this.slots) {
       s.pop = Math.max(0, s.pop - dt * 3.2);
       if (!s.obj) continue;
-      // model stojí šikmo k divákovi a jen se zvolna natáčí sem a tam; nový krátce "dosedne"
+      // the model stands at an angle to the viewer and only turns slowly to and fro; a new one briefly "settles"
       s.obj.rotation.y = s.kind === 'gun'
         ? 0.95 + Math.sin(this.time * 0.45) * 0.5
         : 0.72 + Math.sin(this.time * 0.3) * 0.22;
@@ -246,21 +246,21 @@ export class Showroom {
     }
   }
 
-  // ------------------------------------------------------------ vykreslení
+  // ------------------------------------------------------------ drawing
   private aim(aspect: number, kind: 'car' | 'gun' = 'car') {
     const cam = this.cam;
     cam.aspect = aspect;
     cam.updateProjectionMatrix();
-    // vzdálenost tak, aby se model vešel na šířku i na výšku výřezu
+    // the distance such that the model fits the slice both in width and in height
     const [fw, fh, look] = FRAME[kind];
     const v = Math.tan((cam.fov * Math.PI) / 360);
     const dist = Math.max(fw / (v * aspect), fh / v);
     cam.position.set(0, dist * 0.24 + 0.55, dist);
-    // míří se kousek pod model, takže vyjde nad jmenovku se staty
+    // it aims a little below the model, so it comes out above the name tag with the stats
     cam.lookAt(0, look, 0);
   }
 
-  /** Přepne mezi garáží (obrazovka) a tmavým studiem (náhledy). */
+  /** Switches between the garage (the screen) and the dark studio (the previews). */
   private stage(studio: boolean) {
     this.garage.visible = !studio;
     this.studio.visible = studio;
@@ -278,7 +278,7 @@ export class Showroom {
     this.scene.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; if (m) m.needsUpdate = true; });
   }
 
-  /** Vykreslí každé auto do jeho výřezu (obdélníky v CSS pixelech, počátek vlevo nahoře). */
+  /** Draws every car into its slice (rectangles in CSS pixels, origin at the top left). */
   render(rects: PxRect[]) {
     const rn = this.renderer;
     const size = rn.getSize(new THREE.Vector2());
@@ -295,7 +295,7 @@ export class Showroom {
       if (!this.slots[i] || r.w < 2 || r.h < 2) return;
       this.slots.forEach((s, k) => (s.pivot.visible = k === i));
       const x = Math.round(r.x), w = Math.round(r.w), h = Math.round(r.h);
-      const y = Math.round(size.y - r.y - r.h); // WebGL má počátek vlevo dole
+      const y = Math.round(size.y - r.y - r.h); // WebGL has its origin at the bottom left
       rn.setViewport(x, y, w, h);
       rn.setScissor(x, y, w, h);
       this.aim(w / h, this.slots[i].kind);
@@ -306,8 +306,8 @@ export class Showroom {
   }
 
   /**
-   * Náhled modelu jako obrázek (data URL) – pro nabídku na telefonu.
-   * Výsledek se pamatuje, takže se každý model kreslí jen jednou.
+   * A preview of a model as an image (data URL) – for the phone menu.
+   * The result is remembered, so every model is drawn only once.
    */
   private shot(key: string, kind: 'car' | 'gun', build: () => { root: THREE.Object3D; free: () => void }, width: number, height: number): string {
     const full = `${key}|${width}x${height}`;
@@ -317,7 +317,7 @@ export class Showroom {
     const rn = this.renderer;
     const size = rn.getSize(new THREE.Vector2());
     const pr = rn.getPixelRatio();
-    // výřez v poměru stran náhledu, který se vejde do plátna
+    // a viewport in the preview aspect ratio that fits into the canvas
     const vw = Math.floor(Math.min(size.x, (size.y * width) / height));
     const vh = Math.floor((vw * height) / width);
     if (vw < 8 || vh < 8) return '';
@@ -341,7 +341,7 @@ export class Showroom {
     const out = document.createElement('canvas');
     out.width = width; out.height = height;
     const src = rn.domElement;
-    // výřez leží v levém dolním rohu plátna
+    // the viewport lies in the bottom-left corner of the canvas
     out.getContext('2d')!.drawImage(src, 0, src.height - vh * pr, vw * pr, vh * pr, 0, 0, width, height);
     const url = out.toDataURL('image/jpeg', 0.85);
 
@@ -351,7 +351,7 @@ export class Showroom {
     return url;
   }
 
-  /** Náhled auta v dané barvě. */
+  /** A preview of a car in the given colour. */
   thumbnail(car: CarStats, color: number, width = 320, height = 200): string {
     return this.shot(`car|${car.id}|${color}`, 'car', () => {
       const v: CarVisual = buildCar(car.shape, color);
@@ -359,7 +359,7 @@ export class Showroom {
     }, width, height);
   }
 
-  /** Náhled zbraně. */
+  /** A preview of a weapon. */
   gunThumbnail(gun: GunStats, width = 320, height = 200): string {
     return this.shot(`gun|${gun.id}`, 'gun', () => {
       const v: GunVisual = buildGun(gun.shape);
@@ -367,7 +367,7 @@ export class Showroom {
     }, width, height);
   }
 
-  /** Náhled sekundární zbraně. */
+  /** A preview of a secondary weapon. */
   secThumbnail(sec: SecStats, width = 320, height = 200): string {
     return this.shot(`sec|${sec.id}`, 'gun', () => {
       const v: SecVisual = buildSec(sec);

@@ -1,6 +1,6 @@
 /**
- * HUD nad 3D obrazem (obyčejné HTML): pořadí, kolo, rychlost, zdraví, nitro, zbraň, hlášky a minimapa.
- * Každý hráč má vlastní panel přesně nad svým výřezem obrazovky.
+ * The HUD over the 3D image (plain HTML): position, lap, speed, health, nitro, weapon, messages and the minimap.
+ * Every player has their own panel exactly above their slice of the screen.
  */
 import { hexCss } from '../game/cars';
 import type { Car, Sim } from '../game/sim';
@@ -12,17 +12,17 @@ interface Panel {
   el: HTMLElement;
   pos: HTMLElement; total: HTMLElement; lap: HTMLElement; speed: HTMLElement;
   hp: HTMLElement; nitro: HTMLElement; laser: HTMLElement; laserBar: HTMLElement; ammo: HTMLElement; icon: HTMLCanvasElement;
-  /** druhá zbraň FIRE 2 – ukáže se jen autům, která ji mají */
+  /** the second FIRE 2 weapon – shown only on cars that have it */
   sec2: HTMLElement; ammo2: HTMLElement; icon2: HTMLCanvasElement; lastSec2: string;
   msg: HTMLElement; warn: HTMLElement; dmg: HTMLElement;
-  /** vlastní radar hráče (jen na otevřené ploše – každé okno má svůj) */
+  /** the player's own radar (open ground only – every window has one) */
   radar: HTMLCanvasElement | null; rctx: CanvasRenderingContext2D | null;
   msgT: number; lastSec: string; lastHp: number;
-  /** poslední zapsané hodnoty – do DOMu se sahá jen při změně */
+  /** the last written values – the DOM is only touched on change */
   shown: { pos: number; lap: number; speed: number; ammo: number; ammo2: number; hp: number; nitro: number };
 }
 
-// každá sekundární zbraň má vlastní barvu, ať se ikonky v HUD nepletou
+// every secondary weapon has its own colour, so the HUD icons do not get mixed up
 const SEC_COLORS: Record<string, string> = {
   rocket: '#ffc83c', mine: '#ff2a20', ball: '#f2f5fa', hook: '#49d0ff', repair: '#41d97a', nitro: '#49d0ff',
   shield: '#7cd2ff', block: '#c77bff',
@@ -35,7 +35,7 @@ export class Hud {
   private mctx: CanvasRenderingContext2D;
   private feedEl: HTMLElement;
   private miniBounds = { minX: 0, minZ: 0, scale: 1, ox: 0, oz: 0 };
-  /** na okruhu je jedna společná minimapa, na volné ploše má radar každý hráč ve svém okně */
+  /** on a circuit there is one shared minimap, on open ground every player has a radar in their own window */
   private sharedMini = true;
   private frame = 0;
 
@@ -58,18 +58,18 @@ export class Hud {
     this.feedEl.style.display = on ? '' : 'none';
   }
 
-  /** Vytvoří panely podle rozdělení obrazovky. */
+  /** Creates the panels for the current screen split. */
   layout(rects: ViewRect[], sim: Sim) {
     this.clear();
     const humans = rects.filter((r) => r.carId >= 0);
-    // volná jízda: společná minimapa nedává smysl, každý hráč dostane vlastní radar ve svém okně
+    // free drive: a shared minimap makes no sense, every player gets their own radar in their window
     const open = !!sim.track.def.open;
     this.sharedMini = !open;
     this.mini.style.display = open ? 'none' : '';
     this.root.classList.toggle('radar', open);
     rects.forEach((r, idx) => {
       const el = document.createElement('div');
-      // třída podle pozice výřezu: HUD se u minimapy odsune stranou
+      // a class by slice position: the HUD moves aside around the minimap
       el.className = 'view' + (r.carId < 0 ? ' tv' : '') + (rects.length === 4 ? ' q' + idx : rects.length === 2 ? ' h' + idx : '');
       el.style.cssText = `left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px;--u:${Math.min(r.h, r.w * 0.62) / 100}px`;
       if (r.carId < 0) {
@@ -82,10 +82,10 @@ export class Hud {
       el.style.setProperty('--pc', hexCss(c.tagColor));
       el.innerHTML = `
         <div class="v-pos"><b class="n">1</b><span class="of">/<span class="t">${sim.cars.length}</span></span></div>
-        <div class="v-top"><div class="v-name"></div><div class="v-lap">${sim.track.def.open ? 'ZNIČENO <b>0</b>' : `KOLO <b>1</b>/${sim.laps}`}</div></div>
+        <div class="v-top"><div class="v-name"></div><div class="v-lap">${sim.track.def.open ? 'WRECKED <b>0</b>' : `LAP <b>1</b>/${sim.laps}`}</div></div>
         <div class="v-speed"><b>0</b><span>km/h</span></div>
         <div class="v-bars">
-          <div class="bar hp"><i></i><em>ZDRAVÍ</em></div>
+          <div class="bar hp"><i></i><em>HEALTH</em></div>
           <div class="bar nitro"><i></i><em>BOOST</em></div>
           <div class="bar laser hide"><i></i><em>LASER</em></div>
         </div>
@@ -93,7 +93,7 @@ export class Hud {
         <div class="v-weapon two" hidden><canvas width="64" height="64"></canvas><b>×0</b></div>
         ${open ? '<canvas class="v-radar" width="200" height="200"></canvas>' : ''}
         <div class="v-msg"></div>
-        <div class="v-warn">◀ PROTISMĚR ▶</div>
+        <div class="v-warn">◀ WRONG WAY ▶</div>
         <div class="v-dmg"></div>`;
       this.root.appendChild(el);
       const q = (s: string) => el.querySelector(s) as HTMLElement;
@@ -113,7 +113,7 @@ export class Hud {
         msgT: 0, lastSec: '', lastHp: c.hp,
       });
     });
-    // minimapa: u jednoho hráče v rohu, při split-screenu uprostřed
+    // minimap: in the corner for one player, in the middle on split screen
     this.mini.className = humans.length <= 1 ? 'corner' : humans.length === 2 ? 'mid-right' : 'center';
     const tr = sim.track;
     let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
@@ -154,7 +154,7 @@ export class Hud {
       if (lapVal !== sh.lap) { sh.lap = lapVal; p.lap.textContent = String(lapVal); }
       const kmh = Math.round(Math.abs(c.speed) * 3.6);
       if (kmh !== sh.speed) { sh.speed = kmh; p.speed.textContent = String(kmh); }
-      // pruhy: stačí dvě desetinná místa, pod to už to oko nepozná a ušetří se zápis do stylu
+      // bars: two decimal places are enough, below that the eye cannot tell and it saves a style write
       const hk = Math.round(Math.max(0, c.hp / c.stats.hp) * 100) / 100;
       if (hk !== sh.hp) {
         sh.hp = hk;
@@ -164,7 +164,7 @@ export class Hud {
       const nk = Math.round(c.nitro * 100) / 100;
       if (nk !== sh.nitro) { sh.nitro = nk; p.nitro.style.transform = `scaleX(${nk})`; }
       p.nitro.className = c.nitroOn ? 'on' : '';
-      // nabíjení: u laseru dokud se nabíjí a pak ubývající paprsek, u EMP postup k plnému náboji
+      // charging: for the laser while it charges and then the beam running out, for the EMP the progress to a full charge
       const charged = c.gun.kind !== 'bullet';
       p.laserBar.classList.toggle('hide', !charged);
       if (charged) {
@@ -180,7 +180,7 @@ export class Hud {
         g.clearRect(0, 0, 64, 64);
         drawPickupIcon(g, c.sec.id, 32, 32, 22, SEC_COLORS[c.sec.id]);
       }
-      // druhý slot FIRE 2 (šrot) – vlastní ikona i počitadlo pod tím prvním
+      // the second FIRE 2 slot (junk) – its own icon and counter below the first one
       p.sec2.hidden = !c.sec2;
       if (c.sec2) {
         if (c.secAmmo2 !== sh.ammo2) { sh.ammo2 = c.secAmmo2; p.ammo2.textContent = '×' + c.secAmmo2; }
@@ -194,7 +194,7 @@ export class Hud {
       }
       p.el.classList.toggle('noammo', c.secAmmo === 0);
       p.warn.classList.toggle('on', c.wrongWay > 1);
-      // červený záblesk při poškození
+      // a red flash on damage
       if (c.hp < p.lastHp - 0.5) { p.dmg.style.transition = 'none'; p.dmg.style.opacity = String(Math.min(0.85, 0.25 + (p.lastHp - c.hp) * 0.03)); }
       else if (p.dmg.style.opacity !== '0') { p.dmg.style.transition = 'opacity .5s'; p.dmg.style.opacity = '0'; }
       p.lastHp = c.hp;
@@ -206,7 +206,7 @@ export class Hud {
 
   private drawMini(sim: Sim) {
     if (sim.track.def.open) {
-      // každé okno má svůj radar se svým autem uprostřed
+      // every window has its own radar with its own car in the middle
       for (const p of this.panels) if (p.carId >= 0 && p.rctx) this.drawRadar(p, sim);
       return;
     }
@@ -219,7 +219,7 @@ export class Hud {
     g.closePath();
     g.strokeStyle = 'rgba(0,0,0,0.6)'; g.lineWidth = 12; g.stroke();
     g.strokeStyle = 'rgba(255,255,255,0.85)'; g.lineWidth = 5; g.stroke();
-    // cíl
+    // the finish line
     g.fillStyle = '#fff';
     g.fillRect(X(tr.x[0]) - 4, Z(tr.z[0]) - 4, 8, 8);
     const order = [...sim.cars].sort((a, c) => Number(a.human) - Number(c.human));
@@ -227,19 +227,19 @@ export class Hud {
   }
 
   /**
-   * Volná jízda: místo obrysu trati radar kolem hráče (nahoře je vždy směr jeho jízdy).
-   * Auta za dosahem se přilepí na okraj, ať je vidět, odkud přijedou.
+   * Free drive: instead of the track outline, a radar around the player (their heading is always up).
+   * Cars beyond range stick to the rim, so you can see where they will come from.
    */
   private drawRadar(p: Panel, sim: Sim) {
     const g = p.rctx!, S = p.radar!.width, R = S / 2;
     const me = sim.cars[p.carId];
     g.clearRect(0, 0, S, S);
     if (!me) return;
-    const rim = R - 9, range = 420, k = rim / range; // poloměr radaru v metrech
+    const rim = R - 9, range = 420, k = rim / range; // the radar's reach in metres
     g.save();
     g.translate(R, R);
     g.lineJoin = 'round';
-    // kruh dosahu + kříž
+    // the range ring + the crosshair
     g.beginPath(); g.arc(0, 0, rim, 0, Math.PI * 2);
     g.strokeStyle = 'rgba(0,0,0,0.55)'; g.lineWidth = 11; g.stroke();
     g.strokeStyle = 'rgba(255,255,255,0.8)'; g.lineWidth = 4; g.stroke();
@@ -248,8 +248,8 @@ export class Hud {
     g.beginPath();
     g.moveTo(-rim, 0); g.lineTo(rim, 0); g.moveTo(0, -rim); g.lineTo(0, rim);
     g.stroke();
-    // Ostatní auta. Mapa se otáčí o (h + π), aby směr jízdy mířil nahoru – proto jdou obě
-    // složky se záporným znaménkem; se samotným (dx·cos − dz·sin) by byl radar zrcadlený.
+    // The other cars. The map rotates by (h + π) so that the heading points up – which is why both
+    // components carry a minus sign; with a plain (dx·cos − dz·sin) the radar would be mirrored.
     const ch = Math.cos(me.h), sh = Math.sin(me.h);
     for (const c of sim.cars) {
       if (c === me || c.dead) continue;
@@ -262,7 +262,7 @@ export class Hud {
       this.dot(g, c, px, py);
     }
     g.globalAlpha = 1;
-    // já uprostřed
+    // me in the middle
     g.beginPath();
     g.moveTo(0, -14); g.lineTo(10, 10); g.lineTo(0, 4.5); g.lineTo(-10, 10);
     g.closePath();

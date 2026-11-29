@@ -10,7 +10,7 @@
 <body>
   <canvas id="game"></canvas>
 
-  <!-- HUD jednotlivých hráčů (plní hud.ts) -->
+  <!-- per-player HUD (filled by hud.ts) -->
   <div id="hud"></div>
   <canvas id="minimap" width="300" height="300"></canvas>
   <div id="feed"></div>
@@ -24,9 +24,9 @@
 
     <div class="lobby-grid">
       <div class="card join">
-        <h2>1 · PŘIPOJ TELEFON</h2>
-        <div class="qr-wrap"><img id="qr" alt="QR kód pro připojení" /></div>
-        <p class="hint">Naskenuj QR kód foťákem<br />(telefon musí být na stejné Wi-Fi jako tohle PC)</p>
+        <h2>1 · CONNECT A PHONE</h2>
+        <div class="qr-wrap"><img id="qr" alt="QR code for joining" /></div>
+        <p class="hint">Scan the QR code with your camera<br />(the phone has to be on the same Wi-Fi as this PC)</p>
         <p class="url" id="join-url">…</p>
         <div class="net-pick">
           <button class="net-toggle" id="net-toggle" hidden></button>
@@ -36,35 +36,35 @@
       </div>
 
       <div class="card players">
-        <h2>2 · HRÁČI</h2>
+        <h2>2 · PLAYERS</h2>
         <ul id="slots"></ul>
-        <p class="hint kbd">Bez telefonu: <kbd>ENTER</kbd> · <kbd>N</kbd> přezdívka · <kbd>A</kbd><kbd>D</kbd> zatáčení · <kbd>S</kbd> brzda · <kbd>Q</kbd> střelba · <kbd>W</kbd> drift · <kbd>E</kbd> zbraň FIRE 2 · <kbd>R</kbd> druhá zbraň FIRE 2 · <kbd>X</kbd> motor (plac / cheaty) · <kbd>Y</kbd> pomocné brzdy (cheaty, za jízdy)</p>
+        <p class="hint kbd">Without a phone: <kbd>ENTER</kbd> · <kbd>N</kbd> nickname · <kbd>A</kbd><kbd>D</kbd> steering · <kbd>S</kbd> brake · <kbd>Q</kbd> fire · <kbd>W</kbd> drift · <kbd>E</kbd> FIRE 2 weapon · <kbd>R</kbd> second FIRE 2 weapon · <kbd>X</kbd> engine (test ground / cheats) · <kbd>Y</kbd> braking assist (cheats, on the move)</p>
       </div>
 
       <div class="card race">
-        <h2>3 · ZÁVOD</h2>
-        <div class="opt"><span>KOLA</span><b id="laps">3</b><small><kbd>L</kbd> změnit</small></div>
-        <div class="opt"><span>SOUPEŘI</span><b id="ai-count">5 AI</b><small><kbd>B</kbd> počet<i id="ai-hint"></i> · <kbd>O</kbd> obtížnost: <i id="ai-level">střední</i></small></div>
-        <div class="opt"><span>ZATÁČENÍ</span><b id="steer-mode">tlačítka</b><small><kbd>T</kbd> změnit (jen tady) · náklon = telefon na šířku a naklání se jako volant</small></div>
-        <div class="opt"><span>CHEATY</span><b id="cheats">vypnuté</b><small><kbd>C</kbd> změnit · motor START/STOP všude + povolí pomocné brzdy za jízdy (<kbd>Y</kbd> / tlačítko na padu)</small></div>
-        <div id="start-hint" class="start-hint">Čekám na hráče…</div>
+        <h2>3 · RACE</h2>
+        <div class="opt"><span>LAPS</span><b id="laps">3</b><small><kbd>L</kbd> change</small></div>
+        <div class="opt"><span>RIVALS</span><b id="ai-count">5 AI</b><small><kbd>B</kbd> count<i id="ai-hint"></i> · <kbd>O</kbd> difficulty: <i id="ai-level">medium</i></small></div>
+        <div class="opt"><span>STEERING</span><b id="steer-mode">buttons</b><small><kbd>T</kbd> change (here only) · tilt = phone in landscape, tilted like a wheel</small></div>
+        <div class="opt"><span>CHEATS</span><b id="cheats">off</b><small><kbd>C</kbd> change · engine START/STOP everywhere + enables the braking assist on the move (<kbd>Y</kbd> / the pad button)</small></div>
+        <div id="start-hint" class="start-hint">Waiting for players…</div>
       </div>
     </div>
-    <!-- přezdívka hráče na klávesnici: otevře se klávesou N -->
+    <!-- nickname for the keyboard player: opens with the N key -->
     <div id="name-ask" class="name-ask" hidden>
       <div class="name-box">
-        <h3>PŘEZDÍVKA</h3>
-        <input id="name-input" maxlength="12" autocomplete="off" spellcheck="false" placeholder="HRÁČ 1" />
-        <p><kbd>ENTER</kbd> potvrdit · <kbd>ESC</kbd> zrušit</p>
+        <h3>NICKNAME</h3>
+        <input id="name-input" maxlength="12" autocomplete="off" spellcheck="false" placeholder="PLAYER 1" />
+        <p><kbd>ENTER</kbd> confirm · <kbd>ESC</kbd> cancel</p>
       </div>
     </div>
-    <footer><span id="fs-hint">⛶ klikni nebo stiskni klávesu → celá obrazovka · </span><kbd>G</kbd> kvalita grafiky · <kbd>M</kbd> zvuk · <kbd>ESC</kbd> zpět / ukončit závod</footer>
+    <footer><span id="fs-hint">⛶ click or press a key → full screen · </span><kbd>G</kbd> graphics quality · <kbd>M</kbd> sound · <kbd>ESC</kbd> back / end the race</footer>
   </section>
 
-  <!-- Výběr tratě (karty staví screens/trackSelect.ts) -->
+  <!-- Track picker (the cards are built by screens/trackSelect.ts) -->
   <section id="trackselect" hidden>
     <header>
-      <h1>VYBER TRAŤ</h1>
+      <h1>PICK A TRACK</h1>
       <p id="ts-who"></p>
     </header>
     <div id="ts-stage">
@@ -78,38 +78,38 @@
     </footer>
   </section>
 
-  <!-- Výběr aut (panely hráčů staví screens/carSelect.ts, 3D auta kreslí render/showroom.ts) -->
+  <!-- Car picker (the player panels are built by screens/carSelect.ts, the 3D cars by render/showroom.ts) -->
   <section id="carselect" class="pickscreen" hidden>
     <header>
-      <h1>VYBER AUTO</h1>
+      <h1>PICK YOUR CAR</h1>
       <p id="cs-hint" class="pick-hint"></p>
     </header>
     <div id="cs-stage" class="pick-stage"></div>
-    <div id="cs-banner" class="pick-banner" hidden>VŠICHNI PŘIPRAVENI</div>
+    <div id="cs-banner" class="pick-banner" hidden>EVERYONE READY</div>
   </section>
 
-  <!-- Výběr zbraně (FIRE 1) -->
+  <!-- Weapon picker (FIRE 1) -->
   <section id="weaponselect" class="pickscreen" hidden>
     <header>
-      <h1 id="ws-title">VYBER ZBRAŇ</h1>
+      <h1 id="ws-title">PICK A WEAPON</h1>
       <p id="ws-hint" class="pick-hint"></p>
     </header>
     <div id="ws-stage" class="pick-stage"></div>
-    <div id="ws-banner" class="pick-banner" hidden>VŠICHNI PŘIPRAVENI</div>
+    <div id="ws-banner" class="pick-banner" hidden>EVERYONE READY</div>
   </section>
 
-  <!-- Výsledky -->
+  <!-- Results -->
   <section id="results" hidden>
-    <h1>VÝSLEDKY</h1>
+    <h1>RESULTS</h1>
     <p class="sub" id="results-track"></p>
     <table>
-      <thead><tr><th></th><th>JEZDEC</th><th>VŮZ</th><th>NEJLEPŠÍ KOLO</th><th>ZNIČIL</th><th>BODY</th></tr></thead>
+      <thead><tr><th></th><th>DRIVER</th><th>CAR</th><th>BEST LAP</th><th>WRECKS</th><th>POINTS</th></tr></thead>
       <tbody id="results-body"></tbody>
     </table>
     <p class="hint" id="results-hint"></p>
   </section>
 
-  <div id="boot">NAČÍTÁM TRATĚ…</div>
+  <div id="boot">LOADING TRACKS…</div>
   <div id="toast"></div>
   <script type="module" src="/src/screen/main.ts"></script>
 </body>

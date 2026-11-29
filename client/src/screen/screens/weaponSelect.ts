@@ -1,13 +1,13 @@
 /**
- * Výběr zbraní – jedna obrazovka pro oba kroky: primární (FIRE 1) a sekundární (FIRE 2).
- * Pořadí: auta → zbraň FIRE 1 → zbraň FIRE 2 → závod.
+ * Weapon picker – one screen for both steps: primary (FIRE 1) and secondary (FIRE 2).
+ * Order: cars → FIRE 1 weapon → FIRE 2 weapon → race.
  *
- * Stejná logika jako výběr aut: na telefonu si hráč ťukne na zbraň v mřížce a pak ji POTVRDÍ,
- * na obrazovce má každý hráč svůj výřez s 3D modelem zbraně.
- * Klávesnice na PC: ←/→ zbraň, ENTER potvrdit, ESC o krok zpět.
+ * The same logic as the car picker: on the phone a player taps a weapon in the grid and then CONFIRMS it,
+ * on the screen every player has their own slice with a 3D model of the weapon.
+ * Keyboard on the PC: ←/→ weapon, ENTER confirm, ESC one step back.
  *
- * Nabídky se staví z game/content/guns.ts a game/content/secondaries.ts – přidáním položky
- * do seznamu se zbraň objeví tady i na telefonu.
+ * The catalogues are built from game/content/guns.ts and game/content/secondaries.ts – adding an entry
+ * to the list makes the weapon appear here and on the phone.
  */
 import { PLAYER_COLORS, hexCss } from '../../game/cars';
 import { secSlots } from '../../game/content/cars';
@@ -17,21 +17,21 @@ import type { CtrlMsg, PickKind } from '../../shared/protocol';
 import { $, App, Screen, ScreenName } from '../app';
 import { KBD, Player } from '../session';
 
-/** jak dlouho po potvrzení posledního hráče se čeká, než se jde dál (s) */
+/** how long after the last player confirms it waits before moving on (s) */
 const STEP_DELAY = 1.3;
 
 interface Panel {
   pid: string;
   el: HTMLElement;
-  /** co je v panelu vypsané, ať se nepřepisuje zbytečně */
+  /** what is written in the panel, so it is not rewritten for nothing */
   shown: string;
 }
 
-/** Čím se oba kroky liší – zbytek obrazovky je společný. */
+/** What the two steps differ in – the rest of the screen is shared. */
 const STEP = {
   gun: {
     phase: 'guns' as const,
-    title: 'VYBER ZBRAŇ · FIRE 1',
+    title: 'PICK WEAPON · FIRE 1',
     count: () => GUNS.length,
     name: (i: number) => (GUNS[i] ?? GUNS[0]).name,
     back: 'cars' as ScreenName,
@@ -39,7 +39,7 @@ const STEP = {
   },
   sec: {
     phase: 'secs' as const,
-    title: 'VYBER ZBRAŇ · FIRE 2',
+    title: 'PICK WEAPON · FIRE 2',
     count: () => SECONDARIES.length,
     name: (i: number) => (SECONDARIES[i] ?? SECONDARIES[0]).name,
     back: 'guns' as ScreenName,
@@ -50,32 +50,32 @@ const STEP = {
 export class WeaponSelectScreen implements Screen {
   private panels: Panel[] = [];
   private startT = -1;
-  /** kurzor v nabídce pro klávesnici (u dvou slotů se vybírá MEZERNÍKEM) */
+  /** the cursor in the catalogue for the keyboard (with two slots you pick with SPACE) */
   private cursor = 0;
 
   constructor(private app: App, private kind: Exclude<PickKind, 'car'>) {}
 
   private get step() { return STEP[this.kind]; }
 
-  /** Kolik zbraní si hráč v tomhle kroku vybírá (FIRE 2 u šrotu dvě). */
+  /** How many weapons a player picks in this step (two for FIRE 2 on the junk cars). */
   private slots(p: Player): number {
     return this.kind === 'sec' ? secSlots(p.carIdx) : 1;
   }
 
-  /** Vybrané zbraně hráče v pořadí, v jakém je ťukal. */
+  /** The player's chosen weapons in the order they tapped them. */
   private picks(p: Player): number[] {
     if (this.kind === 'gun') return [p.gunIdx];
     return p.secIdx2 >= 0 ? [p.secIdx, p.secIdx2] : [p.secIdx];
   }
 
-  /** Index vybrané zbraně daného hráče (ta, co se ukazuje na modelu). */
+  /** Index of the given player's selected weapon (the one shown on the model). */
   private idx(p: Player): number {
     return this.kind === 'gun' ? p.gunIdx : p.secIdx;
   }
 
   /**
-   * Ťuknutí na zbraň. U jednoho slotu prostě přepne výběr; u dvou se zbraň přidá nebo
-   * odebere a nejstarší vypadne, takže se dá klikat dokola bez odznačování.
+   * Tapping a weapon. With one slot it simply switches the choice; with two the weapon is added or
+   * removed and the oldest one drops out, so you can keep tapping without deselecting.
    */
   private toggle(p: Player, i: number) {
     if (this.kind === 'gun') { p.gunIdx = i; return; }
@@ -83,24 +83,24 @@ export class WeaponSelectScreen implements Screen {
     const cur = this.picks(p);
     const at = cur.indexOf(i);
     if (at >= 0) {
-      // odebrání: zůstane ta druhá (a pokud byla jen jedna, nechá se být)
+      // removing: the other one stays (and if there was only one, it is left alone)
       const rest = cur.filter((x) => x !== i);
       p.secIdx = rest[0] ?? i;
       p.secIdx2 = -1;
       return;
     }
     if (cur.length < 2) { p.secIdx2 = cur.length === 1 ? i : -1; if (cur.length === 0) p.secIdx = i; return; }
-    // obě obsazené: nejstarší pustí místo nové
+    // both taken: the oldest one makes room for the new one
     p.secIdx = cur[1];
     p.secIdx2 = i;
   }
 
-  /** Může hráč potvrdit? U dvou slotů až když má vybrané obě zbraně. */
+  /** Can the player confirm? With two slots only once both weapons are chosen. */
   private canReady(p: Player): boolean {
     return this.picks(p).length >= this.slots(p);
   }
 
-  // ------------------------------------------------------------ panely hráčů
+  // ------------------------------------------------------------ player panels
   private build() {
     const players = this.app.session.active();
     const same = players.length === this.panels.length && players.every((p, i) => this.panels[i].pid === p.pid);
@@ -113,12 +113,12 @@ export class WeaponSelectScreen implements Screen {
       el.className = 'cs-panel';
       el.style.setProperty('--pc', hexCss(PLAYER_COLORS[p.slot]));
       el.innerHTML = `
-        <div class="cs-stamp">PŘIPRAVEN</div>
+        <div class="cs-stamp">READY</div>
         <div class="cs-plate">
           <div class="cs-car"></div>
           <div class="ws-slots" hidden>
-            <div class="ws-slot" data-s="0"><em>LEVÁ PŮLKA</em><b>—</b></div>
-            <div class="ws-slot" data-s="1"><em>PRAVÁ PŮLKA</em><b>—</b></div>
+            <div class="ws-slot" data-s="0"><em>LEFT HALF</em><b>—</b></div>
+            <div class="ws-slot" data-s="1"><em>RIGHT HALF</em><b>—</b></div>
           </div>
           <div class="ws-strip" hidden></div>
           <div class="cs-name"></div>
@@ -138,7 +138,7 @@ export class WeaponSelectScreen implements Screen {
       const panel = this.panels[i];
       const sel = this.picks(p);
       const slots = this.slots(p);
-      // na modelu je to, co má hráč pod kurzorem (na telefonu poslední ťuknutá zbraň)
+      // the model shows what the player has under the cursor (on the phone the last weapon tapped)
       const show = slots > 1 && p.pid === KBD ? this.cursor : sel[sel.length - 1];
       if (this.kind === 'gun') this.app.showroom.setGun(i, GUNS[this.idx(p)] ?? GUNS[0]);
       else this.app.showroom.setSec(i, SECONDARIES[show] ?? SECONDARIES[0]);
@@ -148,15 +148,15 @@ export class WeaponSelectScreen implements Screen {
       const q = (s: string) => panel.el.querySelector(s) as HTMLElement;
       const two = slots > 1;
       panel.el.classList.toggle('two', two);
-      q('.cs-car').textContent = two ? 'DVĚ ZBRANĚ FIRE 2' : this.step.name(sel[0]);
-      // U šrotu je vidět, co sedí v levé a co v pravé půlce tlačítka FIRE 2,
-      // a pod tím celá nabídka s kurzorem – ať je výběr čitelný na první pohled.
+      q('.cs-car').textContent = two ? 'TWO FIRE 2 WEAPONS' : this.step.name(sel[0]);
+      // On the junk cars you can see what sits in the left and in the right half of the FIRE 2 button,
+      // and the whole catalogue with the cursor below it – so the choice reads at a glance.
       q('.ws-slots').hidden = !two;
       q('.ws-strip').hidden = !two;
       if (two) {
         panel.el.querySelectorAll<HTMLElement>('.ws-slot').forEach((box, k) => {
           const pick = sel[k];
-          (box.querySelector('b') as HTMLElement).textContent = pick === undefined ? '— prázdné —' : this.step.name(pick);
+          (box.querySelector('b') as HTMLElement).textContent = pick === undefined ? '— empty —' : this.step.name(pick);
           box.classList.toggle('empty', pick === undefined);
         });
         const strip = q('.ws-strip');
@@ -175,9 +175,9 @@ export class WeaponSelectScreen implements Screen {
       panel.el.classList.toggle('ready', p.ready);
       const need = slots - sel.length;
       q('.cs-status').textContent = p.ready ? '✔ POTVRZENO'
-        : p.pid !== KBD ? (need > 0 ? `vyber ještě ${need} · na telefonu` : 'vybírá na telefonu…')
-          : two ? '←/→ kurzor · MEZERNÍK přidá / ubere · ENTER potvrď'
-            : '←/→ vyber · ENTER potvrď';
+        : p.pid !== KBD ? (need > 0 ? `pick ${need} more · on the phone` : 'picking on the phone…')
+          : two ? '←/→ cursor · SPACE adds / removes · ENTER confirm'
+            : '←/→ pick · ENTER confirm';
     });
     const all = this.allReady();
     $('ws-banner').hidden = !all;
@@ -186,10 +186,10 @@ export class WeaponSelectScreen implements Screen {
     const waiting = players.filter((p) => !p.ready).map((p) => p.name);
     const btn = this.kind === 'gun' ? 'FIRE 1' : 'FIRE 2';
     const anyTwo = players.some((p) => this.slots(p) > 1);
-    $('ws-title').textContent = anyTwo ? 'VYBER DVĚ ZBRANĚ · FIRE 2' : this.step.title;
+    $('ws-title').textContent = anyTwo ? 'PICK TWO WEAPONS · FIRE 2' : this.step.title;
     $('ws-hint').textContent = all
-      ? 'VŠICHNI POTVRDILI!'
-      : `POTVRĎTE ZBRAŇ (TLAČÍTKO ${btn}) · ČEKÁ SE NA: ${waiting.join(', ')}`;
+      ? 'EVERYONE CONFIRMED!'
+      : `CONFIRM YOUR WEAPON (THE ${btn} BUTTON) · WAITING FOR: ${waiting.join(', ')}`;
   }
 
   private allReady(): boolean {
@@ -197,7 +197,7 @@ export class WeaponSelectScreen implements Screen {
     return players.length > 0 && players.every((p) => p.ready);
   }
 
-  /** Dvěma sloty se musí při vstupu doplnit druhá zbraň, ať hráč nestojí před prázdnem. */
+  /** With two slots the second weapon has to be filled in on entry, so the player is not left with nothing. */
   private fillSlots(p: Player) {
     if (this.kind !== 'sec') return;
     if (this.slots(p) < 2) { p.secIdx2 = -1; return; }
@@ -206,7 +206,7 @@ export class WeaponSelectScreen implements Screen {
     }
   }
 
-  /** Pošle hráči nabídku i s náhledy. */
+  /** Sends the player the catalogue with previews. */
   private sendCatalog(p: Player) {
     if (p.pid === KBD) return;
     const list = this.kind === 'gun' ? GUNS : SECONDARIES;
@@ -273,7 +273,7 @@ export class WeaponSelectScreen implements Screen {
       this.toggle(p, m.idx);
       app.audio.ui();
     } else if (m.type === 'ready') {
-      if (m.on && !this.canReady(p)) return;    // bez obou zbraní se potvrdit nedá
+      if (m.on && !this.canReady(p)) return;    // without both weapons it cannot be confirmed
       p.ready = !!m.on;
       if (p.ready) app.audio.lap(); else app.audio.ui();
     } else if (m.type === 'back') {
@@ -293,7 +293,7 @@ export class WeaponSelectScreen implements Screen {
     if (!kp) return;
     const n = this.step.count();
     const i = this.cursor % n;
-    // u dvou slotů jezdí šipky kurzorem a MEZERNÍK zbraň přidává; u jednoho šipky rovnou vybírají
+    // with two slots the arrows move a cursor and SPACE adds a weapon; with one the arrows pick directly
     const two = this.slots(kp) > 1;
     if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
       this.cursor = (i + n - 1) % n;

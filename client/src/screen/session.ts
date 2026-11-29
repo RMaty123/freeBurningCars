@@ -1,7 +1,7 @@
 /**
- * Hráči a spojení s ovladači.
- * Session drží seznam hráčů, mluví se serverem (Socket.IO) a posílá telefonům jejich stav.
- * O hře samotné nic neví – co se má stát po připojení / příkazu, řeší App přes "hooks".
+ * Players and the connection to the controllers.
+ * Session keeps the list of players, talks to the server (Socket.IO) and sends the phones their state.
+ * It knows nothing about the game itself – what happens after a join / command is handled by App through "hooks".
  */
 import { io, Socket } from 'socket.io-client';
 import { PLAYER_COLORS, hexCss } from '../game/cars';
@@ -11,7 +11,7 @@ import { CAR_TYPES } from '../game/content/cars';
 import { CtrlMsg, EMPTY_INPUT, HostMsg, InputState, MenuInfo, Phase, unpackInput } from '../shared/protocol';
 
 export const MAX_PLAYERS = 4;
-/** pid hráče na klávesnici u PC */
+/** pid of the keyboard player on the PC */
 export const KBD = 'keyboard';
 
 export interface Player {
@@ -19,32 +19,32 @@ export interface Player {
   name: string;
   slot: number;
   carIdx: number;
-  /** vybraná primární zbraň (index do GUNS) */
+  /** the chosen primary weapon (index into GUNS) */
   gunIdx: number;
-  /** vybraná sekundární zbraň (index do SECONDARIES) */
+  /** the chosen secondary weapon (index into SECONDARIES) */
   secIdx: number;
-  /** druhá zbraň FIRE 2 (jen auta se dvěma sloty), jinak -1 */
+  /** the second FIRE 2 weapon (cars with two slots only), otherwise -1 */
   secIdx2: number;
-  /** pomocné brzdy (cheat) – každý hráč si je zapíná sám, výchozí vypnuto */
+  /** braking assist (cheat) – every player switches it on themselves, off by default */
   assist: boolean;
-  /** výběr (auta nebo zbraně) potvrzený */
+  /** the choice (car or weapon) is confirmed */
   ready: boolean;
   connected: boolean;
   input: InputState;
   points: number;
-  /** připojil se během závodu – pojede až příští */
+  /** joined during a race – will only race in the next one */
   waiting: boolean;
   lastBuzz: number;
 }
 
-/** Jedna síťovka počítače: adresa pro telefon i hotový QR kód. */
+/** One network card of the computer: the address for the phone and a ready-made QR code. */
 export interface NetOption {
   ip: string;
-  /** název síťovky, např. "Wi-Fi" */
+  /** the name of the card, e.g. "Wi-Fi" */
   iface: string;
   url: string;
   qr: string;
-  /** tahle je ta se skutečnou bránou do sítě – nabízí se první */
+  /** this is the one with the real gateway – it is offered first */
   primary: boolean;
   gateway?: string;
   source?: string;
@@ -59,20 +59,20 @@ export interface SessionHooks {
   phase(): Phase;
   laps(): number;
   bots(): number;
-  /** typ hry: zatáčí se náklonem telefonu? */
+  /** control type: is the steering done by tilting the phone? */
   tilt(): boolean;
   cheats(): boolean;
-  /** jede se na testovacím placu (volná jízda)? */
+  /** are we on the test ground (free drive)? */
   open(): boolean;
-  /** popisek pro menu na ovladači (jen ve fázích s menu) */
+  /** caption for the menu on the controller (only in phases with a menu) */
   menu(): MenuInfo | undefined;
   onRoom(info: RoomInfo): void;
-  /** hráč se připojil (isNew = poprvé, jinak návrat po výpadku) */
+  /** a player joined (isNew = for the first time, otherwise a return after a dropout) */
   onJoin(p: Player, isNew: boolean): void;
-  /** hráč se odpojil; vrať true, pokud má zůstat v seznamu (např. má auto v rozjetém závodě) */
+  /** a player disconnected; return true if they should stay in the list (e.g. their car is in a running race) */
   onLeave(p: Player): boolean;
   onCommand(p: Player, m: CtrlMsg): void;
-  /** seznam hráčů se změnil → překreslit */
+  /** the list of players changed → redraw */
   onChange(): void;
 }
 
@@ -86,7 +86,7 @@ export class Session {
     const s = this.socket;
 
     s.on('connect', () => {
-      // po obnovení stránky chceme zpátky stejnou místnost, ať se telefony nemusí připojovat znovu
+      // after a page reload we want the same room back, so the phones do not have to rejoin
       const wanted = sessionStorage.getItem('fbc-room') ?? '';
       s.emit('host:create', { room: wanted }, (r: RoomInfo) => {
         this.room = r.room;
@@ -104,7 +104,7 @@ export class Session {
       } else {
         const slot = this.freeSlot();
         if (slot < 0) {
-          s.emit('host:to', { pid, m: { type: 'kicked', reason: `Hra je plná (max ${MAX_PLAYERS} hráči).` } satisfies HostMsg });
+          s.emit('host:to', { pid, m: { type: 'kicked', reason: `The game is full (max ${MAX_PLAYERS} players).` } satisfies HostMsg });
           return;
         }
         p = this.makePlayer(pid, name, slot);
@@ -131,7 +131,7 @@ export class Session {
     s.on('player:msg', ({ pid, m }: { pid: string; m: CtrlMsg }) => {
       const p = this.players.get(pid);
       if (!p || !m) return;
-      // odezvu měříme co nejblíž síti: odpovíme hned, bez čekání na snímek hry
+      // latency is measured as close to the network as possible: we answer at once, without waiting for a game frame
       if (m.type === 'ping') { this.sendHud(p, { type: 'pong', t: m.t }); return; }
       hooks.onCommand(p, m);
     });
@@ -147,17 +147,17 @@ export class Session {
     return -1;
   }
 
-  /** všichni hráči podle slotu */
+  /** all players by slot */
   sorted(): Player[] {
     return [...this.players.values()].sort((a, b) => a.slot - b.slot);
   }
 
-  /** připojení hráči podle slotu */
+  /** connected players by slot */
   active(): Player[] {
     return this.sorted().filter((p) => p.connected);
   }
 
-  /** první připojený hráč – ovládá menu a startuje závod */
+  /** the first connected player – controls the menu and starts the race */
   master(): Player | undefined {
     return this.active()[0];
   }
@@ -170,21 +170,21 @@ export class Session {
     return this.players.get(KBD);
   }
 
-  // ------------------------------------------------------------ změny
+  // ------------------------------------------------------------ changes
   addKeyboard(name?: string): Player | undefined {
     const slot = this.freeSlot();
     if (this.keyboard || slot < 0) return undefined;
-    const p = this.makePlayer(KBD, name?.trim() || 'HRÁČ ' + (slot + 1), slot);
+    const p = this.makePlayer(KBD, name?.trim() || 'PLAYER ' + (slot + 1), slot);
     this.players.set(KBD, p);
     this.changed();
     return p;
   }
 
-  /** Přejmenuje hráče na klávesnici (prázdné jméno vrátí výchozí HRÁČ n). */
+  /** Renames the keyboard player (an empty name restores the default PLAYER n). */
   renameKeyboard(name: string) {
     const p = this.keyboard;
     if (!p) return;
-    p.name = name.trim() || 'HRÁČ ' + (p.slot + 1);
+    p.name = name.trim() || 'PLAYER ' + (p.slot + 1);
     this.changed();
   }
 
@@ -192,7 +192,7 @@ export class Session {
     if (this.players.delete(KBD)) this.changed();
   }
 
-  /** Po závodě: vyhodí odpojené hráče a čekající pustí do hry. */
+  /** After a race: drops disconnected players and lets the waiting ones into the game. */
   prune() {
     for (const [pid, p] of this.players) {
       if (!p.connected) this.players.delete(pid);
@@ -200,13 +200,13 @@ export class Session {
     }
   }
 
-  /** Překreslí obrazovku a pošle všem ovladačům aktuální stav. */
+  /** Redraws the screen and sends every controller the current state. */
   changed() {
     this.hooks.onChange();
     this.pushStates();
   }
 
-  // ------------------------------------------------------------ zprávy ovladačům
+  // ------------------------------------------------------------ messages to the controllers
   private stateFor(p: Player): HostMsg {
     const phase = this.hooks.phase();
     const racing = phase === 'countdown' || phase === 'race' || phase === 'results';
@@ -242,13 +242,13 @@ export class Session {
     }
   }
 
-  /** Spolehlivá zpráva jednomu ovladači. */
+  /** A reliable message to one controller. */
   send(p: Player, m: HostMsg) {
     if (p.pid === KBD || !p.connected) return;
     this.socket.emit('host:to', { pid: p.pid, m });
   }
 
-  /** Průběžný stav během závodu (pořadí, zdraví…) – klidně se může ztratit. */
+  /** Continuous state during a race (position, health…) – it may well get lost. */
   sendHud(p: Player, m: HostMsg) {
     if (p.pid === KBD || !p.connected) return;
     this.socket.volatile.emit('host:to', { pid: p.pid, m });

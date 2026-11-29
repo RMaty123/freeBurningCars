@@ -1,136 +1,136 @@
 /**
- * Auta – typy (jízdní vlastnosti + tvar karoserie) a barvy.
- * Seznam aut je v content/cars.ts; karoserie se generuje procedurálně v render/carModel.ts.
+ * Cars – types (handling + body shape) and colours.
+ * The list of cars is in content/cars.ts; the body is generated procedurally in render/carModel.ts.
  */
 
-/** Styl světel. */
+/** Headlight style. */
 export type LightStyle = 'slim' | 'round' | 'quad' | 'strip';
-/** Lak: pruhy přes kapotu a střechu, dvojité pruhy, boční blesk, nic. */
+/** Paint: stripes over the bonnet and roof, twin stripes, a side flash, nothing. */
 export type Livery = 'center' | 'twin' | 'flash' | 'none';
-/** Zadní křídlo. */
-export type Wing = 0 | 1 | 2 | 3 | 4; // 0 nic, 1 lipa, 2 GT křídlo, 3 křídlo na labutích krcích, 4 vysoké rovné křídlo na stojkách
-/** Díly, které se obarví druhou barvou. */
+/** Rear wing. */
+export type Wing = 0 | 1 | 2 | 3 | 4; // 0 none, 1 lip, 2 GT wing, 3 swan-neck wing, 4 tall straight wing on posts
+/** Parts that get the second colour. */
 export type AccentPart = 'hood' | 'roof' | 'flares' | 'wing' | 'mirrors' | 'lower' | 'bed' | 'spine';
 /** Povrch laku. */
 export type Finish = 'gloss' | 'matte' | 'metallic' | 'pearl';
 
 /**
- * Tvar karoserie. Model se z těchhle čísel postaví sám – vytažením bočního profilu
- * do šířky a doplněním detailů, takže stačí měnit rozměry a přepínače a auto vypadá úplně jinak.
+ * Body shape. The model builds itself from these numbers – by extruding the side profile
+ * to width and adding details, so changing dimensions and switches is enough to get a very different car.
  */
 export interface CarShape {
-  /** délka, šířka (m) */
+  /** length, width (m) */
   length: number;
   width: number;
-  /** světlá výška a výška boků */
+  /** ride height and side height */
   ground: number;
   bodyH: number;
-  /** kabina: začátek/konec (0 = záď, 1 = příď) a výška */
+  /** cabin: start/end (0 = tail, 1 = nose) and height */
   cabinFrom: number;
   cabinTo: number;
   cabinH: number;
-  /** sklon předního/zadního skla (0…1) */
+  /** rake of the windscreen / rear glass (0…1) */
   windshield: number;
   rearGlass: number;
   wheelR: number;
   wheelW: number;
-  /** příď: 0 tupá a vysoká (dodávka) … 1 nízká klínová (supersport) */
+  /** nose: 0 blunt and tall (van) … 1 low wedge (supercar) */
   nose: number;
-  /** zadní křídlo */
+  /** rear wing */
   spoiler: Wing;
-  /** offroad výbava: rám vpředu, oblouk za kabinou, světelná rampa */
+  /** off-road kit: front frame, roll bar behind the cabin, light bar */
   rugged: boolean;
 
-  // ---- nepovinné doplňky
-  /** kola mimo karoserii (bugina, formule) */
+  // ---- optional extras
+  /** wheels outside the body (buggy, formula) */
   openWheels?: boolean;
-  /** bez střechy – jen ochranný oblouk (hot rod, formule) */
+  /** no roof – just a roll bar (hot rod, formula) */
   roofless?: boolean;
-  /** otevřená korba vzadu (pick-up) */
+  /** open bed at the back (pick-up) */
   bed?: boolean;
-  /** rezerva na korbě / na zádi */
+  /** spare wheel on the bed / on the tail */
   spare?: boolean;
-  /** rozšířené blatníky 0…1 */
+  /** flared arches 0…1 */
   flares?: number;
-  /** boční sání před zadními koly */
+  /** side intakes ahead of the rear wheels */
   intakes?: boolean;
-  /** 0 nic, 1 nasávání na kapotě, 2 kompresor trčící z kapoty */
+  /** 0 nothing, 1 bonnet scoop, 2 supercharger sticking out of the bonnet */
   scoop?: 0 | 1 | 2;
-  /** přední splitter a zadní difuzor se žebry */
+  /** front splitter and rear diffuser with fins */
   splitter?: boolean;
-  /** boční výfuky za předními koly místo zadních */
+  /** side exhausts behind the front wheels instead of rear ones */
   sideExhaust?: boolean;
   lights?: LightStyle;
   livery?: Livery;
-  /** barva pruhů (jinak bílá / černá podle laku) */
+  /** stripe colour (otherwise white / black depending on the paint) */
   liveryColor?: number;
-  /** které díly dostanou druhou barvu */
+  /** which parts get the second colour */
   accent?: AccentPart[];
-  /** druhá barva (jinak ztmavená hlavní) */
+  /** second colour (otherwise a darkened main one) */
   accentColor?: number;
   /** povrch laku */
   finish?: Finish;
-  /** barva brzdových třmenů (vidět mezi paprsky) */
+  /** brake caliper colour (visible between the spokes) */
   caliperColor?: number;
-  /** počet paprsků kol a jejich barva */
+  /** number of wheel spokes and their colour */
   rimSpokes?: number;
   rimColor?: number;
-  /** středová krytka kola v barvě vozu */
+  /** centre cap in the car's colour */
   rimCap?: boolean;
-  /** lamely na víku motoru za kabinou */
+  /** louvres on the engine cover behind the cabin */
   deckVents?: boolean;
-  /** hřeben (snorkel) na střeše, který sbíhá na víko motoru */
+  /** a spine (snorkel) on the roof running down onto the engine cover */
   roofScoop?: boolean;
 }
 
 export interface CarStats {
-  /** stálé označení (klíč pro náhledy apod.) */
+  /** permanent key (used for previews and the like) */
   id: string;
   name: string;
   tagline: string;
-  /** barva, ve které auto jezdí vždy – stejná pro hráče i pro AI */
+  /** the colour the car always runs in – the same for players and AI */
   color: number;
-  /** max. rychlost m/s */
+  /** top speed m/s */
   top: number;
-  /** zrychlení m/s² */
+  /** acceleration m/s² */
   accel: number;
   brake: number;
-  /** jak rychle se auto stáčí v nízké rychlosti (rad/s) */
+  /** how fast the car turns at low speed (rad/s) */
   turn: number;
-  /** rychlost (m/s), od které auto začne nedotáčet – čím míň, tím dřív se "vzpírá" */
+  /** the speed (m/s) at which the car starts to understeer – the lower, the sooner it "fights back" */
   steerRef: number;
-  /** boční přilnavost (větší = míň klouže) */
+  /** lateral grip (higher = slides less) */
   grip: number;
   hp: number;
   mass: number;
   /**
-   * Kolik zbraní FIRE 2 si tohle auto veze (výchozí 1). Dvojka je vykoupená mizernými
-   * jízdními vlastnostmi – tlačítko FIRE 2 se pak na ovladači rozdělí na dvě půlky.
+   * How many FIRE 2 weapons this car carries (1 by default). Two of them are paid for with awful
+   * handling – the FIRE 2 button on the controller then splits into two halves.
    */
   secSlots?: number;
   shape: CarShape;
 }
 
-/** Barvy slotů hráčů v lobby (než si vyberou auto). */
+/** Colours of the player slots in the lobby (before they pick a car). */
 export const PLAYER_COLORS = [0xff2d2d, 0x1f8bff, 0xffc61a, 0x2fd35a];
 
 /**
- * Paleta laků pro případné přebarvení auta. Pořadí je rozházené schválně,
- * aby vedle sebe nestály podobné odstíny.
+ * Paint palette for repainting a car. The order is deliberately shuffled
+ * so that similar shades do not end up next to each other.
  */
 export const CAR_COLORS: { name: string; hex: number }[] = [
-  { name: 'červená', hex: 0xe02d26 },
-  { name: 'světle modrá', hex: 0x4fb6f0 },
-  { name: 'žlutá', hex: 0xf2b02a },
-  { name: 'černá', hex: 0x15161b },
-  { name: 'mátová', hex: 0x3fc08a },
-  { name: 'oranžová', hex: 0xff6a13 },
-  { name: 'bílá', hex: 0xecebe6 },
-  { name: 'rallye modrá', hex: 0x1b5fd0 },
+  { name: 'red', hex: 0xe02d26 },
+  { name: 'light blue', hex: 0x4fb6f0 },
+  { name: 'yellow', hex: 0xf2b02a },
+  { name: 'black', hex: 0x15161b },
+  { name: 'mint', hex: 0x3fc08a },
+  { name: 'orange', hex: 0xff6a13 },
+  { name: 'white', hex: 0xecebe6 },
+  { name: 'rally blue', hex: 0x1b5fd0 },
   { name: 'magenta', hex: 0xe0218a },
-  { name: 'vojenská zelená', hex: 0x5f6b3c },
-  { name: 'vínová', hex: 0x7e1d22 },
-  { name: 'grafitová', hex: 0x3a3f47 },
+  { name: 'army green', hex: 0x5f6b3c },
+  { name: 'maroon', hex: 0x7e1d22 },
+  { name: 'graphite', hex: 0x3a3f47 },
 ];
 
 export const AI_NAMES = [
@@ -138,9 +138,9 @@ export const AI_NAMES = [
   'TURBO', 'SMILEY', 'CRUSHER', 'ZIGGY', 'BANDIT', 'SHADOW',
 ];
 
-/** Barvy disků pro content/cars.ts. */
+/** Rim colours for content/cars.ts. */
 export const RIM = { chrome: 0xd4d9e2, dark: 0x26282e, gold: 0xd9a93c, bronze: 0xa6713a, white: 0xeceae4, red: 0xb52a20 };
-/** Pojmenované barvy laku pro druhou barvu a pruhy. */
+/** Named paint colours for the second colour and the stripes. */
 export const PAINT = {
   carbon: 0x1b1d22, black: 0x101216, white: 0xf2f0ea, silver: 0xb9bec7, gunmetal: 0x4a4f58,
   gold: 0xd9a93c, orange: 0xff7a1a, red: 0xc0392b, blue: 0x1f6fd6, lime: 0x9ad42a, cream: 0xe8dcb5,

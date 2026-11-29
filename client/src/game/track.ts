@@ -1,9 +1,9 @@
 /**
- * Geometrie tratí (definice jednotlivých tratí jsou v content/tracks.ts). Čistá matematika bez Three.js – používá ji simulace i vykreslování
+ * Track geometry (the individual track definitions are in content/tracks.ts). Pure maths without Three.js – used by the simulation and the renderer
  * (a taky headless test v scripts/simtest.ts).
  *
- * Trať je uzavřená křivka (Catmull-Rom přes řídicí body) převzorkovaná po STEP metrech.
- * Auta si pamatují index nejbližšího vzorku, z toho se počítá pořadí, kola i náraz do svodidel.
+ * A track is a closed curve (Catmull-Rom through the control points) resampled every STEP metres.
+ * Cars remember the index of their nearest sample; position, laps and guardrail impacts are computed from it.
  */
 
 import type { SurfaceId } from './terrain';
@@ -11,9 +11,9 @@ import type { SurfaceId } from './terrain';
 export type ThemeId = 'desert' | 'city' | 'forest' | 'airport' | 'island';
 
 /**
- * Úsek, kde končí asfalt i svodidla a jede se po terénu (pláž, lávové pole).
- * `from`/`to` jsou metry po trati od startu, `width` je šířka koridoru, ve kterém se
- * ještě dá jezdit – skutečnou hranici ale většinou udělá sama krajina (moře, láva, skály).
+ * A section where the asphalt and the guardrails end and you drive on terrain (a beach, a lava field).
+ * `from`/`to` are metres along the track from the start, `width` is the width of the corridor you can
+ * still drive in – although the real boundary is usually made by the landscape itself (sea, lava, rocks).
  */
 export interface WildZone {
   from: number;
@@ -22,13 +22,13 @@ export interface WildZone {
   surface: SurfaceId;
 }
 
-/** Nebezpečí svázané s tratí – zatím jen pumy ze sopky nad daným úsekem. */
+/** A hazard tied to a track – for now only bombs from the volcano over a given section. */
 export interface Hazard {
   kind: 'volcano';
-  /** úsek trati (m), na který padají pumy */
+  /** the section of track (m) the bombs fall on */
   from: number;
   to: number;
-  /** jak často erupce přijde a jak dlouho trvá (s) */
+  /** how often an eruption comes and how long it lasts (s) */
   every: number;
   length: number;
 }
@@ -36,68 +36,68 @@ export interface Hazard {
 export interface TrackDef {
   id: string;
   name: string;
-  /** krátký popisek na kartě ve výběru tratě */
+  /** short tagline on the card in the track picker */
   tagline: string;
   theme: ThemeId;
-  /** šířka vozovky (m) */
+  /** road width (m) */
   width: number;
-  /** na kolik pruhů je vozovka rozdělená čarami (2 = běžná silnice se středovou čárou) */
+  /** how many lanes the road is split into by the markings (2 = an ordinary road with a centre line) */
   lanes?: number;
   /**
-   * Otevřená plocha: žádná svodidla, žádná scenérie a země pokračuje do nekonečna.
-   * Trať samotná zůstává jako vodicí linka (AI, kola, pořadí, minimapa), jen nic nedrží auta uvnitř.
+   * An open area: no guardrails, no scenery and the ground carries on forever.
+   * The track itself stays as a guide line (AI, laps, position, minimap), it just does not hold the cars inside.
    */
   open?: boolean;
-  /** řídicí body [x, z] v metrech; křivka se uzavírá sama */
+  /** control points [x, z] in metres; the curve closes itself */
   points: [number, number][];
-  /** terén pod tratí (klíč do content/terrains.ts); když chybí, je svět placatý */
+  /** the terrain under the track (a key into content/terrains.ts); when missing, the world is flat */
   terrain?: string;
-  /** úseky bez asfaltu a bez svodidel */
+  /** sections with no asphalt and no guardrails */
   wild?: WildZone[];
-  /** nebezpečí trati */
+  /** track hazards */
   hazard?: Hazard;
   /**
-   * Výška řídicích bodů v metrech (stejný počet jako `points`). Když chybí, je trať rovná.
-   * Mezi body se výška vyhladí stejnou Catmull-Rom křivkou jako půdorys, takže rampy
-   * nemají zlomy. Záporné hodnoty jdou použít taky, ale zem pod tratí je v nule – pro
-   * podjezdy se hodí spíš kladná výška (nadjezd, patro garáže).
+   * Height of the control points in metres (the same count as `points`). When missing, the track is flat.
+   * Between the points the height is smoothed by the same Catmull-Rom curve as the plan, so ramps
+   * have no kinks. Negative values work too, but the ground under the track is at zero – for
+   * underpasses a positive height is usually better (a flyover, a garage floor).
    */
   elevation?: number[];
 }
 
 export interface Track {
   def: TrackDef;
-  /** počet vzorků */
+  /** number of samples */
   n: number;
-  /** vzdálenost mezi vzorky (m) */
+  /** distance between samples (m) */
   step: number;
   length: number;
   x: Float32Array;
   z: Float32Array;
-  /** výška vozovky v každém vzorku (m) – 0 = rovná trať */
+  /** roadway height at every sample (m) – 0 = a flat track */
   y: Float32Array;
-  /** podélný sklon (m/m); kladný = do kopce ve směru jízdy */
+  /** longitudinal slope (m/m); positive = uphill in the direction of travel */
   grade: Float32Array;
-  /** tečna (směr jízdy) */
+  /** tangent (direction of travel) */
   tx: Float32Array;
   tz: Float32Array;
-  /** normála doleva */
+  /** normal pointing left */
   nx: Float32Array;
   nz: Float32Array;
-  /** křivost se znaménkem (1/poloměr), kladná = zatáčka vlevo */
+  /** signed curvature (1/radius), positive = a left-hand corner */
   curv: Float32Array;
   halfWidth: number;
-  /** vzdálenost svodidel od středu */
+  /** distance of the guardrails from the centre */
   wallDist: number;
-  /** 0 = normální silnice se svodidly, 1 = volný terén (mezi tím se to plynule mění) */
+  /** 0 = a normal road with guardrails, 1 = open terrain (it changes smoothly in between) */
   wild: Float32Array;
-  /** poloviční šířka koridoru, ve kterém se dá jezdit (m) */
+  /** half-width of the corridor you can drive in (m) */
   corridor: Float32Array;
-  /** povrch vozovky v daném vzorku */
+  /** roadway surface at a given sample */
   surf: SurfaceId[];
 }
 
-/** jak dlouhý je náběh a doběh volného úseku (m) – ať asfalt nekončí useknutý */
+/** how long the run-in and run-out of an open section is (m) – so the asphalt does not end abruptly */
 export const WILD_RAMP = 34;
 
 const STEP = 2;
@@ -113,9 +113,9 @@ export function buildTrack(def: TrackDef): Track {
   const P = def.points;
   const m = P.length;
   if (def.elevation && def.elevation.length !== m) {
-    throw new Error(`Trať ${def.id}: elevation má ${def.elevation.length} hodnot, ale points ${m}.`);
+    throw new Error(`Track ${def.id}: elevation has ${def.elevation.length} values, but points has ${m}.`);
   }
-  // 1) hustá polyline (půdorys i výška)
+  // 1) a dense polyline (plan and height)
   const fine: [number, number][] = [];
   const fineY: number[] = [];
   const E = def.elevation;
@@ -130,7 +130,7 @@ export function buildTrack(def: TrackDef): Track {
       fineY.push(E ? catmull(e0, e1, e2, e3, t) : 0);
     }
   }
-  // 2) délka a rovnoměrné převzorkování
+  // 2) length and even resampling
   const cum = [0];
   for (let i = 0; i < fine.length; i++) {
     const a = fine[i], b = fine[(i + 1) % fine.length];
@@ -151,7 +151,7 @@ export function buildTrack(def: TrackDef): Track {
     const ya = fineY[j], yb = fineY[(j + 1) % fineY.length];
     y[i] = ya + (yb - ya) * t;
   }
-  // 3) tečny, normály, křivost
+  // 3) tangents, normals, curvature
   const tx = new Float32Array(n), tz = new Float32Array(n), nx = new Float32Array(n), nz = new Float32Array(n);
   const ang = new Float32Array(n);
   for (let i = 0; i < n; i++) {
@@ -160,7 +160,7 @@ export function buildTrack(def: TrackDef): Track {
     const l = Math.hypot(dx, dz) || 1;
     dx /= l; dz /= l;
     tx[i] = dx; tz[i] = dz;
-    nx[i] = dz; nz[i] = -dx; // doleva (při pohledu shora, osa Y nahoru)
+    nx[i] = dz; nz[i] = -dx; // to the left (seen from above, Y axis up)
     ang[i] = Math.atan2(dx, dz);
   }
   const raw = new Float32Array(n);
@@ -177,7 +177,7 @@ export function buildTrack(def: TrackDef): Track {
     for (let k = -3; k <= 3; k++) s += raw[(i + k + n) % n];
     curv[i] = s / 7;
   }
-  // 4) sklon – derivace výšky podle ujeté dráhy, vyhlazená, ať auto na hrbolcích neposkakuje
+  // 4) slope – the derivative of height along the distance travelled, smoothed so the car does not hop on bumps
   const rawGrade = new Float32Array(n);
   for (let i = 0; i < n; i++) rawGrade[i] = (y[(i + 1) % n] - y[(i + n - 1) % n]) / (2 * step);
   const grade = new Float32Array(n);
@@ -188,7 +188,7 @@ export function buildTrack(def: TrackDef): Track {
   }
   const halfWidth = def.width / 2;
   const wallDist = halfWidth + 1.6;
-  // 5) volné úseky: kde končí asfalt, kde mizí svodidla a kam až se smí jezdit
+  // 5) open sections: where the asphalt ends, where the guardrails disappear and how far you may drive
   const wild = new Float32Array(n);
   const corridor = new Float32Array(n);
   const surf: SurfaceId[] = new Array(n).fill('road');
@@ -196,7 +196,7 @@ export function buildTrack(def: TrackDef): Track {
   for (const w of def.wild ?? []) {
     for (let i = 0; i < n; i++) {
       const d = i * step;
-      // jak hluboko je vzorek v zóně (kladné) nebo jak daleko před ní (záporné); trať je kruh
+      // how deep the sample is inside the zone (positive) or how far before it (negative); the track is a loop
       const ring = (a: number, b: number) => {
         const raw = Math.abs(a - b);
         return Math.min(raw, length - raw);
@@ -214,9 +214,9 @@ export function buildTrack(def: TrackDef): Track {
 }
 
 /**
- * Výška vozovky v místě (x, z), když známe nejbližší vzorek `i`.
- * Mezi vzorky se lineárně doplní podle polohy podél tečny – bez toho by auto
- * po dvoumetrových schodech poskakovalo.
+ * Roadway height at a point (x, z), given the nearest sample `i`.
+ * Between samples it is filled in linearly by the position along the tangent – without that the car
+ * would hop along two-metre steps.
  */
 export function heightAt(tr: Track, i: number, px: number, pz: number): number {
   const n = tr.n;
@@ -230,7 +230,7 @@ export function heightAt(tr: Track, i: number, px: number, pz: number): number {
   return tr.y[i] + (tr.y[j] - tr.y[i]) * Math.min(1, -s);
 }
 
-/** Najde nejbližší vzorek v okně kolem "hint" (auta se mezi kroky pohnou jen o kousek). */
+/** Finds the nearest sample in a window around "hint" (cars only move a little between steps). */
 export function locate(tr: Track, px: number, pz: number, hint: number, win = 12): number {
   const n = tr.n;
   let best = hint, bd = Infinity;
@@ -243,7 +243,7 @@ export function locate(tr: Track, px: number, pz: number, hint: number, win = 12
   return best;
 }
 
-/** Nejbližší vzorek z celé trati (pomalé – jen při startu / pro scenérii). */
+/** The nearest sample from the whole track (slow – only at the start / for scenery). */
 export function locateGlobal(tr: Track, px: number, pz: number): number {
   let best = 0, bd = Infinity;
   for (let i = 0; i < tr.n; i++) {
@@ -254,12 +254,12 @@ export function locateGlobal(tr: Track, px: number, pz: number): number {
   return best;
 }
 
-/** Boční odchylka od středu trati (kladná = vlevo). */
+/** Lateral offset from the track centre (positive = to the left). */
 export function lateral(tr: Track, i: number, px: number, pz: number): number {
   return (px - tr.x[i]) * tr.nx[i] + (pz - tr.z[i]) * tr.nz[i];
 }
 
-/** Vzdálenost bodu od osy trati (pro rozmisťování scenérie). */
+/** Distance of a point from the track axis (for scattering scenery). */
 export function distToTrack(tr: Track, px: number, pz: number, stride = 3): number {
   let bd = Infinity;
   for (let i = 0; i < tr.n; i += stride) {

@@ -1,31 +1,31 @@
 /**
- * Seznam tratí. Novou trať přidáš dalším záznamem do pole TRACKS – ve výběru tratě se objeví sama
- * (karta, náhled i obrys se generují z těchhle dat).
+ * The list of tracks. A new track is another entry in the TRACKS array – it shows up in the track picker
+ * on its own (the card, the preview and the outline are all generated from this data).
  *
- *   points     řídicí body [x, z] v metrech; křivka se sama uzavře
- *   elevation  výška bodů v metrech (stejný počet jako points); vynech = rovná trať
- *   theme      prostředí: 'desert' | 'city' | 'forest' | 'airport' | 'island' (vzhled je v render/world.ts)
- *   terrain    kopcovitý terén pod tratí (content/terrains.ts); bez něj je svět placatý
- *   wild       úseky, kde končí asfalt i svodidla a jede se po terénu
- *   hazard     nebezpečí trati (padající sopečné pumy)
- *   lanes      na kolik pruhů se vozovka rozdělí čarami (nepovinné, výchozí 2)
+ *   points     control points [x, z] in metres; the curve closes itself
+ *   elevation  height of the points in metres (the same count as points); leave out = a flat track
+ *   theme      setting: 'desert' | 'city' | 'forest' | 'airport' | 'island' (the look is in render/world.ts)
+ *   terrain    hilly terrain under the track (content/terrains.ts); without it the world is flat
+ *   wild       sections where the asphalt and the guardrails end and you drive on terrain
+ *   hazard     a track hazard (falling volcanic bombs)
+ *   lanes      how many lanes the road is split into by the markings (optional, 2 by default)
  *
- * Zatáčky drž s poloměrem aspoň ~25 m a jednotlivé úseky aspoň ~40 m od sebe.
- * Výškové rozdíly drž do ~10 %, ať auta nejezdí po schodech.
+ * Keep corners at a radius of at least ~25 m and individual sections at least ~40 m apart.
+ * Keep height differences under ~10 % so the cars do not drive up stairs.
  */
 import type { ThemeId, TrackDef } from '../track';
 
 export const THEME_LABEL: Record<ThemeId, string> = {
-  desert: 'Poušť',
-  city: 'Noční město',
-  forest: 'Hory a les',
-  airport: 'Opuštěné letiště',
-  island: 'Sopečný ostrov',
+  desert: 'Desert',
+  city: 'Night city',
+  forest: 'Mountains and forest',
+  airport: 'Abandoned airport',
+  island: 'Volcanic island',
 };
 
 /**
- * Body obrovského oválu: dvě dlouhé rovinky spojené půlkruhy.
- * Start je na začátku horní rovinky, aby se vyjíždělo rovně.
+ * Points of a huge oval: two long straights joined by half-circles.
+ * The start is at the beginning of the top straight so that cars launch in a straight line.
  */
 function oval(straight: number, radius: number, arcPts = 8): [number, number][] {
   const pts: [number, number][] = [];
@@ -38,10 +38,10 @@ function oval(straight: number, radius: number, arcPts = 8): [number, number][] 
       pts.push([cx + Math.cos(a) * radius, Math.sin(a) * radius]);
     }
   };
-  line(-straight / 2, straight / 2, radius);   // horní rovinka
-  arc(straight / 2, Math.PI / 2);              // pravá zatáčka
-  line(straight / 2, -straight / 2, -radius);  // dolní rovinka
-  arc(-straight / 2, -Math.PI / 2);            // levá zatáčka
+  line(-straight / 2, straight / 2, radius);   // top straight
+  arc(straight / 2, Math.PI / 2);              // right-hand corner
+  line(straight / 2, -straight / 2, -radius);  // bottom straight
+  arc(-straight / 2, -Math.PI / 2);            // left-hand corner
   return pts;
 }
 
@@ -49,7 +49,7 @@ export const TRACKS: TrackDef[] = [
   {
     id: 'canyon',
     name: 'SUNSET CANYON',
-    tagline: 'Rychlé táhlé zatáčky mezi skalami při západu slunce.',
+    tagline: 'Fast sweeping corners between the rocks at sunset.',
     theme: 'desert',
     width: 17,
     points: [
@@ -61,7 +61,7 @@ export const TRACKS: TrackDef[] = [
   {
     id: 'neon',
     name: 'NEON CITY',
-    tagline: 'Pravoúhlé ulice nočního města. Brzdi včas.',
+    tagline: 'The right-angled streets of a night city. Brake in time.',
     theme: 'city',
     width: 16,
     points: [
@@ -73,7 +73,7 @@ export const TRACKS: TrackDef[] = [
   {
     id: 'alpine',
     name: 'ALPINE RUSH',
-    tagline: 'Plynulá horská trať lesem pod zasněženými štíty.',
+    tagline: 'A flowing mountain track through the forest below snowy peaks.',
     theme: 'forest',
     width: 16,
     points: [
@@ -83,41 +83,41 @@ export const TRACKS: TrackDef[] = [
   },
   {
     /*
-     * Opuštěné letiště v noci. Nejdřív se jede po vyvýšené cestě k terminálu (10 m),
-     * pak trať vjede do parkovacího domu a stoupá v něm po patrech:
-     *   patro 1 (10 m) dlouhá rovinka na jednu stranu → 180° otočka
-     *   → patro 2 (16 m) dlouhá rovinka zpátky → druhá 180° otočka
-     *   → patro 3 (22 m) dlouhá rovinka k výjezdu → rampa a seskok z budovy dolů
-     *   → runway na jihu → pozvolný výjezd zpátky k terminálu.
-     * Patra jsou od sebe 6 m, takže je v hale vysoký strop a je vidět přes celé podlaží.
-     * Výšky jsou v metrech a musí jich být přesně tolik co bodů.
+     * An abandoned airport at night. First you drive along a raised road to the terminal (10 m),
+     * then the track enters a parking garage and climbs it floor by floor:
+     *   floor 1 (10 m) a long straight one way → a 180° hairpin
+     *   → floor 2 (16 m) a long straight back → a second 180° hairpin
+     *   → floor 3 (22 m) a long straight to the exit → a ramp and a drop out of the building
+     *   → the runway in the south → a gentle climb back to the terminal.
+     * The floors are 6 m apart, so the hall has a high ceiling and you can see across the whole level.
+     * The heights are in metres and there must be exactly as many of them as there are points.
      */
     id: 'airport',
     name: 'GHOST RUNWAY',
-    tagline: 'Noční letiště. Otevřená garáž po patrech, dvě otočky, seskok z rampy a runway.',
+    tagline: 'A night airport. An open garage floor by floor, two hairpins, a drop off a ramp and a runway.',
     theme: 'airport',
     width: 22,
     lanes: 3,
     points: [
-      // příjezd k terminálu a vjezd do garáže (10 m)
+      // the approach to the terminal and the entry into the garage (10 m)
       [-80, 0], [40, 0], [130, -2], [158, -10], [174, -30], [180, -58],
-      // dlouhá rovinka v 1. patře
+      // the long straight on floor 1
       [180, -120], [180, -185],
-      // 1. otočka: patro 1 → patro 2 (10 → 16 m)
+      // hairpin 1: floor 1 → floor 2 (10 → 16 m)
       [185.9, -199.1], [200, -205], [214.1, -199.1], [220, -185],
-      // dlouhá rovinka ve 2. patře zpátky na druhou stranu budovy
+      // the long straight on floor 2 back to the other side of the building
       [220, -140], [220, -100], [220, -81],
-      // 2. otočka: patro 2 → patro 3 (16 → 22 m)
+      // hairpin 2: floor 2 → floor 3 (16 → 22 m)
       [225.9, -66.9], [240, -61], [254.1, -66.9], [260, -81],
-      // dlouhá rovinka ve 3. patře a výjezd z budovy
+      // the long straight on floor 3 and the way out of the building
       [260, -130], [260, -175], [260, -205],
       [268, -225], [282, -236], [300, -240], [318, -236], [332, -225], [344, -208],
-      // rozjezdová rampa, hrana a seskok na zem
+      // the launch ramp, the lip and the drop to the ground
       [344, -184], [344, -135], [344, -90], [344, -45],
-      // jižní apron a dlouhá runway
+      // the southern apron and the long runway
       [346, 20], [350, 120], [352, 220], [348, 310], [330, 375], [280, 408], [190, 418],
       [80, 415], [-40, 412], [-160, 411], [-270, 400],
-      // západní objezd a výjezd zpátky k terminálu
+      // the western loop and the climb back to the terminal
       [-325, 355], [-332, 300], [-332, 250], [-320, 195], [-292, 145], [-250, 95],
       [-200, 55], [-150, 25], [-115, 8],
     ],
@@ -136,23 +136,23 @@ export const TRACKS: TrackDef[] = [
   },
   {
     /**
-     * CINDER BAY – sopečný ostrov, kde většinu zážitku dělá terén, ne vozovka.
+     * CINDER BAY – a volcanic island where most of the experience comes from the terrain, not the road.
      *
-     *   pláž (120–660 m):   žádný asfalt, široký pás písku. Vlevo příboj, vpravo duny.
-     *                       U vody je písek udusaný a rychlejší – kdo si troufne blíž, jede líp.
-     *   vesnice:            úzká ulice na kůlech nad vodou, girlandy světel
-     *   džungle:            stoupání kolem chrámových ruin a vodopádu
-     *   okraj kaldery:      jízda po hraně s lávovým jezerem pod sebou, sem padají sopečné pumy
-     *   lávové pole (1960–2215 m): vychladlá láva bez svodidel, po stranách žhavé kanály,
-     *                       uprostřed val a za ním skok přes rokli
-     *   přístav a jižní pláž: molo s jeřábem, vrak lodi, zpátky na start
+     *   beach (120–660 m):  no asphalt, a wide strip of sand. Surf on the left, dunes on the right.
+     *                       By the water the sand is packed and faster – whoever dares closer goes better.
+     *   village:            a narrow street on stilts above the water, garlands of lights
+     *   jungle:             a climb past temple ruins and a waterfall
+     *   caldera rim:        a run along the edge with the lava lake below, volcanic bombs land here
+     *   lava field (1960–2215 m): cooled lava with no guardrails, glowing channels on both sides,
+     *                       a ridge in the middle and a jump over a gorge behind it
+     *   harbour and the southern beach: a pier with a crane, a shipwreck, back to the start
      *
-     * Výšky nejsou psané ručně – jsou spočítané z terénu (npm run gen:elev), takže silnice
-     * leží na krajině. Když se změní terén, musí se přepočítat i tohle pole.
+     * The heights are not written by hand – they are computed from the terrain (npm run gen:elev), so the road
+     * lies on the landscape. When the terrain changes, this array has to be recomputed too.
      */
     id: 'cinder',
     name: 'CINDER BAY',
-    tagline: 'Pláž bez asfaltu, lávové pole a sopka, která po tobě hází kameny.',
+    tagline: 'A beach with no asphalt, a lava field and a volcano that throws rocks at you.',
     theme: 'island',
     terrain: 'island',
     width: 17,
@@ -218,10 +218,10 @@ export const TRACKS: TrackDef[] = [
     ],
   },
   {
-    // testovací plac – zůstává poslední v nabídce
+    // the test ground – stays last in the menu
     id: 'teststrip',
     name: 'TEST STRIP',
-    tagline: 'Nekonečný asfalt do všech stran, nekonečně pruhů. Na zkoušení aut a přestřelky.',
+    tagline: 'Endless asphalt in every direction, endless lanes. For trying cars out and shootouts.',
     theme: 'desert',
     width: 64,
     lanes: 8,

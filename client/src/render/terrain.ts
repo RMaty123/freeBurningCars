@@ -1,10 +1,10 @@
 /**
- * Síť terénu. Výšky počítá sdílený `TerrainField` (game/terrain.ts) – ten samý, ze kterého
- * jezdí fyzika. Tady se z nich jen poskládají trojúhelníky a obarví vrcholy.
+ * The terrain mesh. The heights are computed by the shared `TerrainField` (game/terrain.ts) – the very one
+ * the physics drives on. Here they are only assembled into triangles and the vertices coloured.
  *
- * Díky společnému zdroji sedí obraz a fyzika na centimetry: auto nikde nelevituje ani
- * se nebrodí v kopci. Stínování je hladké, ostrov má působit jako kopce, ne jako hromada
- * trojúhelníků.
+ * Thanks to the shared source the picture and the physics match to the centimetre: the car never floats or
+ * wades through a hill. The shading is smooth, the island should read as hills, not as a heap
+ * of triangles.
  */
 import * as THREE from 'three';
 import type { TerrainField } from '../game/terrain';
@@ -12,8 +12,8 @@ import type { TerrainField } from '../game/terrain';
 export function buildTerrainMesh(field: TerrainField): THREE.Mesh {
   const def = field.def;
   const seg = field.seg, size = def.size, step = field.step;
-  // PlaneGeometry generuje vrcholy po řádcích; po otočení do vodorovné roviny
-  // odpovídá pořadí přesně mřížce ve field.grid (nejdřív x, pak z).
+  // PlaneGeometry generates vertices row by row; after being rotated into the horizontal plane
+  // the order matches the grid in field.grid exactly (x first, then z).
   const geo = new THREE.PlaneGeometry(size, size, seg, seg).rotateX(-Math.PI / 2);
   const pos = geo.attributes.position as THREE.BufferAttribute;
   const w = seg + 1;

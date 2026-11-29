@@ -1,32 +1,32 @@
 /**
- * Terény tratí – krajina jako čistá matematika (žádné THREE), aby z ní mohla počítat
- * jak simulace, tak vykreslování. Klíč odpovídá `TrackDef.terrain`.
+ * Track terrains – the landscape as pure maths (no THREE), so that both the simulation
+ * and the renderer can compute from it. The key matches `TrackDef.terrain`.
  *
- * Každý terén říká čtyři věci:
+ * Every terrain says four things:
  *   natural()   jak vysoko je krajina, kdyby tudy nevedla cesta
- *   surface()   co je kde za povrch (písek, láva, voda…) – z toho plyne fyzika
- *   color()     barva sítě po vrcholech
- *   obstacles() pevné překážky, do kterých se dá narazit (generují se deterministicky,
- *               takže fyzika i modely vidí úplně stejné kameny)
+ *   surface()   what surface is where (sand, lava, water…) – the physics follows from it
+ *   color()     the mesh colour per vertex
+ *   obstacles() solid obstacles you can crash into (generated deterministically,
+ *               so the physics and the models see exactly the same rocks)
  */
 import type { Obstacle, SurfaceId, TerrainDef } from '../terrain';
 import { OBSTACLES } from '../terrain';
 import type { Track } from '../track';
 
-// ---------------------------------------------------------------- sopečný ostrov
-/** střed ostrova */
+// ---------------------------------------------------------------- the volcanic island
+/** centre of the island */
 export const ICX = 60, ICZ = 0;
-/** střed sopky */
+/** centre of the volcano */
 export const VCX = 525, VCZ = -20;
-/** dno kaldery a hladina lávového jezera */
+/** the caldera floor and the surface of the lava lake */
 export const CRATER = 56, LAVA = 58.6;
-/** hladina moře */
+/** sea level */
 export const SEA = 0;
-/** čára příboje na západní pláži (osa trati je na x = -378) */
+/** the surf line on the western beach (the track axis is at x = -378) */
 export const WEST = -409;
-/** žhavá rokle napříč sjezdem, kterou trať přeletí (dno je plné lávy) */
+/** the glowing gorge across the descent that the track flies over (its floor is full of lava) */
 export const CHANNEL = { z: 307, half: 12, x0: 282, x1: 502 };
-/** hrany rokle (z) a výška jejího plochého dna */
+/** the edges of the gorge (z) and the height of its flat floor */
 const GORGE = { a: 296, b: 334, near: 1, far: 16, floor: 22 };
 
 const smoothstep = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
@@ -34,7 +34,7 @@ const hash = (x: number, z: number) => {
   const v = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453;
   return v - Math.floor(v);
 };
-/** hladký šum 0…1 s danou velikostí buňky */
+/** smooth noise 0…1 with a given cell size */
 export function noise(x: number, z: number, cell: number): number {
   const gx = Math.floor(x / cell), gz = Math.floor(z / cell);
   const fx = x / cell - gx, fz = z / cell - gz;
@@ -46,9 +46,9 @@ const hill = (x: number, z: number, px: number, pz: number, r: number, hgt: numb
   hgt * smoothstep((r - Math.hypot(x - px, z - pz)) / r);
 
 /**
- * Obrys ostrova: zaoblený obdélník kolem celé trati, aby nikde nevedla cesta po vodě.
- * Vrací vzdálenost od pobřeží – kladná na pevnině, záporná v moři (m).
- * Na východ se ostrov natahuje, aby se tam vešla sopka.
+ * Outline of the island: a rounded rectangle around the whole track, so that no road runs over water.
+ * Returns the distance from the shore – positive on land, negative at sea (m).
+ * To the east the island stretches out to make room for the volcano.
  */
 export function inland(x: number, z: number): number {
   const W = -520, E = 800, N = -610, S = 540, R = 210;
@@ -56,42 +56,42 @@ export function inland(x: number, z: number): number {
   const hx = (E - W) / 2 - R, hz = (S - N) / 2 - R;
   const qx = Math.abs(x - cx) - hx, qz = Math.abs(z - cz) - hz;
   const d = Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0) - R;
-  return -d + 46 * noise(x, z, 430) - 23;         // pobřeží se vlní, ať to není obdélník
+  return -d + 46 * noise(x, z, 430) - 23;         // the coast undulates so it is not a rectangle
 }
 
 /**
- * Profil západní pláže: z moře se vynoří rovný pruh písku a za ním se zvednou duny.
- * Tohle je ta část trati, kde není žádný asfalt – šířka pláže proto musí sedět na metry.
- * Osa trati je na x = -378: do příboje je to 26 m vlevo, k dunám 44 m vpravo.
+ * Profile of the western beach: a flat strip of sand emerges from the sea and the dunes rise behind it.
+ * This is the part of the track with no asphalt – so the width of the beach has to be right to the metre.
+ * The track axis is at x = -378: it is 26 m left to the surf, 44 m right to the dunes.
  */
 function beachShelf(x: number, z: number): number {
   return -5 + 6.6 * smoothstep((x + 430) / 40) + 9 * smoothstep((x + 334) / 54) + 1.1 * noise(x, z, 23);
 }
 
 /**
- * Lávový proud: od kráteru stéká po východním boku dolů k moři. Díky němu sedí sjezd
- * po vychladlé lávě na skutečném svahu, a ne na náspu.
+ * The lava flow: it runs down the eastern flank from the crater to the sea. Thanks to it the descent
+ * over cooled lava sits on a real slope and not on an embankment.
  *
- * Profil je schválně zadaný jako řada bodů, ne součet funkcí – u sjezdu, po kterém se
- * jede 180 km/h, musí být vidět na metry, kde je terasa, kde prudká pasáž a kde hrana
- * nad roklí. Žádný úsek nesmí být strmější než 23 %, jinak auto na mřížce terénu
- * nabere rychlost, kterou už neuřídí, a místo skoku se zapíchne do stěny.
+ * The profile is deliberately given as a list of points, not as a sum of functions – on a descent taken
+ * at 180 km/h you have to see to the metre where a terrace is, where a steep pitch is and where the lip
+ * above the gorge is. No section may be steeper than 23 %, otherwise on the terrain grid the car
+ * builds up a speed it can no longer control and instead of a jump it buries itself in a wall.
  */
 /**
- * Jak silně je dané místo lávovým proudem (0 = jungle, 1 = černá vychladlá láva).
- * Stejnou maskou se řídí výška, barva i rozhazování prasklin – aby pole mělo jasný tvar.
+ * How strongly a spot belongs to the lava flow (0 = jungle, 1 = black cooled lava).
+ * The same mask drives the height, the colour and the scattering of the cracks – so the field has a clear shape.
  */
 export function lavaField(x: number, z: number): number {
   return smoothstep((150 - Math.abs(x - 392)) / 80)
     * smoothstep((z - 120) / 70) * smoothstep((520 - z) / 70);
 }
 
-/** Osa proudu: [z, výška]. Mezi body se jede po přímce, zlomy se pak zaoblí. */
+/** The axis of the flow: [z, height]. Between points it runs straight, the kinks are rounded afterwards. */
 const FLOW: [number, number][] = [
   [100, 76], [130, 72], [175, 64.5], [215, 57.5], [238, 55.5], [262, 50],
-  // rozjezd ke skoku: dvě mírné terasy, ať auto letí dopředu a ne nosem dolů
+  // the run-up to the jump: two gentle terraces, so the car flies forward and not nose-down
   [286, 48.3], [296, 47.8],
-  // přes rokli vede myšlená spojnice hran – po ní leží i vodicí linka trati
+  // an imaginary line joins the two lips across the gorge – the track guide line lies on it too
   [334, 40], [375, 33], [405, 27], [440, 22], [520, 15],
 ];
 
@@ -107,15 +107,15 @@ function flowLine(z: number): number {
   return FLOW[FLOW.length - 1][1];
 }
 
-/** Zlomy mezi terasami se zaoblí – na hraně zlomu by auto vyskakovalo do vzduchu. */
+/** The kinks between terraces are rounded – on a sharp kink the car would hop into the air. */
 function flowBase(z: number): number {
   return (flowLine(z - 7) + 2 * flowLine(z) + flowLine(z + 7)) / 4;
 }
 
 /**
- * Jak hluboko se v daném z zařezává rokle (0 = mimo, 1 = ploché dno).
- * Blízká stěna je svislá – to je ta hrana, ze které se letí. Odvrácená stoupá
- * mírněji, aby dopad na druhé straně nebyl do zdi.
+ * How deep the gorge cuts in at a given z (0 = outside, 1 = the flat floor).
+ * The near wall is vertical – that is the lip you fly off. The far one rises
+ * more gently, so the landing on the other side is not into a wall.
  */
 function gorgeCut(z: number): number {
   if (z <= GORGE.a || z >= GORGE.b) return 0;
@@ -123,12 +123,12 @@ function gorgeCut(z: number): number {
 }
 
 /**
- * Výška lávového proudu. `smooth` vrátí profil bez rokle – podle něj se pokládá vodicí
- * linka trati, takže silnice rokli přemostí a nesnaží se do ní slézt.
+ * Height of the lava flow. `smooth` returns the profile without the gorge – the track guide line is laid
+ * along it, so the road bridges the gorge instead of trying to climb down into it.
  */
 function lavaFlow(x: number, z: number, smooth = false): number {
   const base = flowBase(z);
-  // šum se u skoku vypne, ať je hrana i dopadová plocha čistá
+  // the noise is switched off around the jump, so the lip and the landing area are clean
   const rough = smoothstep((Math.abs(z - 315) - 24) / 28);
   const h = base + 1.4 * rough * (noise(x, z, 38) - 0.5) * 2;
   if (smooth) return h;
@@ -138,66 +138,66 @@ function lavaFlow(x: number, z: number, smooth = false): number {
 
 export function islandHeight(x: number, z: number, smooth = false): number {
   const s = inland(x, z);
-  // u břehu se dno zvedne k nule přesně tam, kde inland() říká pobřeží
+  // near the shore the floor rises to zero exactly where inland() says the coast is
   const base = s >= 0 ? 2.6 * smoothstep(s / 34) : -26 * smoothstep(-s / 150);
   const land = smoothstep(s / 45);
-  // sopka: kužel s kalderou nahoře (okraj je přesně tam, kudy vede trať)
-  // sopka: od vrcholu se k západu táhne dlouhá zástěra, na jihozápad kratší (tam je nížina s přístavem)
+  // the volcano: a cone with a caldera on top (the rim is exactly where the track runs)
+  // the volcano: a long apron stretches west from the summit, a shorter one southwest (where the harbour lowland is)
   const rv = Math.hypot(x - VCX, z - VCZ);
   const av = Math.atan2(z - VCZ, x - VCX);
   const reach = 800 + 170 * Math.cos(av + 0.9);
   let cone = 84 * smoothstep((reach - rv) / (reach - 150));
-  cone -= 30 * smoothstep((182 - rv) / 56);        // strmá vnitřní stěna kaldery
+  cone -= 30 * smoothstep((182 - rv) / 56);        // the steep inner wall of the caldera
   const hills =
     hill(x, z, -60, -330, 270, 32) + hill(x, z, 150, -110, 300, 26) +
     hill(x, z, -190, 150, 250, 30) + hill(x, z, -60, 330, 190, 20) +
     hill(x, z, 60, -470, 180, 14);
-  // přístavní zátoka: do pevniny u mola se zakousne voda, aby u něj mohly kotvit lodě
+  // the harbour bay: water bites into the land by the pier so that ships can moor there
   const bay = -30 * smoothstep((130 - Math.hypot(x - 110, z - 545)) / 110);
   const valley = -20 * smoothstep((110 - Math.abs((x - 20) * 0.82 + (z + 40) * 0.57)) / 110)
     * smoothstep((330 - Math.hypot(x - 20, z + 40)) / 280);
-  // na sopce se šum skoro vypne – jinak by kolem kráteru vyrostl val a dolů by vidět nebylo
+  // on the volcano the noise is almost switched off – otherwise a ridge would grow around the crater and block the view down
   const rough = 0.18 + 0.82 * smoothstep((rv - 240) / 160);
   const bumps = rough * (7 * noise(x, z, 130) + 3.4 * noise(x + 400, z - 200, 48) + 1.2 * noise(x, z, 17));
   let h = base + land * (cone + hills + valley + bumps) + bay;
-  // dno kaldery je ploché, ať se v něm šum nepere s hladinou lávy
+  // the caldera floor is flat, so the noise does not fight the lava surface there
   if (rv < 178) {
     const k = smoothstep((178 - rv) / 26);
     h = h * (1 - k) + (CRATER + 1.2 * noise(x, z, 24)) * k;
   }
-  if (s > 70 && bay > -1) h = Math.max(h, 3.5);    // vnitrozemí nesmí spadnout pod hladinu
-  // západní pláž: rovný pruh písku mezi příbojem a dunami
+  if (s > 70 && bay > -1) h = Math.max(h, 3.5);    // the interior must not drop below the surface
+  // the western beach: a flat strip of sand between the surf and the dunes
   const bk = smoothstep((430 - Math.abs(z)) / 70) * smoothstep((-250 - x) / 90);
   if (bk > 0) h = h * (1 - bk) + beachShelf(x, z) * bk;
-  // východní bok: lávový proud od kráteru k moři
+  // the eastern flank: the lava flow from the crater to the sea
   const fk = lavaField(x, z);
   if (fk > 0) h = h * (1 - fk) + lavaFlow(x, z, smooth) * fk;
   return h;
 }
 
-/** Jak hluboko je bod v žhavém kanálu pod skokem (0 = mimo, 1 = uprostřed). */
+/** How deep a point is in the glowing channel under the jump (0 = outside, 1 = in the middle). */
 export function inChannel(x: number, z: number): number {
   const c = CHANNEL;
   if (x < c.x0 || x > c.x1) return 0;
-  // rokle existuje jen tam, kde je lávové pole – po stranách se vytrácí i s ním
+  // the gorge only exists where the lava field is – it fades out at the sides along with it
   if (lavaField(x, z) < 0.5) return 0;
   return Math.max(0, 1 - Math.abs(z - c.z) / c.half);
 }
 
-/** Hladina lávy v rokli (dno + pár metrů). */
+/** The lava surface in the gorge (the floor + a couple of metres). */
 export function channelLava(_x: number): number {
   return GORGE.floor + 2.2;
 }
 
 function islandSurface(x: number, z: number, y: number): SurfaceId {
-  if (y < SEA - 1.1) return 'water';        // hluboká voda – tam se auto utopí
+  if (y < SEA - 1.1) return 'water';        // deep water – the car drowns there
   const rv = Math.hypot(x - VCX, z - VCZ);
-  if (rv < 104 && y < LAVA + 6) return 'lava';          // jezero v kaldeře
-  // kanál pod skokem – ale jen u dna, na stěnách rokle se dá ještě jezdit
+  if (rv < 104 && y < LAVA + 6) return 'lava';          // the lake in the caldera
+  // the channel under the jump – but only near the floor, the gorge walls can still be driven on
   if (inChannel(x, z) > 0 && y < channelLava(x) + 5) return 'lava';
-  if (y < 0.9) return 'wet';                            // příboj a mokrý písek
-  if (rv < 400 && y > 12) return 'rock';                // vychladlá láva na sopce
-  // lávové pole je černý basalt i pod koly – a sahá dál než sám kužel sopky
+  if (y < 0.9) return 'wet';                            // the surf and wet sand
+  if (rv < 400 && y > 12) return 'rock';                // cooled lava on the volcano
+  // the lava field is black basalt underfoot too – and it reaches further than the cone of the volcano itself
   if (y > 4.2 && lavaField(x, z) > 0.35) return 'rock';
   if (y < 4.2) return 'sand';
   return 'grass';
@@ -218,7 +218,7 @@ function islandColor(x: number, y: number, z: number, slope: number, out: RGB) {
   const rv = Math.hypot(x - VCX, z - VCZ);
   if (y < -1.2) { set(out, SEABED); mix(out, SAND, smoothstep((y + 14) / 13)); }
   else if (y < 3.8) {
-    // pás mokrého písku u vody je znát i pohledem – právě tam se jede nejrychleji
+    // the strip of wet sand by the water is visible too – that is exactly where you go fastest
     set(out, SAND); mix(out, WETSAND, 1 - smoothstep((y - 0.1) / 1.7));
     mix(out, JUNGLE, smoothstep((y - 2.2) / 2.4) * 0.5);
   } else if (rv < 400) {
@@ -227,7 +227,7 @@ function islandColor(x: number, y: number, z: number, slope: number, out: RGB) {
     if (rv > 330) mix(out, JUNGLE, smoothstep((rv - 330) / 70) * 0.6);
   } else if (slope > 0.5) { set(out, ROCKC); mix(out, BASALT, n * 0.5); }
   else { set(out, JUNGLE); mix(out, JUNGLE_HI, n); }
-  // lávový proud po východním boku je černý až dolů k moři
+  // the lava flow down the eastern flank is black all the way to the sea
   const fk = lavaField(x, z);
   if (fk > 0 && y > 1.5) mix(out, BASALT, fk * 0.97);
   const k = 0.88 + n * 0.24;
@@ -235,8 +235,8 @@ function islandColor(x: number, y: number, z: number, slope: number, out: RGB) {
 }
 
 /**
- * Pevné překážky. Rozhazují se jen kolem volných úseků – jinam auto nedojede a kámen
- * uprostřed džungle by stejně nikdo netrefil. Fyzika i modely čtou tenhle jeden seznam.
+ * Solid obstacles. They are scattered only around the open sections – the car never reaches anywhere else and a rock
+ * in the middle of the jungle would never be hit anyway. The physics and the models read this one list.
  */
 function islandObstacles(tr: Track, rnd: () => number, hAt: (x: number, z: number) => number): Obstacle[] {
   const out: Obstacle[] = [];
@@ -244,25 +244,25 @@ function islandObstacles(tr: Track, rnd: () => number, hAt: (x: number, z: numbe
     out.push({ x, z, kind, r: OBSTACLES[kind].r * scale, rot: rnd() * Math.PI * 2, scale, y: hAt(x, z) });
   };
   for (let i = 0; i < tr.n; i++) {
-    // jen v plně otevřené části – v náběhu je koridor ještě úzký a kámen by stál v cestě
+    // only in the fully open part – in the run-in the corridor is still narrow and a rock would stand in the way
     if (tr.wild[i] < 0.8) continue;
     if (i % 3) continue;
     const half = tr.corridor[i];
-    /** vnitřní polovina koridoru zůstává čistá, ať se dá projet i naslepo */
+    /** the inner half of the corridor stays clear, so it can be driven blind */
     const clear = Math.max(8, half * 0.5);
     for (let k = 0; k < 3; k++) {
       if (rnd() > 0.34) continue;
       const lat = (rnd() * 2 - 1) * half;
       if (Math.abs(lat) < clear) continue;
       const x = tr.x[i] + tr.nx[i] * lat, z = tr.z[i] + tr.nz[i] * lat;
-      // rozjezd ke skoku, hrana a dopadová plocha zůstanou čisté – balvan na hraně
-      // rokle je jen zlomyslnost, ne výzva
+      // the run-up to the jump, the lip and the landing area stay clear – a boulder on the lip
+      // of the gorge is just spite, not a challenge
       if (z > 276 && z < 348 && x > CHANNEL.x0 && x < CHANNEL.x1) continue;
       const y = hAt(x, z);
-      if (y < 0.6) continue;                                 // v moři ne
+      if (y < 0.6) continue;                                 // not at sea
       const s = islandSurface(x, z, y);
       if (s === 'lava' || s === 'water') continue;
-      // na lávovém poli jsou jen kameny, na pláži k nim přibydou sudy a keře
+      // on the lava field there are only rocks, on the beach barrels and bushes join them
       if (s === 'rock') add(x, z, 'rock', 0.6 + rnd() * 0.7);
       else if (y > 3.6) add(x, z, rnd() < 0.5 ? 'bush' : 'rock', 0.7 + rnd() * 0.7);
       else add(x, z, rnd() < 0.5 ? 'rock' : rnd() < 0.55 ? 'barrel' : rnd() < 0.5 ? 'bush' : 'crate', 0.6 + rnd() * 0.7);

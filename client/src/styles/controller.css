@@ -1,4 +1,4 @@
-/* Free Burning Cars – ovladač na telefonu */
+/* Free Burning Cars – the phone controller */
 :root {
   --pc: #ff2d2d;
   --fire1: #ff3d00;
@@ -20,7 +20,7 @@ body { position: fixed; inset: 0; }
   padding: max(14px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
 .screen.active { display: flex; }
 h1, h2 { font-family: var(--display); font-style: italic; font-weight: 400; letter-spacing: 0.02em; text-align: center; line-height: 1;
-  /* odsazení nechává kurzívě místo za posledním písmenem – gradient se ořezává na rámeček prvku */
+  /* the padding leaves the italics room past the last letter – the gradient is clipped to the element's box */
   padding: 0 0.16em;
   background: linear-gradient(180deg, #fff3c4, var(--fire2) 40%, var(--fire1) 85%); -webkit-background-clip: text; background-clip: text; color: transparent; }
 h1 { font-size: min(11vw, 13vh); }
@@ -49,7 +49,7 @@ button { font-family: var(--display); border: 0; color: #fff; cursor: pointer; t
 .val { text-align: center; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 8px 12px; }
 .val small { display: block; font-size: 11px; letter-spacing: 0.24em; color: var(--dim); }
 .val b { font-family: var(--display); font-weight: 400; font-style: italic; font-size: 32px; letter-spacing: 0.04em; line-height: 1.1; }
-/* řádek s přepínačem (typ zatáčení) a povolení náklonu */
+/* the row with the switch (steering type) and the tilt permission */
 .rowbtn { width: 100%; font-size: 17px; letter-spacing: 0.1em; padding: 12px 16px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); color: #e9e8ef; }
 .rowbtn b { font-family: var(--display); font-style: italic; font-weight: 400; font-size: 24px; color: var(--fire2); margin-left: 6px; }
 .rowbtn:active { background: #2b2f3d; }
@@ -59,10 +59,10 @@ button { font-family: var(--display); border: 0; color: #fff; cursor: pointer; t
 #tilt-note.ok { color: #6fe08a; }
 #tilt-note.bad { color: #ff8a6a; }
 
-/* ---------- řízení */
+/* ---------- controls */
 #s-pad { padding: 0; gap: 0; justify-content: stretch; align-items: stretch; touch-action: none; }
 .topbar { display: flex; align-items: center; gap: 4vw; height: 13vh; min-height: 34px; padding: 0 max(3vw, env(safe-area-inset-left)); background: linear-gradient(180deg, color-mix(in srgb, var(--pc) 38%, #0b0c11), #0b0c11); border-bottom: 3px solid var(--pc); font-family: var(--display); font-style: italic; }
-body.free .tb-pos { display: none; } /* volná jízda: žádné pořadí */
+body.free .tb-pos { display: none; } /* free drive: no position */
 .tb-pos b { font-weight: 400; font-size: 10vh; color: var(--fire2); }
 .tb-pos small { font-size: 5vh; opacity: 0.8; }
 .tb-lap { font-size: 5vh; letter-spacing: 0.06em; }
@@ -82,7 +82,7 @@ body.free .tb-pos { display: none; } /* volná jízda: žádné pořadí */
   padding: 4vh max(3vw, env(safe-area-inset-right)) max(4vh, env(safe-area-inset-bottom)) max(3vw, env(safe-area-inset-left));
   background: radial-gradient(90% 120% at 50% 55%, #6e6e6e 0%, #3a3a3a 45%, #151515 100%);
 }
-/* tlačítko: kovový rámeček + barevný vnitřní okraj */
+/* button: a metal frame + a coloured inner edge */
 .btn {
   position: relative; display: flex; align-items: center; justify-content: center; text-align: center;
   font-family: var(--body); font-weight: 900; color: #fff; line-height: 1.1;
@@ -98,7 +98,7 @@ body.free .tb-pos { display: none; } /* volná jízda: žádné pořadí */
 .btn.on { filter: brightness(1.5); transform: scale(0.97); }
 .btn.on > span { background: var(--c); }
 .fire1 { --c: #62a022; }
-/* nabíjení laseru: proužek roste zespodu tlačítka FIRE 1 */
+/* laser charging: a bar grows from the bottom of the FIRE 1 button */
 .fire1 .chg {
   position: absolute; left: 0; right: 0; bottom: 0; height: 1.6vh; background: #6ff0ff; box-shadow: 0 0 2vh #6ff0ff;
   transform: scaleX(0); transform-origin: left center; transition: transform 0.08s linear; pointer-events: none; opacity: 0;
@@ -110,10 +110,10 @@ body.free .tb-pos { display: none; } /* volná jízda: žádné pořadí */
 .brake { --c: #a40000; }
 .brake b { font-size: 10vh; }
 .fire2.empty { filter: grayscale(1) brightness(0.55); }
-/* potvrzení výběru, dokud chybí druhá zbraň */
+/* confirming the choice while the second weapon is missing */
 .cs-btn.off, #cs-confirm.off { opacity: 0.4; filter: grayscale(0.8); }
-/* ---------- FIRE 2 se dvěma zbraněmi: tlačítko se rozpůlí na levou a pravou část
-   Obě půlky se mačkají zvlášť, uprostřed je dělicí čára a každá si svítí sama. */
+/* ---------- FIRE 2 with two weapons: the button splits into a left and a right part
+   Both halves are pressed separately, there is a divider in the middle and each lights up on its own. */
 .fire2 .half { display: none; }
 .fire2.split > span:not(.half) { display: none; }
 .fire2.split .half {
@@ -125,9 +125,9 @@ body.free .tb-pos { display: none; } /* volná jízda: žádné pořadí */
 .fire2.split .half b { font-size: 4.4vh; }
 .fire2.split .half small { font-size: 2.3vh; }
 .fire2.split .half.empty { opacity: 0.4; }
-/* stisk se ukazuje jen na té půlce, kterou hráč drží (celé tlačítko se už nerozsvěcí) */
+/* a press only shows on the half the player is holding (the whole button no longer lights up) */
 .fire2.split .half.on { background: var(--c); filter: brightness(1.2); }
-/* šipky vlevo / vpravo */
+/* left / right arrows */
 .arrow-l, .arrow-r { background: none; box-shadow: none; padding: 0; filter: drop-shadow(0 1.4vh 1.6vh rgba(0, 0, 0, 0.6)); }
 .arrow-l::before, .arrow-r::before {
   content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, #8a8a8a 0%, #555 30%, #3a3a3a 100%);
@@ -138,7 +138,7 @@ body.free .tb-pos { display: none; } /* volná jízda: žádné pořadí */
 .arrow-l b { margin-left: 34%; }
 .arrow-r b { margin-right: 34%; }
 .arrow-l.on, .arrow-r.on { filter: drop-shadow(0 0 2.5vh var(--pc)) brightness(1.5); }
-/* ---------- pad při zatáčení náklonem: FIRE 1 | FIRE 2 nahoře, DRIFT | BRAKE dole */
+/* ---------- the pad when steering by tilt: FIRE 1 | FIRE 2 on top, DRIFT | BRAKE below */
 .pad.tilt { grid-template-columns: 1fr 0.46fr 1fr; grid-template-rows: 0.82fr 1fr; }
 .pad.tilt .arrow-l, .pad.tilt .arrow-r { display: none; }
 .pad.tilt .fire1 { grid-area: 1 / 1; }
@@ -152,7 +152,7 @@ body.free .tb-pos { display: none; } /* volná jízda: žádné pořadí */
   gap: 1.2vh; padding-top: 0.5vh; text-align: center; min-width: 0;
 }
 .tiltbar b { font-family: var(--display); font-style: italic; font-weight: 400; font-size: 5.2vh; color: #fff; letter-spacing: 0.04em; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* vodováha: bublina ukazuje, jak je telefon natočený */
+/* the spirit level: the bubble shows how the phone is tilted */
 .gauge { position: relative; width: 92%; height: 3.4vh; border-radius: 3vh; background: #15161b; box-shadow: inset 0 0 0 1px #3a3d47, inset 0 0.6vh 1vh rgba(0, 0, 0, 0.6); overflow: hidden; }
 .gauge::before { content: ''; position: absolute; left: 50%; top: 12%; bottom: 12%; width: 2px; margin-left: -1px; background: #585c68; }
 .gauge i { position: absolute; left: 50%; top: 8%; bottom: 8%; width: 18%; margin-left: -9%; border-radius: 3vh; background: linear-gradient(180deg, var(--fire2), var(--fire1)); box-shadow: 0 0 1.6vh rgba(255, 140, 0, 0.6); transition: transform 0.05s linear; }
@@ -160,14 +160,14 @@ body.free .tb-pos { display: none; } /* volná jízda: žádné pořadí */
 .tilt-ui:active { transform: translateY(0.4vh); box-shadow: none; }
 small.tilt-ui { background: none; box-shadow: none; color: #ff8a6a; font-weight: 700; letter-spacing: 0.02em; line-height: 1.2; padding: 0; }
 small.tilt-ui:empty { display: none; }
-/* vypínač motoru – plave uprostřed padu, do zatáčení ani brzdy nemluví */
+/* the engine switch – floats in the middle of the pad, has no say in steering or braking */
 .padbtn {
   position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 3;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.2vh;
   width: 12.5vh; height: 12.5vh; border-radius: 50%; background: linear-gradient(180deg, #4b4f5e, #23252e);
   box-shadow: 0 0 0 1.1vh #15161a, 0 1.2vh 2vh rgba(0, 0, 0, 0.7); color: #fff;
 }
-/* v náklonovém rozložení je prostředek nahoře obsazený ukazatelem, tak se vypínač posune níž */
+/* in the tilt layout the middle of the top is taken by the gauge, so the switch moves lower */
 .pad.tilt .padbtn { top: 74%; }
 .padbtn small { font-size: 2vh; letter-spacing: 0.16em; opacity: 0.7; font-family: var(--body); font-weight: 800; }
 .padbtn b { font-size: 3.4vh; font-weight: 900; font-family: var(--body); letter-spacing: 0.04em; color: #ff8a6a; }
@@ -178,7 +178,7 @@ small.tilt-ui:empty { display: none; }
 .overlay.show { display: flex; }
 .overlay.fin { color: var(--fire2); }
 
-/* ---------- menu ovladač (LEFT / SELECT / RIGHT) */
+/* ---------- the controller menu (LEFT / SELECT / RIGHT) */
 #s-menu {
   padding: 0; gap: 0; justify-content: stretch; align-items: stretch; touch-action: manipulation;
   background: radial-gradient(90% 120% at 50% 60%, #6e6e6e 0%, #3a3a3a 45%, #151515 100%);
@@ -196,7 +196,7 @@ small.tilt-ui:empty { display: none; }
   font-family: var(--body); overflow: hidden; padding: 0 2vw;
 }
 .mn-panel small { font-size: 3.6vh; letter-spacing: 0.3em; color: #b9b9b9; font-weight: 700; }
-/* název se musí vejít celý – u dlouhých tratí se písmo samo zmenší (min() podle šířky panelu) */
+/* the name has to fit whole – for long tracks the type shrinks itself (min() by panel width) */
 .mn-panel b {
   font-family: var(--display); font-style: italic; font-weight: 400; font-size: min(13vh, 9.5vw); line-height: 1.05; color: #fff;
   text-shadow: 0 0.6vh 1vh rgba(0, 0, 0, 0.8); white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis;
@@ -210,12 +210,12 @@ small.tilt-ui:empty { display: none; }
 .sel b { font-size: 10vh; }
 #s-menu .btn:active { filter: brightness(1.5); transform: scale(0.97); }
 #s-menu .arrow-l:active, #s-menu .arrow-r:active { filter: drop-shadow(0 0 2.5vh var(--pc)) brightness(1.5); }
-/* kdo nevybírá, vidí tlačítka ztlumená */
+/* whoever is not picking sees the buttons dimmed */
 #s-menu.locked .mn-row, #s-menu.locked .mn-back { opacity: 0.28; pointer-events: none; }
 
-/* ---------- výběr auta */
+/* ---------- the car picker */
 #s-cars { padding: 0; gap: 0; justify-content: stretch; align-items: stretch; background: #1e1e1e; --wide: 'Arial Black', 'Segoe UI Black', Arial, sans-serif; }
-/* horní lišta: zpět | jméno hráče | vybrané auto + potvrzení */
+/* the top bar: back | player name | chosen car + confirmation */
 .cs-top {
   flex: none; display: grid; grid-template-columns: auto 1fr 1fr; gap: 1.6vw; align-items: stretch; height: max(52px, 19vh);
   padding: 2.2vh calc(max(2vw, env(safe-area-inset-right)) + max(44px, 10vh) + 2vw) 2.2vh max(2.5vw, env(safe-area-inset-left)); background: #1e1e1e;
@@ -232,7 +232,7 @@ small.tilt-ui:empty { display: none; }
 .cs-who em { font-style: normal; font-weight: 900; font-size: max(9px, 3.4vh); letter-spacing: 0.08em; color: #ffc21a; white-space: nowrap; }
 .cs-pick { justify-content: flex-end; gap: 2vw; }
 .cs-pick span { font-size: max(13px, 5.2vh); color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-/* dvě zbraně FIRE 2 se do lišty vejdou jen menším písmem */
+/* two FIRE 2 weapons only fit in the bar in smaller type */
 .cs-pick span.two { font-size: max(11px, 3.6vh); }
 .cs-pick button {
   flex: none; font-family: var(--wide); font-weight: 900; font-size: max(14px, 5.6vh); padding: 1.4vh 2.4vw; color: #052109;
@@ -243,7 +243,7 @@ small.tilt-ui:empty { display: none; }
 #cs-change { color: #fff; background: linear-gradient(180deg, #6a6a6a, #2e2e2e); border-color: #151515; box-shadow: none; animation: none; }
 #s-cars.locked .cs-pick span { color: #2fe84e; text-shadow: 0 0 1.6vh rgba(40, 255, 80, 0.5); }
 @keyframes csPulse { 50% { box-shadow: 0 0 4vh rgba(60, 255, 90, 0.85); } }
-/* mřížka aut / zbraní: čtyři sloupce dlaždic s kovovým rámečkem */
+/* the grid of cars / weapons: four columns of tiles with a metal frame */
 .cs-grid {
   flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; overscroll-behavior: contain;
   display: grid; grid-template-columns: repeat(4, 1fr); gap: 2.6vh 3.2vw; align-content: start;
@@ -255,11 +255,11 @@ small.tilt-ui:empty { display: none; }
   border: 0.9vh solid #7d7a76; outline: 0.5vh solid #0b0b0b; opacity: 0.82; transition: transform 0.12s, opacity 0.12s;
 }
 .cs-grid[hidden] { display: none; }
-/* málo položek (zbraně) – ať nejsou dlaždice zbytečně malé */
+/* few entries (weapons) – so the tiles are not needlessly small */
 .cs-grid.few { grid-template-columns: repeat(3, 1fr); }
 .tile img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
 .tile span { position: absolute; right: 1vh; bottom: 0.4vh; font-weight: 900; font-size: max(9px, 3.4vh); color: #fff; text-shadow: 0 0.3vh 0.5vh #000, 0 0 1vh #000; pointer-events: none; }
-/* vybrané auto: světlý rámeček jako "odemčená" dlaždice + záře v barvě hráče */
+/* the chosen car: a light frame like an "unlocked" tile + a glow in the player's colour */
 .tile.on { border-color: #f1efec; opacity: 1; transform: scale(1.04); box-shadow: 0 0 3.5vh var(--pc); z-index: 1; }
 #s-cars.locked .tile:not(.on) { opacity: 0.28; filter: grayscale(1); }
 #s-cars.locked .tile.on { border-color: #4dff6a; box-shadow: 0 0 3.5vh rgba(60, 255, 90, 0.7); }
@@ -267,7 +267,7 @@ small.tilt-ui:empty { display: none; }
   content: '✔'; position: absolute; left: 1vh; top: 0.4vh; font-size: max(16px, 8vh); line-height: 1; color: #4dff6a; text-shadow: 0 0.3vh 0.6vh #000;
 }
 
-/* ---------- hlášky */
+/* ---------- messages */
 #rotate { position: fixed; inset: 0; z-index: 50; background: var(--bg); display: none; flex-direction: column; align-items: center; justify-content: center; gap: 12px; font-size: 20px; font-weight: 800; text-align: center; }
 #rotate div { font-size: 80px; color: var(--fire2); animation: rot 1.6s ease-in-out infinite; }
 @keyframes rot { 50% { transform: rotate(90deg); } }
@@ -307,7 +307,7 @@ body.playing .topbar { padding-right: calc(max(2vw, env(safe-area-inset-right)) 
   .big { font-size: 24px; padding: 10px 30px; }
 }
 
-/* pomocné brzdy: vlastní volba hráče – v lobby řádek, na padu tlačítko nahoře. Zapnuté svítí. */
+/* braking assist: the player's own choice – a row in the lobby, a button on the pad. On, it lights up. */
 .rowbtn.on { border-color: #7cffa8; color: #7cffa8; }
 .rowbtn.own { margin-top: 0.6vh; }
 .tb-assist {
@@ -316,6 +316,6 @@ body.playing .topbar { padding-right: calc(max(2vw, env(safe-area-inset-right)) 
   letter-spacing: 0.06em; white-space: nowrap;
 }
 .tb-assist.on { border-color: #7cffa8; color: #7cffa8; }
-/* asistent zrovna přibrzďuje – ať je vidět, že to ubírá auto a ne hráč */
+/* the assist is braking right now – so it is clear that the car is doing it, not the player */
 .tb-assist.on.now { background: rgba(124, 255, 168, 0.22); border-color: #c8ffd9; color: #e8fff0; }
 .tb-assist b { font-weight: 900; }

@@ -1,9 +1,9 @@
 /**
- * AI soupeři. Jedou po ose trati s bočním posunem ("pruh"), brzdí před zatáčkami podle křivosti,
- * vyhýbají se pomalejším autům, střílí v dávkách a umí se vyprostit ze zaseknutí.
+ * AI rivals. They drive along the track axis with a lateral offset (a "lane"), brake before corners by curvature,
+ * dodge slower cars, fire in bursts and can get themselves unstuck.
  *
- * Na otevřené ploše (TrackDef.open) se místo trati jezdí volně: AI si drží cíl – buď nejbližší auto,
- * které loví, nebo náhodný bod kus dál – a pořád po sobě střílí.
+ * On open ground (TrackDef.open) they drive freely instead of following a track: the AI keeps a target – either the nearest car,
+ * which it hunts, or a random point further away – and keeps shooting at each other.
  */
 import { maxCornerSpeed, type Car, type Sim } from './sim';
 import type { SecStats } from './secondary';
@@ -21,15 +21,15 @@ export interface AIState {
   burstT: number;
   pause: number;
   secT: number;
-  /** volná jízda: cíl, ke kterému se teď jede, a kolik času mu ještě zbývá */
+  /** free drive: the target being driven to now and how much time it has left */
   roamX: number;
   roamZ: number;
   roamT: number;
-  /** jak ochotně se pouští do honičky (0.5–1) */
+  /** how eagerly it goes hunting (0.5–1) */
   hunt: number;
-  /** kdy smí AI znovu použít druhý slot FIRE 2 */
+  /** when the AI may use the second FIRE 2 slot again */
   secT2: number;
-  /** ve volném úseku: vybraná stopa (m od osy) a kdy ji hledat znovu */
+  /** in an open section: the chosen line (m from the axis) and when to look for it again */
   wildLane: number;
   wildT: number;
 }
@@ -57,7 +57,7 @@ export function newAI(rnd: () => number, skill: number): AIState {
 }
 
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
-/** pracovní pole pro hledání překážek – ať se každý snímek nealokuje nové */
+/** a working array for finding obstacles – so a new one is not allocated every frame */
 const OBST_BUF: import('./terrain').Obstacle[] = [];
 function angDiff(a: number, b: number): number {
   let d = a - b;
@@ -82,12 +82,12 @@ export function aiThink(sim: Sim, c: Car, dt: number) {
     ai.laneT = 2 + sim.rnd() * 4;
     ai.lane = (sim.rnd() * 2 - 1) * tr.halfWidth * 0.6;
   }
-  // Volný úsek: AI si hledá nejlepší stopu v terénu – u vody je písek udusaný a rychlejší.
+  // Open section: the AI looks for the best line in the terrain – by the water the sand is packed and faster.
   ai.wildT -= dt;
   const wild = tr.wild[c.ti];
   if (wild > 0.4 && ai.wildT <= 0 && sim.terrain) {
     ai.wildT = 1.1;
-    const half = (tr.corridor[c.ti] - 6) * 0.62;      // k samému kraji se AI nepouští
+    const half = (tr.corridor[c.ti] - 6) * 0.62;      // the AI does not go right to the edge
     let best = -9, bestLat = 0;
     for (let k = -3; k <= 3; k++) {
       const lat = (k / 3) * half;
@@ -103,7 +103,7 @@ export function aiThink(sim: Sim, c: Car, dt: number) {
     ai.wildLane = bestLat;
   }
   let lane = wild > 0.4 ? ai.lane * (1 - wild) + ai.wildLane * wild : ai.lane;
-  // vyhni se pomalejšímu autu / vraku před sebou
+  // dodge a slower car / a wreck ahead
   let block = Infinity;
   for (const o of sim.cars) {
     if (o === c) continue;
@@ -118,7 +118,7 @@ export function aiThink(sim: Sim, c: Car, dt: number) {
   const laneMax = Math.max(tr.halfWidth, tr.corridor[c.ti] * 0.78) - 1.8;
   lane = clamp(lane, -laneMax, laneMax);
 
-  // --- kameny a sudy v terénu: AI si je ohlídá jen hrubě, ať do nich pořád nebourá
+  // --- rocks and barrels in the terrain: the AI only watches them roughly, so it does not keep crashing into them
   if (wild > 0.3 && sim.terrain) {
     const i0 = c.ti;
     for (const o of sim.terrain.near(c.x + fx * 14, c.z + fz * 14, OBST_BUF)) {
@@ -132,23 +132,23 @@ export function aiThink(sim: Sim, c: Car, dt: number) {
     }
   }
 
-  // --- řízení: miř na bod kus před sebou
+  // --- steering: aim at a point a little way ahead
   const la = 9 + Math.abs(c.speed) * 0.42;
   const i2 = wrapIdx(tr, c.ti + Math.round(la / tr.step));
   const px = tr.x[i2] + tr.nx[i2] * lane, pz = tr.z[i2] + tr.nz[i2] * lane;
-  const diff = angDiff(Math.atan2(px - c.x, pz - c.z), c.h); // kladné = cíl je vlevo
+  const diff = angDiff(Math.atan2(px - c.x, pz - c.z), c.h); // positive = the target is to the left
   let steer = clamp(-diff * 2.8, -1, 1);
 
-  // --- rychlost: projdi křivost před sebou a spočítej, jak rychle se dá ještě ubrzdit
+  // --- speed: walk the curvature ahead and work out how fast you can still stop
   const sfc = SURFACES[c.surf];
   let target = c.stats.top * 1.5 * sfc.top;
-  const aLat = 4.2 * c.stats.grip * ai.skill * sfc.grip; // kolik bočního zrychlení si AI dovolí (arkádově hodně)
+  const aLat = 4.2 * c.stats.grip * ai.skill * sfc.grip; // how much lateral acceleration the AI allows itself (arcade-high)
   const dec = c.stats.brake * 0.75;
   const K = Math.round((24 + Math.abs(c.speed) * 2.2) / tr.step);
   for (let j = 1; j < K; j += 2) {
     const k = Math.abs(tr.curv[wrapIdx(tr, c.ti + j)]);
     if (k < 0.004) continue;
-    // auto musí zatáčku jednak udržet (přilnavost), jednak do ní vůbec stihnout zatočit
+    // the car has to both hold the corner (grip) and be able to turn into it at all
     const vmax = Math.min(Math.sqrt(aLat / k), maxCornerSpeed(c.stats, k) * 0.94);
     const allow = Math.sqrt(vmax * vmax + 2 * dec * j * tr.step);
     if (allow < target) target = allow;
@@ -158,7 +158,7 @@ export function aiThink(sim: Sim, c: Car, dt: number) {
   let brake = c.speed > target + 2 ? clamp((c.speed - target) / 8, 0.25, 1) : 0;
   if (Math.abs(diff) > 0.9 && c.speed > 12) throttle = 0.4;
 
-  // --- vyproštění
+  // --- getting unstuck
   if (Math.abs(c.speed) < 2.5 && sim.time > 1.5) ai.stuckT += dt;
   else ai.stuckT = Math.max(0, ai.stuckT - dt * 2);
   if (c.speed > 20) ai.stuckCount = 0;
@@ -171,7 +171,7 @@ export function aiThink(sim: Sim, c: Car, dt: number) {
     else ai.reverseT = 0.9;
   }
 
-  // --- zbraně
+  // --- weapons
   let fire = false, sec = false, sec2 = false;
   if (!cruising && sim.phase === 'racing' && sim.time > 3) {
     ai.burstT -= dt;
@@ -196,8 +196,8 @@ export function aiThink(sim: Sim, c: Car, dt: number) {
 }
 
 /**
- * Volná jízda na otevřeném placu: žádná trať, jen cíl a plyn.
- * Nejbližší auto do 220 m se loví, jinak se jede k náhodnému bodu; po cestě se střílí.
+ * Free drive on the open ground: no track, just a target and the throttle.
+ * The nearest car within 220 m is hunted, otherwise it drives to a random point; it shoots along the way.
  */
 function aiRoam(sim: Sim, c: Car, dt: number, fx: number, fz: number) {
   const ai = c.ai, inp = c.input;
@@ -207,13 +207,13 @@ function aiRoam(sim: Sim, c: Car, dt: number, fx: number, fz: number) {
   for (const o of sim.cars) {
     if (o === c || o.dead) continue;
     const d = Math.hypot(o.x - c.x, o.z - c.z);
-    // lidi jsou lákavější cíl, ať je o zábavu postaráno
+    // humans are the more tempting target, so there is fun to be had
     const w = d * (o.human ? 0.7 : 1);
     if (w < pd) { pd = w; prey = o; }
   }
   ai.roamT -= dt;
   if (ai.roamT <= 0 || (ai.roamX === 0 && ai.roamZ === 0)) {
-    // nový bod kus dál – plac je nekonečný, tak se jezdí po okolí, ne po kolečku
+    // a new point further away – the ground is endless, so they roam around instead of going in circles
     const a = sim.rnd() * Math.PI * 2, r = 260 + sim.rnd() * 520;
     ai.roamX = c.x + Math.sin(a) * r; ai.roamZ = c.z + Math.cos(a) * r;
     ai.roamT = 10 + sim.rnd() * 12;
@@ -221,13 +221,13 @@ function aiRoam(sim: Sim, c: Car, dt: number, fx: number, fz: number) {
   const chase = !!prey && pd < 90 * ai.hunt + 45 && sim.phase === 'racing';
   let tx = chase ? prey!.x : ai.roamX, tz = chase ? prey!.z : ai.roamZ;
   if (chase && prey) {
-    // mir trochu před něj, ať nejede pořád do jeho stopy
+    // aim a little ahead of it, so it does not keep driving in its tracks
     const lead = Math.min(1.2, pd / 60);
     tx += prey.vx * lead; tz += prey.vz * lead;
   }
   if (!chase && Math.hypot(tx - c.x, tz - c.z) < 30) ai.roamT = 0;
 
-  // --- vyhni se autu těsně před sebou (ať se do sebe pořád nezaklesnou)
+  // --- dodge a car right in front (so they do not keep locking into each other)
   let dodge = 0;
   for (const o of sim.cars) {
     if (o === c) continue;
@@ -241,7 +241,7 @@ function aiRoam(sim: Sim, c: Car, dt: number, fx: number, fz: number) {
   const diff = angDiff(Math.atan2(tx - c.x, tz - c.z), c.h);
   let steer = clamp(-diff * 2.4 + dodge, -1, 1);
 
-  // --- plyn: naplno, v ostré zatáčce ubrat, na couvání při cíli za zády
+  // --- throttle: flat out, back off in a tight corner, reverse when the target is behind
   const turn = Math.abs(diff);
   let target = c.stats.top * (chase ? 1.5 : 1.1) * ai.skill;
   if (turn > 1.1) target = Math.min(target, 22);
@@ -250,7 +250,7 @@ function aiRoam(sim: Sim, c: Car, dt: number, fx: number, fz: number) {
   let throttle = c.speed < target ? 1 : 0;
   let brake = c.speed > target + 3 ? clamp((c.speed - target) / 10, 0.25, 1) : 0;
 
-  // --- vyproštění
+  // --- getting unstuck
   if (Math.abs(c.speed) < 2.5 && sim.time > 1.5) ai.stuckT += dt;
   else ai.stuckT = Math.max(0, ai.stuckT - dt * 2);
   if (c.speed > 20) ai.stuckCount = 0;
@@ -264,7 +264,7 @@ function aiRoam(sim: Sim, c: Car, dt: number, fx: number, fz: number) {
     else ai.reverseT = 0.9;
   }
 
-  // --- zbraně
+  // --- weapons
   let fire = false, sec = false, sec2 = false;
   if (sim.phase === 'racing' && sim.time > 3) {
     ai.burstT -= dt;
@@ -289,12 +289,12 @@ function aiRoam(sim: Sim, c: Car, dt: number, fx: number, fz: number) {
 }
 
 /**
- * Má AI zmáčknout FIRE 2? Raketa se pouští na cíl vepředu, hák na toho, kdo ujíždí
- * (a je dost daleko, aby mělo smysl se přitáhnout), mina a míčky naopak tomu,
- * kdo sedí vzadu na nárazníku – jinak by je jen rozsypala do prázdna.
+ * Should the AI press FIRE 2? A rocket goes at a target ahead, the hook at someone pulling away
+ * (and far enough that reeling in is worth it), a mine and balls the other way round at whoever
+ * sits on the rear bumper – otherwise it would just scatter them into thin air.
  */
 function wantSecondary(sim: Sim, c: Car, g: SecStats, cone: number, range: number): boolean {
-  // oprava a nitro se nestřílí po lidech: opravuje se, až když je zle, nitro se pálí na rovince
+  // repair and nitro are not fired at people: repair when things are bad, nitro on a straight
   if (g.id === 'repair') return c.hp < c.stats.hp * 0.45;
   if (g.id === 'nitro') {
     if (c.boost > 0.2) return false;
@@ -302,14 +302,14 @@ function wantSecondary(sim: Sim, c: Car, g: SecStats, cone: number, range: numbe
     return Math.abs(sim.track.curv[i]) < 0.004 && Math.abs(c.speed) > c.stats.top * 0.55;
   }
   if (g.id === 'shield') {
-    // štít se zapne, až když to někde schytává – jinak by vyhořel naprázdno
+    // the shield goes on only when it is taking hits – otherwise it would burn out for nothing
     return c.guard <= 0.2 && (c.hp < c.stats.hp * 0.7 || sim.time - c.lastHitT < 2.5);
   }
-  // zábrana má smysl jen když někdo opravdu dotírá zezadu a je kam utíkat
+  // the blocker only makes sense when somebody really is pressing from behind and there is somewhere to run
   if (g.id === 'block') return c.wall <= 0.2 && !c.finished && tailgater(sim, c, 26);
   if (g.id === 'mine' || g.id === 'ball') return tailgater(sim, c, 34);
   if (g.id === 'hook') {
-    if (sim.hooks.some((h) => h.owner === c.id)) return false;   // jeden už lítá
+    if (sim.hooks.some((h) => h.owner === c.id)) return false;   // one is already in the air
     const t = sim.findTarget(c, g.cone ?? 0.4, g.hookRange ?? 95);
     return !!t && Math.hypot(t.x - c.x, t.z - c.z) > 12;
   }
@@ -317,7 +317,7 @@ function wantSecondary(sim: Sim, c: Car, g: SecStats, cone: number, range: numbe
   return !!t && Math.hypot(t.x - c.x, t.z - c.z) > 14;
 }
 
-/** Jak dlouho počkat do dalšího použití – miny a míčky se dají sypat, raket a háků je málo. */
+/** How long to wait before the next use – mines and balls can be poured out, rockets and hooks are few. */
 function secPause(sim: Sim, g: SecStats): number {
   if (g.id === 'rocket') return 3 + sim.rnd() * 5;
   if (g.id === 'hook') return 2.5 + sim.rnd() * 3.5;
@@ -325,7 +325,7 @@ function secPause(sim: Sim, g: SecStats): number {
   return 1.2 + sim.rnd() * 2.4;
 }
 
-/** Jede někdo za mnou (v kuželu dozadu, do `dist` metrů)? */
+/** Is somebody behind me (in a cone to the rear, within `dist` metres)? */
 function tailgater(sim: Sim, c: Car, dist: number): boolean {
   const fx = Math.sin(c.h), fz = Math.cos(c.h);
   for (const o of sim.cars) {

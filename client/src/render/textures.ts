@@ -1,5 +1,5 @@
 /**
- * Procedurální textury kreslené do canvasu – hra nepotřebuje žádné obrázkové soubory.
+ * Procedural textures drawn into a canvas – the game needs no image files at all.
  */
 import * as THREE from 'three';
 import { mulberry } from '../game/sim';
@@ -30,9 +30,9 @@ function speckle(g: CanvasRenderingContext2D, w: number, h: number, n: number, r
 }
 
 /**
- * Vozovka přes celou šířku koridoru (od svodidla ke svodidlu):
- * krajnice | obrubník | bílá čára | asfalt s přerušovanou středovou čárou | …
- * shoulderFrac = jaký podíl šířky zabírá krajnice na každé straně.
+ * The roadway across the whole width of the corridor (from guardrail to guardrail):
+ * verge | kerb | white line | asphalt with a dashed centre line | …
+ * shoulderFrac = what share of the width the verge takes on each side.
  */
 export function roadTexture(theme: ThemeId, shoulderFrac: number, lanes = 2): THREE.CanvasTexture {
   const W = 512, H = 512;
@@ -42,7 +42,7 @@ export function roadTexture(theme: ThemeId, shoulderFrac: number, lanes = 2): TH
   g.fillStyle = asphalt;
   g.fillRect(0, 0, W, H);
   speckle(g, W, H, 9000, rnd, 0.09, 0.22);
-  // vyjeté stopy
+  // worn tyre tracks
   for (const u of [0.3, 0.42, 0.58, 0.7]) {
     const gr = g.createLinearGradient(u * W - 22, 0, u * W + 22, 0);
     gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(0.5, 'rgba(0,0,0,0.16)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
@@ -63,21 +63,21 @@ export function roadTexture(theme: ThemeId, shoulderFrac: number, lanes = 2): TH
   const curb = sh * 0.62;
   for (const side of [0, 1]) {
     const x0 = side === 0 ? 0 : W - sh;
-    // krajnice (štěrk / beton)
+    // the verge (gravel / concrete)
     g.fillStyle = theme === 'city' ? '#3b3e48' : theme === 'desert' ? '#8a6a48' : theme === 'airport' ? '#63645f' : '#5b5a4c';
     g.fillRect(x0, 0, sh, H);
-    // obrubník: červeno-bílý (ve městě žluto-černý, na letišti žluto-černý)
+    // the kerb: red and white (yellow and black in the city, yellow and black at the airport)
     const cx = side === 0 ? sh - curb : W - sh;
     const colors = theme === 'city' ? ['#f4c21a', '#17181c'] : theme === 'airport' ? ['#d8b437', '#24241f'] : ['#d92b2b', '#f1f1f1'];
     for (let k = 0; k < 4; k++) {
       g.fillStyle = colors[k % 2];
       g.fillRect(cx, (k * H) / 4, curb, H / 4);
     }
-    // bílá krajová čára
+    // the white edge line
     g.fillStyle = 'rgba(240,240,235,0.92)';
     g.fillRect(side === 0 ? sh + 6 : W - sh - 14, 0, 8, H);
   }
-  // přerušované čáry mezi pruhy (při lanes = 2 vyjde přesně středová čára)
+  // dashed lines between the lanes (with lanes = 2 this comes out as exactly a centre line)
   g.fillStyle = theme === 'city' ? 'rgba(255,214,70,0.95)' : 'rgba(240,240,235,0.9)';
   const inner = W - 2 * sh;
   for (let k = 1; k < Math.max(2, Math.round(lanes)); k++) {
@@ -87,7 +87,7 @@ export function roadTexture(theme: ThemeId, shoulderFrac: number, lanes = 2): TH
   return tex(c);
 }
 
-/** Hrana dlaždice asfaltu na testovacím placu v metrech (zem se o ni posouvá, aby plac působil nekonečně). */
+/** The edge of an asphalt tile on the test ground in metres (the ground shifts by it, so the area feels endless). */
 export const PAD_TILE = 80;
 
 export function groundTexture(theme: ThemeId): THREE.CanvasTexture {
@@ -108,7 +108,7 @@ export function groundTexture(theme: ThemeId): THREE.CanvasTexture {
   g.globalAlpha = 1;
   speckle(g, S, S, 14000, rnd, 0.1, 0.16);
   if (theme === 'city' || theme === 'airport') {
-    // dlažba / spáry betonových panelů
+    // paving / the joints of concrete slabs
     g.strokeStyle = theme === 'city' ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.035)';
     for (let i = 0; i <= 8; i++) {
       g.beginPath(); g.moveTo((i * S) / 8, 0); g.lineTo((i * S) / 8, S); g.stroke();
@@ -119,17 +119,17 @@ export function groundTexture(theme: ThemeId): THREE.CanvasTexture {
 }
 
 /**
- * Testovací plac: asfalt s přerušovanými čarami po celé ploše (nekonečně pruhů).
- * Dlaždice je 80 m: pruh 8 m, čára 4 m + mezera 6 m – obojí dělí 80 beze zbytku, takže napojení není vidět.
+ * The test ground: asphalt with dashed lines across the whole area (endless lanes).
+ * A tile is 80 m: a lane 8 m, a dash 4 m + a 6 m gap – both divide 80 exactly, so the joins are invisible.
  */
 export function padTexture(): THREE.CanvasTexture {
-  const S = 1024, M = S / PAD_TILE; // pixelů na metr
+  const S = 1024, M = S / PAD_TILE; // pixels per metre
   const [c, g] = canvas(S, S);
   const rnd = mulberry(33);
   g.fillStyle = '#34373e';
   g.fillRect(0, 0, S, S);
   speckle(g, S, S, 26000, rnd, 0.08, 0.2);
-  // praskliny a flekaté záplaty, ať asfalt není jen plocha
+  // cracks and blotchy patches, so the asphalt is not just a surface
   g.globalAlpha = 0.5;
   for (let i = 0; i < 70; i++) {
     g.fillStyle = rnd() > 0.5 ? 'rgba(0,0,0,0.12)' : 'rgba(255,255,255,0.035)';
@@ -147,7 +147,7 @@ export function padTexture(): THREE.CanvasTexture {
     for (let k = 0; k < 6; k++) { x += (rnd() - 0.5) * 90; y += (rnd() - 0.5) * 90; g.lineTo(x, y); }
     g.stroke();
   }
-  // čáry mezi pruhy (vodorovně = podél rovinek); každá pátá je plná, ať je vidět, kam jedeš
+  // lines between the lanes (horizontal = along the straights); every fifth one is solid, so you can see where you are going
   const lane = 8 * M, dash = 4 * M, gap = 6 * M, th = Math.max(2, 0.22 * M);
   for (let k = 0; k * lane <= S; k++) {
     const y = k * lane - th / 2;
@@ -159,7 +159,7 @@ export function padTexture(): THREE.CanvasTexture {
   return tex(c);
 }
 
-/** Svodidlo – betonové bloky s barevným pruhem. */
+/** A guardrail – concrete blocks with a coloured stripe. */
 export function wallTexture(theme: ThemeId): THREE.CanvasTexture {
   const W = 256, H = 64;
   const [c, g] = canvas(W, H);
@@ -178,8 +178,8 @@ export function wallTexture(theme: ThemeId): THREE.CanvasTexture {
 }
 
 /**
- * Stěna garážového koridoru: světlé tvárnice nahoře, tmavý sokl a žlutý pruh u země.
- * Textura se opakuje podél zdi; nahoru je v mapě horní část obrázku.
+ * The wall of a garage corridor: light blocks on top, a dark plinth and a yellow stripe at the floor.
+ * The texture repeats along the wall; up in the map is the top of the image.
  */
 export function garageWallTexture(): THREE.CanvasTexture {
   const W = 256, H = 256;
@@ -187,7 +187,7 @@ export function garageWallTexture(): THREE.CanvasTexture {
   const rnd = mulberry(13);
   g.fillStyle = '#a9a190';
   g.fillRect(0, 0, W, H);
-  // tvárnice jen v horní části (spodní pruh je tmavý sokl)
+  // blocks only in the upper part (the lower band is the dark plinth)
   const bh = 24;
   for (let row = 0; row * bh < H * 0.62; row++) {
     const off = row % 2 ? 42 : 0;
@@ -200,7 +200,7 @@ export function garageWallTexture(): THREE.CanvasTexture {
   g.strokeStyle = 'rgba(52,48,40,0.35)';
   g.lineWidth = 1;
   for (let y = 0; y <= H * 0.62; y += bh) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
-  // tmavý sokl se šmouhami
+  // the dark plinth with smears
   const dark = H * 0.6;
   g.fillStyle = '#2a2d33';
   g.fillRect(0, dark, W, H - dark);
@@ -208,7 +208,7 @@ export function garageWallTexture(): THREE.CanvasTexture {
     g.fillStyle = `rgba(0,0,0,${0.1 + rnd() * 0.25})`;
     g.fillRect(rnd() * W, dark + rnd() * (H - dark), 2 + rnd() * 16, 1 + rnd() * 8);
   }
-  // žlutý pruh u podlahy
+  // the yellow stripe at the floor
   g.fillStyle = '#d8b437';
   g.fillRect(0, H - 9, W, 6);
   g.fillStyle = 'rgba(0,0,0,0.5)';
@@ -217,7 +217,7 @@ export function garageWallTexture(): THREE.CanvasTexture {
   return tex(c);
 }
 
-/** Velká bílá šipka na podlahu garáže, hrot míří dolů (ve hře po směru jízdy). */
+/** A big white arrow for the garage floor, the tip pointing down (in the game along the direction of travel). */
 export function arrowTexture(): THREE.CanvasTexture {
   const W = 128, H = 256;
   const [c, g] = canvas(W, H);
@@ -236,7 +236,7 @@ export function arrowTexture(): THREE.CanvasTexture {
   return tex(c, false);
 }
 
-/** Výstražné šrafování (žlutá/černá) na hranu seskokové rampy. */
+/** Warning hatching (yellow/black) for the lip of the drop ramp. */
 export function hazardTexture(): THREE.CanvasTexture {
   const W = 256, H = 64;
   const [c, g] = canvas(W, H);
@@ -261,7 +261,7 @@ export function hazardTexture(): THREE.CanvasTexture {
   return tex(c);
 }
 
-/** Fasáda s okny. Stejná textura slouží i jako emissive mapa, takže rozsvícená okna svítí. */export function buildingTexture(seed: number, tint: string): THREE.CanvasTexture {
+/** A facade with windows. The same texture also serves as the emissive map, so the lit windows glow. */export function buildingTexture(seed: number, tint: string): THREE.CanvasTexture {
   const S = 256;
   const [c, g] = canvas(S, S);
   const rnd = mulberry(seed);
@@ -316,7 +316,7 @@ export function bannerTexture(title: string, sub: string): THREE.CanvasTexture {
 const PICKUP_COLORS: Record<PickupKind, string> = { repair: '#27d45a', rocket: '#ff3b2f', nitro: '#22b8ff' };
 export const PICKUP_HEX: Record<PickupKind, number> = { repair: 0x27d45a, rocket: 0xff3b2f, nitro: 0x22b8ff };
 
-/** Ikona na bedně (klíč / raketa / blesk). */
+/** The icon on a crate (a wrench / a rocket / a bolt). */
 export function pickupTexture(kind: PickupKind): THREE.CanvasTexture {
   const S = 128;
   const [c, g] = canvas(S, S);
@@ -343,7 +343,7 @@ export function drawPickupIcon(g: CanvasRenderingContext2D, kind: PickupKind | S
     g.lineTo(-r * 0.3, r * 1.1); g.lineTo(r * 0.6, -r * 0.25); g.lineTo(r * 0.05, -r * 0.25);
     g.closePath(); g.fill();
   } else if (kind === 'hook') {
-    // hák: trojzubec na laně
+    // the hook: a trident on a rope
     g.lineWidth = r * 0.22;
     g.beginPath();
     g.moveTo(-r * 0.75, r * 0.85);
@@ -363,7 +363,7 @@ export function drawPickupIcon(g: CanvasRenderingContext2D, kind: PickupKind | S
       g.stroke();
     }
   } else if (kind === 'ball') {
-    // míčky: tři kuličky vedle sebe
+    // the balls: three little spheres side by side
     for (const [ox, oy, rr] of [[-0.5, 0.35, 0.42], [0.52, 0.42, 0.36], [0.06, -0.45, 0.46]] as [number, number, number][]) {
       g.beginPath();
       g.arc(ox * r, oy * r, rr * r, 0, Math.PI * 2);
@@ -374,7 +374,7 @@ export function drawPickupIcon(g: CanvasRenderingContext2D, kind: PickupKind | S
       g.fill();
     }
   } else if (kind === 'shield') {
-    // štít: erb s lesklým pruhem
+    // the shield: a crest with a glossy band
     g.lineWidth = r * 0.24;
     g.beginPath();
     g.moveTo(0, -r);
@@ -389,7 +389,7 @@ export function drawPickupIcon(g: CanvasRenderingContext2D, kind: PickupKind | S
     g.fill();
     g.globalAlpha = 1;
   } else if (kind === 'block') {
-    // zábrana: tři vodorovné pruhy energie mezi dvěma sloupky
+    // the blocker: three horizontal bars of energy between two posts
     g.lineWidth = r * 0.22;
     for (const sx of [-1, 1]) {
       g.beginPath();
@@ -406,7 +406,7 @@ export function drawPickupIcon(g: CanvasRenderingContext2D, kind: PickupKind | S
     }
     g.globalAlpha = 1;
   } else if (kind === 'mine') {
-    // mina: šestiúhelník s terčíkem uprostřed
+    // the mine: a hexagon with a boss in the middle
     g.beginPath();
     for (let i = 0; i < 6; i++) {
       const a = (i / 6) * Math.PI * 2 - Math.PI / 2;
@@ -432,8 +432,8 @@ export function drawPickupIcon(g: CanvasRenderingContext2D, kind: PickupKind | S
 }
 
 /**
- * Energetická stěna zábrany: svislá mříž s pruhy, které se dají posouvat.
- * Bílá na černé – barvu dostane až materiál, ať se dá stejná textura použít
+ * The energy wall of the blocker: a vertical grid with bars that can be scrolled.
+ * White on black – the colour comes from the material, so the same texture can be used
  * pro libovolnou barvu pole.
  */
 export function barrierTexture(): THREE.CanvasTexture {
@@ -441,7 +441,7 @@ export function barrierTexture(): THREE.CanvasTexture {
   const [c, g] = canvas(W, H);
   g.fillStyle = '#000';
   g.fillRect(0, 0, W, H);
-  // vodorovné pruhy energie
+  // the horizontal bars of energy
   for (let y = 6; y < H; y += 16) {
     const grd = g.createLinearGradient(0, y - 5, 0, y + 5);
     grd.addColorStop(0, 'rgba(255,255,255,0)');
@@ -450,10 +450,10 @@ export function barrierTexture(): THREE.CanvasTexture {
     g.fillStyle = grd;
     g.fillRect(0, y - 5, W, 10);
   }
-  // řidší svislé pruhy, ať je vidět, že stěna stojí napříč
+  // sparser vertical bars, so you can see the wall stands across
   g.fillStyle = 'rgba(255,255,255,0.28)';
   for (let x = 0; x < W; x += 32) g.fillRect(x, 0, 3, H);
-  // okraje potemní, aby stěna nekončila useknutá
+  // the edges darken, so the wall does not end abruptly
   const fade = g.createLinearGradient(0, 0, 0, H);
   fade.addColorStop(0, 'rgba(0,0,0,0.85)');
   fade.addColorStop(0.35, 'rgba(0,0,0,0)');
@@ -480,10 +480,10 @@ export function nameTagTexture(name: string, color: string): THREE.CanvasTexture
   return tex(c, false);
 }
 
-/** Měkký světelný kužel na silnici před autem (noční trať). */
+/** A soft cone of light on the road ahead of the car (a night track). */
 export function headlightTexture(): THREE.CanvasTexture {
   const [c, g] = canvas(128, 256);
-  // tři měkké skvrny: u auta úzká a jasná, dál širší a slabší (v=0 je u auta)
+  // three soft blobs: narrow and bright by the car, wider and weaker further away (v=0 is by the car)
   const blob = (y: number, r: number, a: number) => {
     const gr = g.createRadialGradient(64, y, 0, 64, y, r);
     gr.addColorStop(0, `rgba(255,244,214,${a})`);
@@ -497,7 +497,7 @@ export function headlightTexture(): THREE.CanvasTexture {
   return tex(c, false);
 }
 
-/** Měkký stín pod autem (levná náhrada, když jsou vypnuté stíny). */
+/** A soft shadow under the car (a cheap stand-in when shadows are off). */
 export function blobTexture(): THREE.CanvasTexture {
   const [c, g] = canvas(64, 64);
   const gr = g.createRadialGradient(32, 32, 4, 32, 32, 32);

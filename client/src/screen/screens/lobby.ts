@@ -1,40 +1,40 @@
 /**
- * Lobby – připojování hráčů (QR kód), počet kol, počet AI soupeřů a jejich obtížnost.
- * První hráč (nebo ENTER na PC) pokračuje na výběr tratě.
+ * Lobby – players joining (QR code), the number of laps, the number of AI rivals and their difficulty.
+ * The first player (or ENTER on the PC) moves on to the track picker.
  */
 import { PLAYER_COLORS, hexCss } from '../../game/cars';
 import type { CtrlMsg } from '../../shared/protocol';
 import { $, App, DIFFS, MAX_BOTS, MAX_CARS, Screen, esc, saveName } from '../app';
 import { KBD, MAX_PLAYERS, NetOption, Player, RoomInfo } from '../session';
 
-/** jak dlouho běží jedna trať jako kulisa na úvodní obrazovce (s); 0 = nestřídat */
+/** how long one track runs as the backdrop on the title screen (s); 0 = do not cycle */
 const BG_TIME = 60;
 
 export class LobbyScreen implements Screen {
-  /** která trať se zrovna promítá za okny a kolik jí zbývá */
+  /** which track is playing behind the windows and how much of it is left */
   private bgIdx = 0;
   private bgT = 0;
-  /** adresy, na kterých je hra vidět (jedna na síťovku) a která je zrovna v QR kódu */
+  /** the addresses the game can be reached on (one per network card) and which one is in the QR code */
   private nets: NetOption[] = [];
   private netIdx = 0;
-  /** rozbalený seznam síťovek pod QR kódem */
+  /** the expanded list of network cards under the QR code */
   private netOpen = false;
-  /** políčko na přezdívku je napojené (stačí jednou) */
+  /** the nickname field is wired up (once is enough) */
   private nameBound = false;
 
   constructor(private app: App) {}
 
   enter() {
     this.app.phase = 'lobby';
-    // naváž na trať, kterou si hráči vybrali; plac mezi kulisy nepatří
+    // follow on from the track the players picked; the test ground is not backdrop material
     const pool = this.app.menuTracks();
-    // po návratu z menu naváž na vybranou trať, jinak ber náhodnou (plac mezi kulisy nepatří)
+    // after coming back from a menu follow on from the chosen track, otherwise take a random one (not the test ground)
     this.bgIdx = pool.includes(this.app.settings.trackIdx) ? this.app.settings.trackIdx : pool[Math.floor(Math.random() * pool.length)];
     this.bgT = BG_TIME;
     this.app.view.menuCam = true;
     this.app.startAttract(this.bgIdx);
     $('lobby').hidden = false;
-    this.netOpen = false; // seznam sítí se vždy vrací zabalený
+    this.netOpen = false; // the network list always comes back collapsed
     this.showNet();
     this.refresh();
   }
@@ -46,7 +46,7 @@ export class LobbyScreen implements Screen {
   }
 
   update(dt: number) {
-    // kulisa se po chvíli přepne na další trať, ať úvodní obrazovka neusne
+    // after a while the backdrop switches to the next track so the title screen does not fall asleep
     if (BG_TIME <= 0) return;
     this.bgT -= dt;
     if (this.bgT > 0) return;
@@ -59,13 +59,13 @@ export class LobbyScreen implements Screen {
 
   onRoom(r: RoomInfo) {
     this.nets = r.nets;
-    // drž se stejné síťovky i po obnovení stránky, jinak ber tu s bránou do sítě
+    // stay on the same network card after a page reload, otherwise take the one with the gateway
     const keep = this.nets.findIndex((n) => n.ip === this.nets[this.netIdx]?.ip);
     this.netIdx = keep >= 0 ? keep : 0;
     this.showNet();
   }
 
-  /** Přepne QR kód a adresu na jinou síťovku (telefon může viset na jiné síti než PC). */
+  /** Switches the QR code and the address to another network card (the phone may be on a different network than the PC). */
   private pickNet(i: number) {
     if (this.nets.length < 2) return;
     this.netIdx = (i + this.nets.length) % this.nets.length;
@@ -80,27 +80,27 @@ export class LobbyScreen implements Screen {
     const toggle = $('net-toggle'), list = $('net-switch'), warn = $('net-warn');
     if (!net) {
       qr.removeAttribute('src');
-      $('join-url').textContent = 'PC není připojené k síti';
+      $('join-url').textContent = 'the PC is not connected to a network';
       toggle.hidden = list.hidden = true;
       warn.hidden = false;
-      warn.textContent = 'PC není připojené k síti – telefon se nepřipojí. Připoj PC k Wi-Fi a obnov stránku.';
+      warn.textContent = 'The PC is not connected to a network – no phone will reach it. Connect the PC to Wi-Fi and reload the page.';
       return;
     }
     qr.src = net.qr;
     $('join-url').textContent = net.url.replace(/^http:\/\//, '').replace(/\?room=.*/, '');
     warn.hidden = true;
-    // s jedinou síťovkou není co přepínat – přepínač se vůbec neukáže
+    // with a single network card there is nothing to switch – the switch is not shown at all
     toggle.hidden = this.nets.length < 2;
-    toggle.textContent = (this.netOpen ? 'jiná síť ▴' : 'jiná síť ▾');
+    toggle.textContent = (this.netOpen ? 'another network ▴' : 'another network ▾');
     toggle.onclick = () => { this.netOpen = !this.netOpen; this.showNet(); };
     list.hidden = !this.netOpen || this.nets.length < 2;
     if (list.hidden) return;
-    list.innerHTML = '<p class="net-head">SÍŤ PRO QR KÓD</p>' + this.nets.map((n, i) => `
+    list.innerHTML = '<p class="net-head">NETWORK FOR THE QR CODE</p>' + this.nets.map((n, i) => `
       <button class="net-opt${i === this.netIdx ? ' on' : ''}" data-i="${i}">
         <span class="net-dot"></span>
         <b>${esc(n.iface)}</b>
         <small>${esc(n.ip)}</small>
-      </button>`).join('') + '<p class="net-foot">přepínat jde i klávesou <kbd>N</kbd></p>';
+      </button>`).join('') + '<p class="net-foot">the <kbd>N</kbd> key switches them too</p>';
     for (const el of list.querySelectorAll<HTMLElement>('.net-opt')) {
       el.onclick = () => this.pickNet(Number(el.dataset.i));
     }
@@ -123,7 +123,7 @@ export class LobbyScreen implements Screen {
     app.session.changed();
   }
 
-  /** Napojí políčko na přezdívku (jednou za život obrazovky). */
+  /** Wires up the nickname field (once per screen lifetime). */
   private bindName() {
     if (this.nameBound) return;
     this.nameBound = true;
@@ -135,14 +135,14 @@ export class LobbyScreen implements Screen {
     input.addEventListener('blur', () => { if (!$('name-ask').hidden) this.closeName(true); });
   }
 
-  /** Otevře políčko na přezdívku (klávesa N). Hra mezitím klávesy neposlouchá. */
+  /** Opens the nickname field (the N key). The game stops listening to keys meanwhile. */
   private askName() {
     const { app } = this;
     this.bindName();
     const input = $('name-input') as HTMLInputElement;
     input.value = app.settings.kbdName;
     $('name-ask').hidden = false;
-    // zaostřit až po doběhnutí téhle klávesy, ať do políčka nespadne
+    // focus only after this keypress is done, so it does not land in the field
     setTimeout(() => { input.focus(); input.select(); }, 0);
   }
 
@@ -155,7 +155,7 @@ export class LobbyScreen implements Screen {
     const name = input.value.trim().slice(0, 12);
     app.settings.kbdName = name;
     saveName(name);
-    // hráč na klávesnici ještě nemusí být ve hře – pak ho jméno rovnou přivede
+    // the keyboard player may not be in the game yet – then the name brings them straight in
     if (app.session.keyboard) app.session.renameKeyboard(name);
     else if (app.session.addKeyboard(name)) app.audio.ui();
     app.audio.ui();
@@ -165,12 +165,12 @@ export class LobbyScreen implements Screen {
   key(e: KeyboardEvent) {
     const { app } = this;
     const s = app.session, kp = s.keyboard;
-    // bez preventDefault by se do políčka rovnou propsalo i to "n", kterým se otevřelo
+    // without preventDefault the "n" that opened it would be typed into the field
     if (e.code === 'KeyN') { e.preventDefault(); this.askName(); return; }
     if (e.code === 'Enter') {
-      // první ENTER přidá hráče na klávesnici, další pokračuje na výběr tratě
+      // the first ENTER adds the keyboard player, the next one moves on to the track picker
       if (!kp) {
-        if (s.addKeyboard(app.settings.kbdName)) { app.audio.ui(); app.toast('Klávesnice připojena · N přezdívka · ENTER pokračovat na výběr tratě'); }
+        if (s.addKeyboard(app.settings.kbdName)) { app.audio.ui(); app.toast('Keyboard connected · N nickname · ENTER to go to the track picker'); }
       } else this.proceed();
     } else if (e.code === 'Escape') {
       s.removeKeyboard();
@@ -179,25 +179,25 @@ export class LobbyScreen implements Screen {
       app.audio.ui();
       s.changed();
     } else if (e.code === 'KeyB') {
-      // B = počet AI soupeřů dokola (až na 0, kdy jedou jen lidi)
+      // B = the number of AI rivals, cycling (down to 0, when only humans race)
       const max = this.maxBots();
       app.settings.bots = app.settings.bots >= max ? 0 : app.settings.bots + 1;
       app.audio.ui();
       s.changed();
     } else if (e.code === 'KeyT') {
-      // T = čím se zatáčí: tlačítka na telefonu, nebo náklon telefonu
+      // T = how you steer: buttons on the phone, or tilting the phone
       app.settings.tilt = !app.settings.tilt;
       app.audio.ui();
       this.refresh();
       s.changed();
     } else if (e.code === 'KeyC') {
-      // C = cheaty: vypínač motoru na všech mapách a BRAKE ASSIST
+      // C = cheats: the engine switch on every map and BRAKE ASSIST
       app.settings.cheats = !app.settings.cheats;
       app.audio.ui();
       this.refresh();
       s.changed();
     } else if (e.code === 'KeyN') {
-      this.pickNet(this.netIdx + 1); // další síťovka v QR kódu
+      this.pickNet(this.netIdx + 1); // the next network card in the QR code
     } else if (e.code === 'KeyO') {
       app.settings.diff = (app.settings.diff + 1) % DIFFS.length;
       app.audio.ui();
@@ -205,7 +205,7 @@ export class LobbyScreen implements Screen {
     }
   }
 
-  /** Kolik AI se ještě vejde na start vedle připojených hráčů. */
+  /** How many AI still fit on the grid next to the connected players. */
   private maxBots(): number {
     return Math.max(0, Math.min(MAX_BOTS, MAX_CARS - Math.max(1, this.app.session.active().length)));
   }
@@ -222,30 +222,30 @@ export class LobbyScreen implements Screen {
     for (let s = 0; s < MAX_PLAYERS; s++) {
       const p = sorted.find((x) => x.slot === s);
       if (!p) {
-        html += `<li class="empty" style="--pc:${hexCss(PLAYER_COLORS[s])}"><div class="badge">${s + 1}</div><div class="who"><b>volné místo</b><small>naskenuj QR kód</small></div><div class="tagr"></div></li>`;
+        html += `<li class="empty" style="--pc:${hexCss(PLAYER_COLORS[s])}"><div class="badge">${s + 1}</div><div class="who"><b>free slot</b><small>scan the QR code</small></div><div class="tagr"></div></li>`;
         continue;
       }
       html += `<li style="--pc:${hexCss(PLAYER_COLORS[s])}">
         <div class="badge">${s + 1}</div>
-        <div class="who"><b>${esc(p.name)}</b><small>${p.pid === KBD ? 'klávesnice' : p.connected ? 'telefon' : 'odpojen'}${app.settings.cheats && p.assist ? ' · pomocné brzdy' : ''}${p.points ? ` · ${p.points} b.` : ''}</small></div>
-        <div class="tagr">${m?.pid === p.pid ? '<span class="master">★ ovládá menu</span>' : ''}</div>
+        <div class="who"><b>${esc(p.name)}</b><small>${p.pid === KBD ? 'keyboard' : p.connected ? 'phone' : 'disconnected'}${app.settings.cheats && p.assist ? ' · braking assist' : ''}${p.points ? ` · ${p.points} pts` : ''}</small></div>
+        <div class="tagr">${m?.pid === p.pid ? '<span class="master">★ controls the menu</span>' : ''}</div>
       </li>`;
     }
     $('slots').innerHTML = html;
     $('laps').textContent = String(app.settings.laps);
-    $('steer-mode').textContent = app.settings.tilt ? 'náklon telefonu' : 'tlačítka';
-    $('cheats').textContent = app.settings.cheats ? 'zapnuté' : 'vypnuté';
+    $('steer-mode').textContent = app.settings.tilt ? 'phone tilt' : 'buttons';
+    $('cheats').textContent = app.settings.cheats ? 'on' : 'off';
     $('cheats').classList.toggle('on', app.settings.cheats);
     $('ai-level').textContent = DIFFS[app.settings.diff].name;
-    // nabídku zúží, když se připojí další hráči
+    // the grid shrinks as more players join
     app.settings.bots = Math.min(app.settings.bots, this.maxBots());
     const bots = app.settings.bots;
-    $('ai-count').textContent = bots ? `${bots} AI` : 'žádní';
-    $('ai-hint').textContent = bots ? '' : ' · jen hráči';
+    $('ai-count').textContent = bots ? `${bots} AI` : 'none';
+    $('ai-hint').textContent = bots ? '' : ' · players only';
     const sh = $('start-hint');
-    if (!sorted.length) { sh.textContent = 'Čekám na hráče…'; sh.classList.remove('ready'); }
+    if (!sorted.length) { sh.textContent = 'Waiting for players…'; sh.classList.remove('ready'); }
     else {
-      sh.textContent = m?.pid === KBD ? 'ENTER = VÝBĚR TRATĚ' : `${m?.name ?? 'Hráč 1'}: zmáčkni VYBRAT TRAŤ`;
+      sh.textContent = m?.pid === KBD ? 'ENTER = TRACK PICKER' : `${m?.name ?? 'Player 1'}: press PICK A TRACK`;
       sh.classList.add('ready');
     }
   }
