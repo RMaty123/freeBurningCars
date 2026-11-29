@@ -253,7 +253,26 @@ Když se zahákne, lano **přitahuje střelce k zaháknutému autu** zrychlením
 
 **ŠTÍT** je šest vteřin klidu. Pole kolem auta **spolkne úplně všechno, co po něm někdo pošle** – kulky, paprsky, rakety, miny, míčky, EMP i ránu od soupeře – a vždycky celou ránu, ne jen její část (i zásah, který by auto rozbil na kusy, se o pole rozprskne). V simulaci je to jediné místo: každá újma teče přes `damage()`, a to se u zapnutého štítu rovnou vrátí a pošle událost `guard`. **Láva je výjimka** – ta jde přes `damage(..., env = true)` a štít ji nepohltí, jinak by se s ním dalo klidně stát v lávovém kanálu. Štít taky sám o sobě **nijak nepomáhá dopředu**: neubližuje, nezrychluje a soupeře nezastaví. Na obrazovce je to drátěná bublina kolem auta, která tepe a **poslední vteřinu bliká**, ať je poznat, že dohasíná.
 
-**ZÁBRANA** je přesný opak – nechrání, ale **drží pozici**. Za autem se napříč celou tratí postaví stěna (7 metrů za zadním nárazníkem, přes celou šířku vozovky, ve volném úseku přes celý koridor) a **jede s ním**. Kdo je v závodě za majitelem, ten se přes ni nedostane: stěna mu sebere jen tu část rychlosti, kterou ji dohání, takže **se srovná na tempo majitele a jede dál za ním** – nezůstane stát a neodrazí se dozadu. Kdo už je vepředu, toho se netýká. Geometrie stěny je v `game/barrier.ts` a používá ji **jak fyzika, tak vykreslování**, takže stěna opravdu stojí tam, kde je vidět. Přeskočit se dá: kdo je víc než pět metrů nad tratí (třeba po skoku), stěnou proletí. Na volném placu zábrana nefunguje – tam se nezávodí, takže se tlačítkem jen nic nestane a náboj zůstane. Naměřeno na dvou autech na stejné rovince: bez zábrany pronásledovatel za čtyři vteřiny ujede vedoucímu o 44 metrů, se zábranou zůstane šest metrů za ním.
+**ZÁBRANA** je přesný opak – nechrání, ale **drží pozici**. Za autem se napříč celou tratí postaví stěna a **jede s ním**. Kdo je za ní, ten se přes ni nedostane: stěna mu sebere jen tu část rychlosti, kterou ji dohání, takže **se srovná na tempo majitele a jede dál za ním** – nezůstane stát a neodrazí se dozadu.
+
+**Zapnout se dá kdykoli**: na jakékoli trati, i na volném placu, i když jedna stěna zrovna běží (pak se jen rozběhne znovu od pěti vteřin). Jediné, co ji zastaví, je prázdný zásobník.
+
+Stěna stojí **4,2 m za středem auta**, tedy necelé dva metry za zadním nárazníkem. Je to schválně takhle těsně: kdyby stála dál, ten, kdo ti v tu chvíli sedí na nárazníku, by zůstal **před** ní a v klidu by předjel. Takhle se dá zapnout i na poslední chvíli. Jediná situace, kterou nezachrání, je soupeř, který už je **bokem vedle tebe** – ten je před stěnou a tu stěna zpátky nevrátí.
+
+Geometrie stěny je v `game/barrier.ts` a používá ji **jak fyzika, tak vykreslování**, takže stěna opravdu stojí tam, kde je vidět. Šířka sedí na vozovku (ve volném úseku na celý koridor), výška je 5 m – kdo po skoku letí výš, ten stěnou proletí. Okno, ve kterém stěna auto chytá, se roztahuje o dráhu, kterou auto urazí za jeden snímek, takže **stěnou nikdo neproletí ani se zapnutým nitrem**.
+
+Naměřeno (boti řídí sami, vedoucí jede pomalejší auto a slabšího bota, takže by ho stíhač normálně nechal stát):
+
+| situace | výsledek |
+| --- | --- |
+| bez zábrany | stíhač předjede a za 6 s je 160 m vepředu |
+| se zábranou | nikdo nepředjede, drží se 4 m za majitelem |
+| zábrana vyprší | stíhač předjede a je 202 m vepředu |
+| tři stíhači najednou | nepředjede ani jeden |
+| zapnuto, až když je stíhač 3 m za mnou | nepředjede |
+| stíhač s nitrem (95 m/s) | nepředjede, stěnou neproletí |
+| stíhač už je bokem vedle mě | projede – stěna je za ním |
+
 
 AI zbraň používá podle toho, co dostala: raketu posílá na cíl před sebou, hák na toho, kdo ujíždí (a je dál než 12 m, aby se vyplatil), miny i míčky pouští, až když jí někdo sedí na zadku, opravu nechává na chvíli, kdy jí zbývá pod 45 % plechu, nitro pálí na rovince, štít zapíná, až když to schytává (pod 70 % plechu nebo do 2,5 s od zásahu), a zábranu staví jen tehdy, když jí někdo opravdu sedí na zadku (do 26 m). Do hlavního slotu dostávají boti jen útočné zbraně – bot, který by uměl jen opravovat, by v závodě nikomu nevadil.
 

@@ -537,7 +537,7 @@ export class Sim {
       this.stepCar(c, dt);
     }
     this.collideCars();
-    this.stepBarriers();
+    this.stepBarriers(dt);
     this.stepVolcano(dt);
     this.stepWeapons(dt);
     this.stepPickups(dt);
@@ -559,28 +559,28 @@ export class Sim {
    * napříč tratí; kdo je za ní, přes ni neprojede. Řeší se až po pohybu všech aut,
    * aby stěna stála tam, kde auto opravdu skončilo.
    */
-  private stepBarriers() {
-    if (this.phase !== 'racing' || this.track.def.open) return;
+  private stepBarriers(dt: number) {
+    if (this.phase !== 'racing') return;
     for (const owner of this.cars) {
       if (owner.wall <= 0 || owner.dead || owner.finished) continue;
       const b = barrierPose(this.track, owner);
-      const op = this.progress(owner);
       for (const o of this.cars) {
         if (o === owner || o.dead || o.finished) continue;
-        // jen auta, která jsou v závodě za majitelem – kdo už je vepředu, toho stěna nezajímá
-        if (this.progress(o) > op) continue;
+        // Měří se jen to, o kolik auto stěnu dohání – stěna jede s majitelem.
+        // Kdo se od ní vzdaluje (jede vepředu nebo couvá), toho se netýká; proto
+        // se nemusí řešit pořadí v závodě a stěna funguje i na volném placu.
+        const vn = (o.vx - owner.vx) * b.tx + (o.vz - owner.vz) * b.tz;
+        if (vn <= 0) continue;
         // jak hluboko je auto za čelem stěny a jak daleko od její osy
         const s = (o.x - b.x) * b.tx + (o.z - b.z) * b.tz;
-        if (s <= 0 || s > BARRIER_BITE) continue;
+        // okno se roztahuje o dráhu za snímek, ať stěnou nikdo neproletí mezi dvěma kroky
+        if (s <= 0 || s > BARRIER_BITE + vn * dt) continue;
         const lat = (o.x - b.x) * b.nx + (o.z - b.z) * b.nz;
         if (Math.abs(lat) > b.half) continue;
         if (Math.abs(o.y - b.y) > BARRIER_HEIGHT) continue;   // přes stěnu se dá přeletět
         o.x -= b.tx * s; o.z -= b.tz * s;
-        // Měří se jen to, o kolik auto stěnu dohání – stěna jede s majitelem.
-        // Proto se za ní dá držet jeho tempo; kdo do ní vletí, srovná se na jeho rychlost,
-        // ale nezůstane stát (a hlavně se neodrazí dozadu).
-        const vn = (o.vx - owner.vx) * b.tx + (o.vz - owner.vz) * b.tz;
-        if (vn <= 0) continue;
+        // Kdo do stěny vletí, srovná se na rychlost majitele a jede dál za ním –
+        // nezůstane stát a hlavně se neodrazí dozadu.
         o.vx -= b.tx * vn * 1.1; o.vz -= b.tz * vn * 1.1;
         // hlásí se jen pořádný náraz – kdo se o stěnu jen opírá plynem, ten jiskry nedělá
         if (vn > 4) this.events.push({ t: 'barrier', car: o.id, x: o.x, z: o.z, y: o.y + 0.9, force: vn });
@@ -1428,8 +1428,8 @@ export class Sim {
     if (g.id === 'repair') return c.hp < c.stats.hp - 0.5;
     if (g.id === 'nitro') return c.boost <= 0.2;
     if (g.id === 'shield') return c.guard <= 0.2;
-    // na volném placu se nezávodí, takže ani stěnu proti předjíždění není proč stavět
-    if (g.id === 'block') return c.wall <= 0.2 && !this.track.def.open;
+    // zábrana jde zapnout kdykoli – i když jedna zrovna běží (začne znovu od pěti vteřin)
+    if (g.id === 'block') return true;
     return true;
   }
 

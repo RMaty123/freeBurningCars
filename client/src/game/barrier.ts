@@ -9,11 +9,19 @@
  */
 import type { Track } from './track';
 
-/** jak daleko za autem stěna stojí (m) – aby nedřela o zadní nárazník */
-export const BARRIER_GAP = 7;
+/**
+ * Jak daleko za autem stěna stojí (m). Měří se od středu auta, takže z toho zbyde
+ * necelé dva metry za zadním nárazníkem. Schválně takhle těsně: kdyby stála dál,
+ * ten, kdo ti v tu chvíli sedí na nárazníku, by zůstal před ní a v klidu by předjel.
+ */
+export const BARRIER_GAP = 4.2;
 /** jak je stěna vysoká (m) – jen pro vykreslení */
 export const BARRIER_HEIGHT = 5;
-/** jak hluboko za stěnu smí auto zajet, než ho vytlačí zpátky (m) */
+/**
+ * Jak hluboko za čelo stěny se auto smí dostat, než ho vytlačí zpátky (m).
+ * K tomu se ještě přičítá dráha, kterou auto urazí za jeden snímek – jinak by
+ * při velkém rozdílu rychlostí stěnou proletělo mezi dvěma snímky.
+ */
 export const BARRIER_BITE = 2.5;
 
 export interface BarrierPose {
