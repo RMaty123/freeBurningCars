@@ -67,6 +67,12 @@ export const ROCKET_COLORS = { metal: 0x6d7047, dark: 0x15171a, stripe: 0xf2c230
 /** Hák je ocelový s modrým naviják­em – modrá ho odliší od žluté rakety a červené miny. */
 export const HOOK_COLORS = { metal: 0x9aa6b4, dark: 0x15181c, stripe: 0x2f7fa8 };
 
+/** Bedna s nářadím: šedý plech, zelené víko – zelená patří ve hře opravě. */
+export const REPAIR_COLORS = { metal: 0xb9c0c8, dark: 0x1a1d22, stripe: 0x2f9f58 };
+
+/** Kanystr s nitrem: modrá tlaková láhev s bílým pruhem. */
+export const NITRO_COLORS = { metal: 0x2f86c8, dark: 0x14181d, stripe: 0xe8eef5 };
+
 /**
  * Hlavice háku v herním měřítku: kužel se třemi drápy dozadu. Míří do +Z.
  * Používá ji nabídka i závod (gameView ji kreslí instancovaně), ať je to pořád týž kus železa.
@@ -245,11 +251,15 @@ export function buildSec(sec: SecStats): SecVisual {
   const p = sec.id === 'mine' ? minePreviewParts()
     : sec.id === 'ball' ? ballPreviewParts()
     : sec.id === 'hook' ? hookPreviewParts()
+    : sec.id === 'repair' ? repairPreviewParts()
+    : sec.id === 'nitro' ? nitroPreviewParts()
     : rocketParts();
   // mina a raketa mají vlastní paletu, vysypávač míčků jede na společné
   const pal = sec.id === 'mine' ? MINE_COLORS
     : sec.id === 'rocket' ? ROCKET_COLORS
     : sec.id === 'hook' ? HOOK_COLORS
+    : sec.id === 'repair' ? REPAIR_COLORS
+    : sec.id === 'nitro' ? NITRO_COLORS
     : PART_COLORS;
   const metal = new THREE.MeshStandardMaterial({ color: pal.metal, metalness: 0.85, roughness: 0.3 });
   const dark = new THREE.MeshStandardMaterial({ color: pal.dark, metalness: 0.5, roughness: 0.6 });
@@ -286,11 +296,73 @@ function minePreviewParts(): SecParts {
   put(mineParts(), new THREE.Matrix4().compose(
     new THREE.Vector3(-0.38, top + 0.2, -0.2), new THREE.Quaternion().setFromEuler(new THREE.Euler(1.12, -0.25, -0.08)), new THREE.Vector3(S, S, S),
   ));
-  // podstavec: patka, sloupek a šestihranný tácek
+  pedestal(out, top);
+  return out;
+}
+
+/** Podstavec, na kterém v nabídce stojí všechny kusy – aby vyšly do stejné výšky. */
+function pedestal(out: SecParts, top: number) {
   out.metal.push(cyl(0.3, 0.05, 0, 0.025, 0, 'y', 6));
   out.dark.push(cyl(0.1, top - 0.05, 0, (top - 0.05) / 2 + 0.05, 0, 'y', 10));
   out.dark.push(cyl(0.66, 0.05, 0, top - 0.025, 0, 'y', 6));
   out.metal.push(cyl(0.68, 0.03, 0, top, 0, 'y', 6));
+}
+
+/** OPRAVA: plechová bedna s nářadím, zeleným víkem, křížem na víku a klíčem navrchu. */
+function repairPreviewParts(): SecParts {
+  const out: SecParts = { metal: [], dark: [], stripe: [], glow: [] };
+  const top = 0.33;
+  const lid = top + 0.52;
+  // tělo bedny a víko
+  out.metal.push(box(1.06, 0.46, 0.66, 0, top + 0.25, 0));
+  out.stripe.push(box(1.1, 0.14, 0.7, 0, lid - 0.05, 0));
+  out.dark.push(box(1.12, 0.05, 0.12, 0, top + 0.47, 0));
+  // přezky na čele
+  for (const sx of [-1, 1]) out.dark.push(box(0.12, 0.16, 0.05, sx * 0.3, top + 0.42, 0.34));
+  // držadlo nad víkem
+  for (const sx of [-1, 1]) out.dark.push(box(0.07, 0.14, 0.07, sx * 0.19, lid + 0.07, -0.16));
+  out.dark.push(box(0.45, 0.06, 0.06, 0, lid + 0.13, -0.16));
+  // svítící kříž na víku – vidět ho ze všech stran
+  out.glow.push(box(0.34, 0.04, 0.1, 0, lid + 0.03, 0.12));
+  out.glow.push(box(0.1, 0.04, 0.34, 0, lid + 0.03, 0.12));
+  // nohy, ať bedna nesedí přímo na tácku
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) out.dark.push(box(0.12, 0.05, 0.12, sx * 0.42, top + 0.025, sz * 0.24));
+  // montážní klíč položený přes víko
+  const wr = new THREE.Matrix4().compose(
+    new THREE.Vector3(0.1, lid + 0.07, 0.3),
+    new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0.42)),
+    new THREE.Vector3(1, 1, 1),
+  );
+  out.metal.push(prep(box(0.08, 0.6, 0.06)).applyMatrix4(wr));
+  out.metal.push(prep(box(0.22, 0.15, 0.06, 0, 0.32, 0)).applyMatrix4(wr));
+  out.dark.push(prep(box(0.1, 0.08, 0.07, 0, 0.35, 0)).applyMatrix4(wr));
+  pedestal(out, top);
+  return out;
+}
+
+/** NITRO: tlaková láhev s ventilem a druhá opřená za ní. */
+function nitroPreviewParts(): SecParts {
+  const out: SecParts = { metal: [], dark: [], stripe: [], glow: [] };
+  const top = 0.33;
+  const bottle = (m: THREE.Matrix4) => {
+    out.metal.push(prep(cyl(0.2, 0.72, 0, 0.36, 0)).applyMatrix4(m));
+    out.metal.push(prep(cyl(0.2, 0.12, 0, 0.78, 0, 'y', 12, 0.11)).applyMatrix4(m));
+    out.dark.push(prep(cyl(0.07, 0.12, 0, 0.9, 0)).applyMatrix4(m));
+    out.dark.push(prep(cyl(0.13, 0.04, 0, 0.97, 0, 'y', 8)).applyMatrix4(m));
+    out.stripe.push(prep(cyl(0.205, 0.1, 0, 0.5, 0)).applyMatrix4(m));
+    out.stripe.push(prep(cyl(0.205, 0.1, 0, 0.26, 0)).applyMatrix4(m));
+    out.glow.push(prep(box(0.16, 0.16, 0.03, 0, 0.38, 0.2)).applyMatrix4(m));
+  };
+  const I = new THREE.Quaternion();
+  const one = new THREE.Vector3(1, 1, 1);
+  bottle(new THREE.Matrix4().compose(new THREE.Vector3(0.22, top, 0.1), I, one));
+  bottle(new THREE.Matrix4().compose(
+    new THREE.Vector3(-0.34, top + 0.08, -0.18),
+    new THREE.Quaternion().setFromEuler(new THREE.Euler(0.22, 0.4, 0.3)), new THREE.Vector3(0.88, 0.88, 0.88),
+  ));
+  // hadice přes podstavec
+  out.dark.push(cyl(0.045, 0.5, 0.0, top + 0.05, 0.3, 'x', 8));
+  pedestal(out, top);
   return out;
 }
 

@@ -14,21 +14,24 @@ export interface InputState {
   f: boolean;
   /** FIRE 2 – sekundární zbraň (rakety / miny) */
   r: boolean;
+  /** druhá půlka tlačítka FIRE 2 – jen auta se dvěma sloty */
+  r2: boolean;
   /** drift */
   d: boolean;
 }
 
-export const EMPTY_INPUT: InputState = { s: 0, b: 0, f: false, r: false, d: false };
+export const EMPTY_INPUT: InputState = { s: 0, b: 0, f: false, r: false, r2: false, d: false };
 
 /**
  * Vstup se po síti posílá jako jedno celé číslo, ne jako objekt – ušetří to většinu paketu
  * (z ~60 bajtů na ~14) i práci s JSONem na obou stranách. Rozložení bitů:
- *   bit 0 = FIRE 1, bit 1 = FIRE 2, bit 2 = drift, bity 3–6 = brzda 0–10, bity 7+ = zatáčení 0–200.
+ *   bit 0 = FIRE 1, bit 1 = FIRE 2, bit 2 = drift, bity 3–6 = brzda 0–10,
+ *   bity 7–14 = zatáčení 0–200, bit 15 = druhá půlka FIRE 2.
  */
 export function packInput(i: InputState): number {
   const s = Math.round((Math.max(-1, Math.min(1, i.s)) + 1) * 100);   // 0…200
   const b = Math.round(Math.max(0, Math.min(1, i.b)) * 10);           // 0…10
-  return (s << 7) | (b << 3) | (i.d ? 4 : 0) | (i.r ? 2 : 0) | (i.f ? 1 : 0);
+  return (i.r2 ? 32768 : 0) | (s << 7) | (b << 3) | (i.d ? 4 : 0) | (i.r ? 2 : 0) | (i.f ? 1 : 0);
 }
 
 export function unpackInput(n: number): InputState {
@@ -37,6 +40,7 @@ export function unpackInput(n: number): InputState {
     b: ((n >> 3) & 15) / 10,
     d: (n & 4) !== 0,
     r: (n & 2) !== 0,
+    r2: (n & 32768) !== 0,
     f: (n & 1) !== 0,
   };
 }
@@ -94,6 +98,10 @@ export type HostMsg =
       carIdx: number;
       gunIdx: number;
       secIdx: number;
+      /** druhá zbraň FIRE 2 (auta se dvěma sloty), jinak -1 */
+      secIdx2: number;
+      /** kolik zbraní FIRE 2 si tohle auto vybírá (1 nebo 2) */
+      secSlots: number;
       ready: boolean;
       master: boolean;
       /** připojil se během závodu a čeká na další */
@@ -132,6 +140,9 @@ export type HostMsg =
       /** která sekundární zbraň (ikona v HUD na telefonu) */
       sec: SecKind;
       ammo: number;
+      /** druhá zbraň FIRE 2, když ji auto má – tlačítko se pak rozdělí na dvě půlky */
+      sec2?: SecKind;
+      ammo2?: number;
       dead: boolean;
       finished: boolean;
       /** nabití laseru 0…1 (u ostatních zbraní 0) */

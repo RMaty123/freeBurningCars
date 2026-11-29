@@ -66,6 +66,10 @@ export interface Screen {
   onRoom?(info: RoomInfo): void;
 }
 
+/** sekundární zbraně, kterými se dá útočit (zbytek se používá sám na sebe) */
+const ATTACK_SECS = SECONDARIES.filter((s) => !s.self);
+const SUPPORT_SECS = SECONDARIES.filter((s) => s.self);
+
 export class App {
   readonly view: GameView;
   readonly hud = new Hud();
@@ -152,6 +156,10 @@ export class App {
     this.worldIdx = i;
   }
 
+  /**
+   * Boti dostávají zbraně na střídačku. Útočné do hlavního slotu, oprava a nitro
+   * jen do druhého – bot, který by uměl jen opravovat, by v závodě nikomu nevadil.
+   */
   aiEntries(n: number, startAt = 0): CarEntry[] {
     const out: CarEntry[] = [];
     for (let i = 0; i < n; i++) {
@@ -160,8 +168,13 @@ export class App {
       const color = carColor(typeIdx);
       // boti mají zbraně na střídačku, ať je v závodě vidět všechno
       const gun = GUNS[(i + startAt) % GUNS.length];
-      const sec = SECONDARIES[(i + startAt) % SECONDARIES.length];
-      out.push({ name: AI_NAMES[k], color, tagColor: color, typeIdx, stats: CAR_TYPES[typeIdx], gun, sec, human: false, pid: null });
+      // do prvního slotu patří jen útočné zbraně – jinak by bot s opravou nikoho neohrozil
+      const sec = ATTACK_SECS[(i + startAt) % ATTACK_SECS.length];
+      // šrot se dvěma sloty si do druhého bere oprava / nitro, ať je v závodě vidět i tohle
+      const sec2 = (CAR_TYPES[typeIdx].secSlots ?? 1) > 1
+        ? SUPPORT_SECS[(i + startAt) % SUPPORT_SECS.length]
+        : null;
+      out.push({ name: AI_NAMES[k], color, tagColor: color, typeIdx, stats: CAR_TYPES[typeIdx], gun, sec, sec2, human: false, pid: null });
     }
     return out;
   }

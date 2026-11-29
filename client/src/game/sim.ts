@@ -18,6 +18,8 @@ export interface CarInput {
   brake: number;    // 0…1 (při stání = zpátečka)
   fire: boolean;
   secondary: boolean;
+  /** druhý slot FIRE 2 – mají ho jen auta s `secSlots: 2` */
+  secondary2: boolean;
   /** tlačítko DRIFT – zadek auta ujede a auto se rychleji stáčí */
   drift: boolean;
 }
@@ -85,6 +87,10 @@ export interface Car {
   /** sekundární zbraň (FIRE 2) */
   sec: SecStats;
   secAmmo: number;
+  /** druhá sekundární zbraň – jen u aut s dvěma sloty, jinak null */
+  sec2: SecStats | null;
+  secAmmo2: number;
+  secCd2: number;
   /** primární zbraň (FIRE 1) */
   gun: GunStats;
   /** nabití laseru (s) – u ostatních zbraní 0 */
@@ -243,6 +249,8 @@ export interface CarEntry {
   gun: GunStats;
   /** vybraná sekundární zbraň */
   sec: SecStats;
+  /** druhá sekundární zbraň (jen auta se dvěma sloty) */
+  sec2?: SecStats | null;
   /** cheat: pomocné brzdy – auto si samo ubere rychlost před zatáčkou (každý hráč zvlášť) */
   assist?: boolean;
   human: boolean;
@@ -427,7 +435,7 @@ export class Sim {
         name: e.name, color: e.color, tagColor: e.tagColor, typeIdx: e.typeIdx, stats: e.stats,
         human: e.human, pid: e.pid, analog: !!e.analog, engineOff: false,
         ai: newAI(this.rnd, skill),
-        input: { steer: 0, throttle: 0, brake: 0, fire: false, secondary: false, drift: false },
+        input: { steer: 0, throttle: 0, brake: 0, fire: false, secondary: false, secondary2: false, drift: false },
         x: track.x[ti] + track.nx[ti] * off,
         z: track.z[ti] + track.nz[ti] * off,
         y: track.y[ti],
@@ -438,7 +446,7 @@ export class Sim {
         vx: 0, vz: 0, speed: 0, slip: 0, steer: 0, yawRate: 0, accel: 0,
         ti, lat: off, lap: -1, rank: k + 1, wrongWay: 0,
         hp: e.stats.hp, boost: 0, nitro: 0, nitroOn: false, drifting: false,
-        sec: e.sec, secAmmo: e.sec.ammo, gun: e.gun, assist: !!e.assist, assistK: 0, assistLift: 0, charge: 0, firePrev: false,
+        sec: e.sec, secAmmo: e.sec.ammo, sec2: e.sec2 ?? null, secAmmo2: e.sec2?.ammo ?? 0, secCd2: 0, gun: e.gun, assist: !!e.assist, assistK: 0, assistLift: 0, charge: 0, firePrev: false,
         jam: 0, jamT: 0, jamEvery: 0.5, jamDir: 1, beam: 0, beamT: 0, beamLen: [], beamHitAt: [],
         fireCd: 0, secCd: 0, gunSide: 1,
         dead: false, deadT: 0, invuln: 0, hitFlash: 0, lastHitBy: -1, lastHitT: -99, wallT: 0,
@@ -588,7 +596,7 @@ export class Sim {
   private stepCar(c: Car, dt: number) {
     const tr = this.track;
     const st = c.stats;
-    c.fireCd -= dt; c.secCd -= dt;
+    c.fireCd -= dt; c.secCd -= dt; c.secCd2 -= dt;
     c.invuln = Math.max(0, c.invuln - dt);
     c.hitFlash = Math.max(0, c.hitFlash - dt);
     c.wallT = Math.max(0, c.wallT - dt);
@@ -724,7 +732,8 @@ export class Sim {
       if (c.gun.kind === 'beam') this.stepCharge(c, inp.fire, dt);
       else if (c.gun.kind === 'emp') this.stepEmp(c, inp.fire && !c.firePrev, dt);
       else if (inp.fire && c.fireCd <= 0) this.fireGun(c);
-      if (inp.secondary && c.secCd <= 0 && c.secAmmo > 0) this.fireSecondary(c);
+      if (inp.secondary && c.secCd <= 0 && c.secAmmo > 0 && this.secUseful(c, c.sec)) this.fireSecondary(c, 0);
+      if (inp.secondary2 && c.sec2 && c.secCd2 <= 0 && c.secAmmo2 > 0 && this.secUseful(c, c.sec2)) this.fireSecondary(c, 1);
     } else if (c.gun.kind !== 'bullet') {
       c.charge = 0;
     }
@@ -1316,11 +1325,27 @@ export class Sim {
     }
   }
 
-  private fireSecondary(c: Car) {
-    const g = c.sec;
-    c.secAmmo--;
-    c.secCd = g.cd;
+  /**
+   * Má smysl to teď použít? Opravu při plném plechu a nitro při běžícím nitru zbytečně
+   * nespálíme – tlačítko prostě nic neudělá a náboj zůstane na později.
+   */
+  private secUseful(c: Car, g: SecStats): boolean {
+    if (g.id === 'repair') return c.hp < c.stats.hp - 0.5;
+    if (g.id === 'nitro') return c.boost <= 0.2;
+    return true;
+  }
+
+  private fireSecondary(c: Car, slot: 0 | 1) {
+    const g = slot === 0 ? c.sec : c.sec2!;
+    if (slot === 0) { c.secAmmo--; c.secCd = g.cd; } else { c.secAmmo2--; c.secCd2 = g.cd; }
     const fx = Math.sin(c.h), fz = Math.cos(c.h);
+    if (g.self) {
+      // oprava a nitro nic nevystřelí – udělají to samé, co bedna na trati
+      if (g.heal) c.hp = Math.min(c.stats.hp, c.hp + c.stats.hp * g.heal);
+      if (g.boost) c.boost = g.boost;
+      this.events.push({ t: 'pickup', car: c.id, kind: g.id === 'repair' ? 'repair' : 'nitro', x: c.x, z: c.z, y: c.y });
+      return;
+    }
     if (g.id === 'hook') {
       // hák letí z vrhače na pravé straně kapoty; ve vzduchu může být jen jeden
       const i = this.hooks.findIndex((h) => h.owner === c.id);
@@ -1655,8 +1680,9 @@ export class Sim {
         } else if (p.kind === 'nitro') {
           c.boost = BOOST_TIME;
         } else {
-          // bedna s municí doplní tu sekundární zbraň, se kterou hráč jede
+          // bedna s municí doplní obě sekundární zbraně, se kterými hráč jede
           c.secAmmo = Math.min(c.sec.maxAmmo, c.secAmmo + c.sec.pickup);
+          if (c.sec2) c.secAmmo2 = Math.min(c.sec2.maxAmmo, c.secAmmo2 + c.sec2.pickup);
         }
         p.cooldown = 7;
         this.events.push({ t: 'pickup', car: c.id, kind: p.kind, x: p.x, z: p.z, y: p.y });

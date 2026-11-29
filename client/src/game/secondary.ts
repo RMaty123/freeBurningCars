@@ -8,9 +8,13 @@
  * `rocket` = naváděná raketa dopředu,
  * `mine`   = mina položená za auto,
  * `ball`   = dávka míčků, které se za autem rozletí a rozkutálí,
- * `hook`   = lanový hák, který se zahákne do cizího auta a přitáhne k němu to tvoje.
+ * `hook`   = lanový hák, který se zahákne do cizího auta a přitáhne k němu to tvoje,
+ * `repair` = polní oprava: spraví kus plechu na místě (to samé, co bedna se zdravím),
+ * `nitro`  = kanystr s nitrem: nakopne auto (to samé, co bedna s nitrem).
+ *
+ * Poslední dvě na nikoho nestřílí – používají se samy na sebe. V datech je pozná `self`.
  */
-export type SecKind = 'rocket' | 'mine' | 'ball' | 'hook';
+export type SecKind = 'rocket' | 'mine' | 'ball' | 'hook' | 'repair' | 'nitro';
 
 export interface SecStats {
   id: SecKind;
@@ -35,6 +39,13 @@ export interface SecStats {
   dmg: number;
   /** poloměr výbuchu (m) */
   radius: number;
+
+  /** použije se sám na sebe (oprava, nitro) – nic nevystřelí a nikoho netrefí */
+  self?: boolean;
+  /** `repair`: kolik životů to spraví, jako podíl z maxima (0,45 = 45 %) */
+  heal?: number;
+  /** `nitro`: na kolik sekund to auto nakopne */
+  boost?: number;
 
   /** `mine` a `ball`: za jak dlouho se náboj natáhne a začne reagovat (s) */
   arm?: number;

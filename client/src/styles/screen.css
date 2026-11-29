@@ -239,6 +239,7 @@ kbd {
 .cs-pips { display: grid; grid-template-columns: repeat(10, 1fr); gap: calc(var(--u) * 0.35); }
 .cs-pips i { height: calc(var(--u) * 2); background: #3a3a3a; }
 .cs-pips i.on { background: linear-gradient(180deg, #ffc21a, #f39a00); }
+.cs-perk { margin-top: calc(var(--u) * 0.8); align-self: center; padding: calc(var(--u) * 0.4) calc(var(--u) * 1.4); border: 1px solid #ffb300; border-radius: calc(var(--u) * 0.8); color: #ffb300; font-size: calc(var(--u) * 2); letter-spacing: 0.08em; white-space: nowrap; }
 .cs-status { text-align: center; margin-top: calc(var(--u) * 1); font-family: var(--body); font-weight: 800; font-size: calc(var(--u) * 2.3); letter-spacing: 0.06em; color: #fff; text-shadow: 0 0 0.6em #000, 0 0.1em 0.2em #000; }
 .cs-panel.ready .cs-status { color: #58e36a; }
 .cs-stamp {
@@ -289,6 +290,9 @@ kbd {
 .v-weapon canvas { width: calc(var(--u) * 7); height: calc(var(--u) * 7); }
 .v-weapon b { font-weight: 400; font-size: calc(var(--u) * 6.4); }
 .view.noammo .v-weapon { opacity: 0.4; }
+/* auta se dvěma zbraněmi FIRE 2 mají druhé počitadlo hned nad prvním */
+.v-weapon.two { bottom: calc(var(--u) * 22); }
+.v-weapon.two.noammo { opacity: 0.4; }
 .v-msg { position: absolute; left: 0; right: 0; top: 24%; text-align: center; font-style: italic; font-size: calc(var(--u) * 11); letter-spacing: 0.03em; opacity: 0; transform: scale(0.7) skewX(-6deg); transition: opacity 0.25s, transform 0.25s; color: #fff; -webkit-text-stroke: calc(var(--u) * 0.3) rgba(0, 0, 0, 0.75); paint-order: stroke fill; }
 .v-msg.show { opacity: 1; transform: scale(1) skewX(-6deg); }
 .v-msg.good { color: #9dff6a; }

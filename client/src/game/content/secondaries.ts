@@ -9,6 +9,11 @@
  *   MINY   20 kusů, bedna přidá 6 (strop 20) – slabší rána, zato se dají sypat po trati
  *   MÍČKY  15 dávek po osmi, bedna přidá 4 – jeden míček dá pětinu miny, ale leží jich tam osm
  *   HÁK     4 výstřely, bedna přidá 2 – sám nezabíjí, ale přitáhne tě k soupeři
+ *   OPRAVA  2 kusy, bedna přidá 1 (strop 3) – spraví 45 % plechu, ale dlouho se nabíjí
+ *   NITRO   3 kusy, bedna přidá 2 (strop 5) – nakopne auto na 3 s
+ *
+ * OPRAVA a NITRO nejsou zbraně: použijí se samy na sebe a dělají to samé, co bedny na trati.
+ * Jsou úmyslně slabší než bedna (ta spraví 50 %), aby se vyplatilo bedny po trati sbírat.
  */
 import type { SecStats } from '../secondary';
 
@@ -51,6 +56,24 @@ export const SECONDARIES: SecStats[] = [
     hookSpeed: 120, hookRange: 95, grab: 6.5, pull: 30, hold: 2.4,
     // vrhač si cíl v kuželu před autem doměří a střílí tam, kde cíl za letu bude
     cone: 0.4, aimMax: 0.5,
+  },
+  {
+    id: 'repair',
+    name: 'OPRAVA',
+    tagline: 'Polní oprava: spraví kus plechu rovnou za jízdy. Nabíjí se dlouho.',
+    color: 0x41d97a,
+    ammo: 2, maxAmmo: 3, pickup: 1, cd: 7,
+    dmg: 0, radius: 0,
+    self: true, heal: 0.45,
+  },
+  {
+    id: 'nitro',
+    name: 'NITRO',
+    tagline: 'Kanystr s nitrem. Nakopne auto, kdykoli si řekneš.',
+    color: 0x49d0ff,
+    ammo: 3, maxAmmo: 5, pickup: 2, cd: 4.5,
+    dmg: 0, radius: 0,
+    self: true, boost: 3,
   },
 ];
 

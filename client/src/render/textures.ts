@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { mulberry } from '../game/sim';
 import type { ThemeId } from '../game/track';
 import type { PickupKind } from '../game/sim';
+import type { SecKind } from '../game/secondary';
 
 function canvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
   const c = document.createElement('canvas');
@@ -328,7 +329,7 @@ export function pickupTexture(kind: PickupKind): THREE.CanvasTexture {
   return tex(c, false);
 }
 
-export function drawPickupIcon(g: CanvasRenderingContext2D, kind: PickupKind | 'mine' | 'ball' | 'hook', cx: number, cy: number, r: number, color: string) {
+export function drawPickupIcon(g: CanvasRenderingContext2D, kind: PickupKind | SecKind, cx: number, cy: number, r: number, color: string) {
   g.save();
   g.translate(cx, cy);
   g.fillStyle = color; g.strokeStyle = color;

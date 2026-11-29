@@ -6,6 +6,7 @@
  * které loví, nebo náhodný bod kus dál – a pořád po sobě střílí.
  */
 import { maxCornerSpeed, type Car, type Sim } from './sim';
+import type { SecStats } from './secondary';
 import { SURFACES } from './terrain';
 import { wrapIdx } from './track';
 
@@ -26,6 +27,8 @@ export interface AIState {
   roamT: number;
   /** jak ochotně se pouští do honičky (0.5–1) */
   hunt: number;
+  /** kdy smí AI znovu použít druhý slot FIRE 2 */
+  secT2: number;
   /** ve volném úseku: vybraná stopa (m od osy) a kdy ji hledat znovu */
   wildLane: number;
   wildT: number;
@@ -49,6 +52,7 @@ export function newAI(rnd: () => number, skill: number): AIState {
     hunt: 0.5 + rnd() * 0.5,
     wildLane: 0,
     wildT: 0,
+    secT2: 0,
   };
 }
 
@@ -65,7 +69,7 @@ function angDiff(a: number, b: number): number {
 export function aiThink(sim: Sim, c: Car, dt: number) {
   const tr = sim.track, ai = c.ai, inp = c.input;
   if (c.dead) {
-    inp.steer = 0; inp.throttle = 0; inp.brake = 0; inp.fire = false; inp.secondary = false; inp.drift = false;
+    inp.steer = 0; inp.throttle = 0; inp.brake = 0; inp.fire = false; inp.secondary = false; inp.secondary2 = false; inp.drift = false;
     return;
   }
   const cruising = c.finished;
@@ -168,7 +172,7 @@ export function aiThink(sim: Sim, c: Car, dt: number) {
   }
 
   // --- zbraně
-  let fire = false, sec = false;
+  let fire = false, sec = false, sec2 = false;
   if (!cruising && sim.phase === 'racing' && sim.time > 3) {
     ai.burstT -= dt;
     if (sim.findTarget(c, 0.13, 70)) {
@@ -176,14 +180,19 @@ export function aiThink(sim: Sim, c: Car, dt: number) {
       fire = ai.burstT > 0;
     }
     ai.secT -= dt;
-    if (c.secAmmo > 0 && ai.secT <= 0 && wantSecondary(sim, c, 0.22, 90)) {
+    if (c.secAmmo > 0 && ai.secT <= 0 && wantSecondary(sim, c, c.sec, 0.22, 90)) {
       sec = true;
-      ai.secT = secPause(sim, c);
+      ai.secT = secPause(sim, c.sec);
+    }
+    ai.secT2 -= dt;
+    if (c.sec2 && c.secAmmo2 > 0 && ai.secT2 <= 0 && wantSecondary(sim, c, c.sec2, 0.22, 90)) {
+      sec2 = true;
+      ai.secT2 = secPause(sim, c.sec2);
     }
   }
 
   inp.steer = steer; inp.throttle = throttle; inp.brake = brake;
-  inp.fire = fire; inp.secondary = sec; inp.drift = false;
+  inp.fire = fire; inp.secondary = sec; inp.secondary2 = sec2; inp.drift = false;
 }
 
 /**
@@ -256,7 +265,7 @@ function aiRoam(sim: Sim, c: Car, dt: number, fx: number, fz: number) {
   }
 
   // --- zbraně
-  let fire = false, sec = false;
+  let fire = false, sec = false, sec2 = false;
   if (sim.phase === 'racing' && sim.time > 3) {
     ai.burstT -= dt;
     if (sim.findTarget(c, 0.16, 85)) {
@@ -264,14 +273,19 @@ function aiRoam(sim: Sim, c: Car, dt: number, fx: number, fz: number) {
       fire = ai.burstT > 0;
     }
     ai.secT -= dt;
-    if (c.secAmmo > 0 && ai.secT <= 0 && wantSecondary(sim, c, 0.24, 110)) {
+    if (c.secAmmo > 0 && ai.secT <= 0 && wantSecondary(sim, c, c.sec, 0.24, 110)) {
       sec = true;
-      ai.secT = secPause(sim, c);
+      ai.secT = secPause(sim, c.sec);
+    }
+    ai.secT2 -= dt;
+    if (c.sec2 && c.secAmmo2 > 0 && ai.secT2 <= 0 && wantSecondary(sim, c, c.sec2, 0.24, 110)) {
+      sec2 = true;
+      ai.secT2 = secPause(sim, c.sec2);
     }
   }
 
   inp.steer = steer; inp.throttle = throttle; inp.brake = brake;
-  inp.fire = fire; inp.secondary = sec; inp.drift = false;
+  inp.fire = fire; inp.secondary = sec; inp.secondary2 = sec2; inp.drift = false;
 }
 
 /**
@@ -279,11 +293,18 @@ function aiRoam(sim: Sim, c: Car, dt: number, fx: number, fz: number) {
  * (a je dost daleko, aby mělo smysl se přitáhnout), mina a míčky naopak tomu,
  * kdo sedí vzadu na nárazníku – jinak by je jen rozsypala do prázdna.
  */
-function wantSecondary(sim: Sim, c: Car, cone: number, range: number): boolean {
-  if (c.sec.id === 'mine' || c.sec.id === 'ball') return tailgater(sim, c, 34);
-  if (c.sec.id === 'hook') {
+function wantSecondary(sim: Sim, c: Car, g: SecStats, cone: number, range: number): boolean {
+  // oprava a nitro se nestřílí po lidech: opravuje se, až když je zle, nitro se pálí na rovince
+  if (g.id === 'repair') return c.hp < c.stats.hp * 0.45;
+  if (g.id === 'nitro') {
+    if (c.boost > 0.2) return false;
+    const i = wrapIdx(sim.track, c.ti + 40);
+    return Math.abs(sim.track.curv[i]) < 0.004 && Math.abs(c.speed) > c.stats.top * 0.55;
+  }
+  if (g.id === 'mine' || g.id === 'ball') return tailgater(sim, c, 34);
+  if (g.id === 'hook') {
     if (sim.hooks.some((h) => h.owner === c.id)) return false;   // jeden už lítá
-    const t = sim.findTarget(c, c.sec.cone ?? 0.4, c.sec.hookRange ?? 95);
+    const t = sim.findTarget(c, g.cone ?? 0.4, g.hookRange ?? 95);
     return !!t && Math.hypot(t.x - c.x, t.z - c.z) > 12;
   }
   const t = sim.findTarget(c, cone, range);
@@ -291,9 +312,10 @@ function wantSecondary(sim: Sim, c: Car, cone: number, range: number): boolean {
 }
 
 /** Jak dlouho počkat do dalšího použití – miny a míčky se dají sypat, raket a háků je málo. */
-function secPause(sim: Sim, c: Car): number {
-  if (c.sec.id === 'rocket') return 3 + sim.rnd() * 5;
-  if (c.sec.id === 'hook') return 2.5 + sim.rnd() * 3.5;
+function secPause(sim: Sim, g: SecStats): number {
+  if (g.id === 'rocket') return 3 + sim.rnd() * 5;
+  if (g.id === 'hook') return 2.5 + sim.rnd() * 3.5;
+  if (g.self) return g.cd + 1 + sim.rnd() * 2;
   return 1.2 + sim.rnd() * 2.4;
 }
 

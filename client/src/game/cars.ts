@@ -103,6 +103,11 @@ export interface CarStats {
   grip: number;
   hp: number;
   mass: number;
+  /**
+   * Kolik zbraní FIRE 2 si tohle auto veze (výchozí 1). Dvojka je vykoupená mizernými
+   * jízdními vlastnostmi – tlačítko FIRE 2 se pak na ovladači rozdělí na dvě půlky.
+   */
+  secSlots?: number;
   shape: CarShape;
 }
 

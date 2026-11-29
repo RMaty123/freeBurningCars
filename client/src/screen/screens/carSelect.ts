@@ -60,6 +60,7 @@ export class CarSelectScreen implements Screen {
           <div class="cs-car"></div>
           <div class="cs-name"></div>
           <div class="cs-stats">${STAT_ROWS.map(([k, label]) => `<span>${label}</span><div class="cs-pips" data-k="${k}">${'<i></i>'.repeat(10)}</div>`).join('')}</div>
+          <div class="cs-perk" hidden>2× FIRE 2</div>
           <div class="cs-status"></div>
         </div>`;
       (el.querySelector('.cs-name') as HTMLElement).textContent = p.name;
@@ -84,6 +85,8 @@ export class CarSelectScreen implements Screen {
       panel.shown = key;
       const q = (s: string) => panel.el.querySelector(s) as HTMLElement;
       q('.cs-car').textContent = car.name;
+      // šrot má mizerné jízdní vlastnosti, zato si veze dvě zbraně FIRE 2 – ať je to vidět hned
+      q('.cs-perk').hidden = (car.secSlots ?? 1) < 2;
       const r = carRatings(car);
       panel.el.querySelectorAll<HTMLElement>('.cs-pips').forEach((row) => {
         const n = r[row.dataset.k as keyof typeof r];
@@ -111,7 +114,8 @@ export class CarSelectScreen implements Screen {
     CAR_TYPES.forEach((car, idx) => {
       const r = carRatings(car);
       this.app.session.send(p, {
-        type: 'catalog', kind: 'car', idx, total: CAR_TYPES.length, name: car.name, tagline: car.tagline,
+        type: 'catalog', kind: 'car', idx, total: CAR_TYPES.length, name: car.name,
+        tagline: car.tagline + ((car.secSlots ?? 1) > 1 ? ' · DVĚ ZBRANĚ FIRE 2' : ''),
         img: this.room.thumbnail(car, car.color),
         ratings: [{ l: 'RYCHLOST', v: r.speed }, { l: 'ZRYCHLENÍ', v: r.accel }, { l: 'ŘÍZENÍ', v: r.handling }, { l: 'PANCÍŘ', v: r.armor }],
       });

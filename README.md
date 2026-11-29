@@ -221,6 +221,8 @@ Každá sekundárka má **vlastní barvu**, aby se v HUD i na trati poznaly od s
 | **MINY** | pustí minu za auto; kdo na ni najede, schytá 46 dmg v poloměru 6,5 m | 20 kusů, bedna přidá 6 (strop 20) |
 | **MÍČKY** | vysype za auto osm malých červeno-bílých míčků, které se rozletí a rozkutálí; jeden dá 9 dmg (pětinu miny) v poloměru 2,2 m | 15 dávek po osmi, bedna přidá 4 (strop 15) |
 | **HÁK** | vystřelí lano na 95 m s předstihem na cíl; co zahákne, k tomu tě přitáhne. Sám neubližuje | 4 výstřely, bedna přidá 2 (strop 6) |
+| **OPRAVA** | spraví 45 % plechu rovnou za jízdy. Na nikoho nestřílí | 2 kusy, bedna přidá 1 (strop 3), nabíjí se 7 s |
+| **NITRO** | nakopne auto na 3 s, kdykoli si řekneš | 3 kusy, bedna přidá 2 (strop 5), nabíjí se 4,5 s |
 
 Mina se pustí kousek za zadní nárazník a **0,8 s se natahuje** – kdo ji položil, na ni může v klidu najet a **nikdy mu nevybouchne pod koly**. Natažená pak bouchne každému cizímu autu, které se dostane blíž než 2,2 m od jejího středu. Leží 30 sekund a pak sama zmizí, takže se trať nezanese. Výbuch (vlastní i cizí) **zapálí ostatní miny v dosahu**, takže položená hromádka odpálí celá za sebou. Prodleva mezi položeními je 0,22 s, dají se tedy sypat za sebou jako korálky – a protože je jich 20, dá se nimi zaminovat celá zatáčka.
 
@@ -245,7 +247,22 @@ Rychlejší hák pomáhá dvakrát: je méně času na chybu v předpovědi a c�
 
 Když se zahákne, lano **přitahuje střelce k zaháknutému autu** zrychlením 30 m/s² a zároveň slaběji (22 %) brzdí toho zaháknutého – aby bylo cítit, že ho někdo drží. Nos střelce se při tom sám stáčí po laně, jinak by ho to táhlo bokem. Lano povolí po 2,4 sekundy, při přiblížení na 5,5 m nebo když se soupeř utrhne za dostřel. Tah se v simulaci přičítá až **po** kroku auta – kdyby šel dovnitř fyziky, sežrala by ho boční přilnavost a auto by na laně jen zaskřípělo na místě. Naměřeno: z 29 metrů tě hák dotáhne na 6 metrů za zhruba 1,5 sekundy. Každé auto smí mít ve vzduchu jen jeden hák.
 
-AI zbraň používá podle toho, co dostala: raketu posílá na cíl před sebou, hák na toho, kdo ujíždí (a je dál než 12 m, aby se vyplatil), miny i míčky pouští, až když jí někdo sedí na zadku.
+**OPRAVA a NITRO nejsou zbraně** – použijí se samy na sebe a dělají to, co bedny na trati. Jsou schválně o kus slabší než bedna (ta spraví 50 % a nitro z bedny jede 5 s), aby se vyplatilo bedny po trati pořád sbírat. Tlačítko navíc nic neudělá, když není co opravovat nebo už nitro běží – náboj se nespálí nadarmo.
+
+AI zbraň používá podle toho, co dostala: raketu posílá na cíl před sebou, hák na toho, kdo ujíždí (a je dál než 12 m, aby se vyplatil), miny i míčky pouští, až když jí někdo sedí na zadku, opravu nechává na chvíli, kdy jí zbývá pod 45 % plechu, a nitro pálí na rovince. Do hlavního slotu dostávají boti jen útočné zbraně – bot, který by uměl jen opravovat, by v závodě nikomu nevadil.
+
+### Dvě zbraně FIRE 2 najednou
+
+Tři auta (**RUST BOX**, **BUBBLE**, **SCRAPPER**) si místo jedné zbraně FIRE 2 vezou **dvě**. Zaplatí za to jízdními vlastnostmi: ve všech čtyřech ukazatelích jsou pod úrovní celého zbytku startovního pole (3–5 z 10), takže se s nimi nedá vyhrát rychlostí – jen tím, co vezou. V datech je to jediné číslo: `secSlots: 2` v `content/cars.ts`.
+
+Co se změní:
+
+* **Výběr auta** ukáže u těchhle vozů odznak **2× FIRE 2**.
+* **Výběr zbraně FIRE 2** si vyžádá dvě: na telefonu se ťukáním přidávají a ubírají (třetí ťuknutí vymění tu starší), na PC jezdí šipky kurzorem a `MEZERNÍK` zbraň přidá nebo ubere. Potvrdit jde až s oběma.
+* **Tlačítko FIRE 2 na telefonu se rozdělí na dvě půlky** – vlevo první zbraň, vpravo druhá, každá s vlastním počitadlem nábojů. Platí to v obou rozloženích padu (tlačítka i náklon) a rozsvěcí se vždycky jen ta půlka, kterou držíš.
+* **Na klávesnici** je druhá zbraň na `R` (první zůstává na `E` / `F`).
+* **HUD na PC** přidá druhou ikonu s počitadlem nad tu první.
+* **Bedna s municí** doplní obě zbraně naráz.
 
 ### Auta a jízda
 
@@ -253,9 +270,9 @@ Auta se liší tak, aby to bylo poznat hned v první zatáčce:
 
 | | nejlepší | nejhorší |
 | --- | --- | --- |
-| rychlost | HYPERION 259 km/h | HAULER 180 km/h |
+| rychlost | HYPERION 259 km/h | BUBBLE 162 km/h |
 | zatáčení | DUNE RAT a NEEDLE | HAULER |
-| pancíř | HAULER 200 | NEEDLE 70 |
+| pancíř | HAULER 200 | BUBBLE 62 |
 
 **HYPERION** je hypersport – nejvyšší rychlost a špička skoro ve všem, platí za to jen průměrným
 pancířem. **NEEDLE** (formule) s ním na klikaté trati drží krok, ale rozbije se po pár zásazích.
@@ -286,7 +303,7 @@ client/src/game/             čistá herní logika bez grafiky
     content/tracks.ts        DATA: seznam tratí (sem se přidávají nové)
     content/cars.ts          DATA: seznam aut (sem se přidávají nová)
     content/guns.ts          DATA: seznam zbraní FIRE 1 (sem se přidávají nové)
-    content/secondaries.ts   DATA: seznam zbraní FIRE 2 (rakety, miny)
+    content/secondaries.ts   DATA: seznam zbraní FIRE 2 (rakety, miny, oprava, nitro)
     content/terrains.ts      DATA: krajina pod tratí (výška, povrchy, překážky)
     cars.ts                  typy pro auta, paleta barev
     guns.ts                  typy pro zbraně FIRE 1 (+ pravidla paprsku)

@@ -3,7 +3,7 @@
  * enter() postaví závod z aktuálního nastavení (trať, kola, hráči a jejich auta) a po výsledcích se vrací na výběr tratě.
  */
 import { PLAYER_COLORS, hexCss } from '../../game/cars';
-import { CAR_TYPES, carColor } from '../../game/content/cars';
+import { CAR_TYPES, carColor, secSlots } from '../../game/content/cars';
 import { gunAt } from '../../game/content/guns';
 import { secAt } from '../../game/content/secondaries';
 import { TRACKS } from '../../game/content/tracks';
@@ -35,6 +35,8 @@ export class RaceScreen implements Screen {
     const entries: CarEntry[] = humans.map((p) => ({
       name: p.name, color: carColor(p.carIdx), tagColor: PLAYER_COLORS[p.slot],
       typeIdx: p.carIdx, stats: CAR_TYPES[p.carIdx], gun: gunAt(p.gunIdx), sec: secAt(p.secIdx),
+      // druhý slot FIRE 2 mají jen auta, která na něj mají místo
+      sec2: secSlots(p.carIdx) > 1 && p.secIdx2 >= 0 ? secAt(p.secIdx2) : null,
       assist: p.assist && app.settings.cheats, human: true, pid: p.pid,
       // náklon telefonu dává plynulé hodnoty, klávesnice pořád jen -1/0/1
       analog: app.settings.tilt && p.pid !== KBD,
@@ -182,6 +184,8 @@ export class RaceScreen implements Screen {
       // Q a W jsou hlavní (levá ruka drží Q W A S D), MEZERNÍK a SHIFT zůstávají jako druhá možnost
       f: k('KeyQ', 'Space'),
       r: k('KeyE', 'KeyF'),
+      // druhý slot FIRE 2 mají jen auta se dvěma zbraněmi – ostatním klávesa nic nedělá
+      r2: k('KeyR'),
       d: k('KeyW', 'ShiftLeft', 'ShiftRight'),
     };
   }
@@ -203,6 +207,7 @@ export class RaceScreen implements Screen {
       car.input.throttle = car.engineOff || car.input.brake > 0 ? 0 : 1;
       car.input.fire = !!i.f;
       car.input.secondary = !!i.r;
+      car.input.secondary2 = !!i.r2;
       car.input.drift = !!i.d;
     }
   }
@@ -234,7 +239,9 @@ export class RaceScreen implements Screen {
           type: 'hud', pos: car.rank, total: sim.cars.length, lap: Math.min(sim.laps, Math.max(1, car.lap + 1)), laps: sim.laps,
           kills: sim.track.def.open ? car.kills : undefined,
           engine: !car.engineOff, engineSw: this.engineSwitch(), braking: car.assistK > 0.05,
-          hp: Math.max(0, car.hp / car.stats.hp), nitro: car.nitro, sec: car.sec.id, ammo: car.secAmmo, dead: car.dead, finished: car.finished,
+          hp: Math.max(0, car.hp / car.stats.hp), nitro: car.nitro, sec: car.sec.id, ammo: car.secAmmo,
+          sec2: car.sec2?.id, ammo2: car.sec2 ? car.secAmmo2 : undefined,
+          dead: car.dead, finished: car.finished,
           charge: car.gun.chargeMax ? car.charge / car.gun.chargeMax : 0,
           beam: car.beamT > 0 ? car.beam / car.beamT : 0,
         });

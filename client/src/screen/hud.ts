@@ -12,16 +12,20 @@ interface Panel {
   el: HTMLElement;
   pos: HTMLElement; total: HTMLElement; lap: HTMLElement; speed: HTMLElement;
   hp: HTMLElement; nitro: HTMLElement; laser: HTMLElement; laserBar: HTMLElement; ammo: HTMLElement; icon: HTMLCanvasElement;
+  /** druhá zbraň FIRE 2 – ukáže se jen autům, která ji mají */
+  sec2: HTMLElement; ammo2: HTMLElement; icon2: HTMLCanvasElement; lastSec2: string;
   msg: HTMLElement; warn: HTMLElement; dmg: HTMLElement;
   /** vlastní radar hráče (jen na otevřené ploše – každé okno má svůj) */
   radar: HTMLCanvasElement | null; rctx: CanvasRenderingContext2D | null;
   msgT: number; lastSec: string; lastHp: number;
   /** poslední zapsané hodnoty – do DOMu se sahá jen při změně */
-  shown: { pos: number; lap: number; speed: number; ammo: number; hp: number; nitro: number };
+  shown: { pos: number; lap: number; speed: number; ammo: number; ammo2: number; hp: number; nitro: number };
 }
 
 // každá sekundární zbraň má vlastní barvu, ať se ikonky v HUD nepletou
-const SEC_COLORS: Record<string, string> = { rocket: '#ffc83c', mine: '#ff2a20', ball: '#f2f5fa', hook: '#49d0ff' };
+const SEC_COLORS: Record<string, string> = {
+  rocket: '#ffc83c', mine: '#ff2a20', ball: '#f2f5fa', hook: '#49d0ff', repair: '#41d97a', nitro: '#49d0ff',
+};
 
 export class Hud {
   private root: HTMLElement;
@@ -85,6 +89,7 @@ export class Hud {
           <div class="bar laser hide"><i></i><em>LASER</em></div>
         </div>
         <div class="v-weapon"><canvas width="64" height="64"></canvas><b>×0</b></div>
+        <div class="v-weapon two" hidden><canvas width="64" height="64"></canvas><b>×0</b></div>
         ${open ? '<canvas class="v-radar" width="200" height="200"></canvas>' : ''}
         <div class="v-msg"></div>
         <div class="v-warn">◀ PROTISMĚR ▶</div>
@@ -98,9 +103,12 @@ export class Hud {
         pos: q('.v-pos .n'), total: q('.v-pos .t'), lap: q('.v-lap b'), speed: q('.v-speed b'),
         hp: q('.bar.hp i'), nitro: q('.bar.nitro i'), laser: q('.bar.laser i'), laserBar: q('.bar.laser'),
         ammo: q('.v-weapon b'), icon: q('.v-weapon canvas') as HTMLCanvasElement,
+        sec2: q('.v-weapon.two'), ammo2: q('.v-weapon.two b'),
+        icon2: q('.v-weapon.two canvas') as HTMLCanvasElement,
         msg: q('.v-msg'), warn: q('.v-warn'), dmg: q('.v-dmg'),
         radar, rctx: radar ? radar.getContext('2d') : null,
-        shown: { pos: -1, lap: -1, speed: -1, ammo: -1, hp: -1, nitro: -1 },
+        lastSec2: '',
+        shown: { pos: -1, lap: -1, speed: -1, ammo: -1, ammo2: -1, hp: -1, nitro: -1 },
         msgT: 0, lastSec: '', lastHp: c.hp,
       });
     });
@@ -170,6 +178,18 @@ export class Hud {
         const g = p.icon.getContext('2d')!;
         g.clearRect(0, 0, 64, 64);
         drawPickupIcon(g, c.sec.id, 32, 32, 22, SEC_COLORS[c.sec.id]);
+      }
+      // druhý slot FIRE 2 (šrot) – vlastní ikona i počitadlo pod tím prvním
+      p.sec2.hidden = !c.sec2;
+      if (c.sec2) {
+        if (c.secAmmo2 !== sh.ammo2) { sh.ammo2 = c.secAmmo2; p.ammo2.textContent = '×' + c.secAmmo2; }
+        if (p.lastSec2 !== c.sec2.id) {
+          p.lastSec2 = c.sec2.id;
+          const g = p.icon2.getContext('2d')!;
+          g.clearRect(0, 0, 64, 64);
+          drawPickupIcon(g, c.sec2.id, 32, 32, 22, SEC_COLORS[c.sec2.id]);
+        }
+        p.sec2.classList.toggle('noammo', c.secAmmo2 === 0);
       }
       p.el.classList.toggle('noammo', c.secAmmo === 0);
       p.warn.classList.toggle('on', c.wrongWay > 1);

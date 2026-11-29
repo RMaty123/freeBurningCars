@@ -23,6 +23,8 @@ export interface Player {
   gunIdx: number;
   /** vybraná sekundární zbraň (index do SECONDARIES) */
   secIdx: number;
+  /** druhá zbraň FIRE 2 (jen auta se dvěma sloty), jinak -1 */
+  secIdx2: number;
   /** pomocné brzdy (cheat) – každý hráč si je zapíná sám, výchozí vypnuto */
   assist: boolean;
   /** výběr (auta nebo zbraně) potvrzený */
@@ -136,7 +138,7 @@ export class Session {
   }
 
   private makePlayer(pid: string, name: string, slot: number): Player {
-    return { pid, name, slot, carIdx: slot % CAR_TYPES.length, gunIdx: DEFAULT_GUN, secIdx: DEFAULT_SEC, assist: false, ready: false, connected: true, input: { ...EMPTY_INPUT }, points: 0, waiting: false, lastBuzz: 0 };
+    return { pid, name, slot, carIdx: slot % CAR_TYPES.length, gunIdx: DEFAULT_GUN, secIdx: DEFAULT_SEC, secIdx2: -1, assist: false, ready: false, connected: true, input: { ...EMPTY_INPUT }, points: 0, waiting: false, lastBuzz: 0 };
   }
 
   // ------------------------------------------------------------ dotazy
@@ -210,6 +212,8 @@ export class Session {
       carIdx: p.carIdx,
       gunIdx: p.gunIdx,
       secIdx: p.secIdx,
+      secIdx2: p.secIdx2,
+      secSlots: CAR_TYPES[p.carIdx]?.secSlots ?? 1,
       ready: p.ready,
       master: this.isMaster(p),
       waiting,

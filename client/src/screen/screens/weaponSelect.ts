@@ -10,6 +10,7 @@
  * do seznamu se zbraň objeví tady i na telefonu.
  */
 import { PLAYER_COLORS, hexCss } from '../../game/cars';
+import { secSlots } from '../../game/content/cars';
 import { GUNS } from '../../game/content/guns';
 import { SECONDARIES } from '../../game/content/secondaries';
 import type { CtrlMsg, PickKind } from '../../shared/protocol';
@@ -49,18 +50,54 @@ const STEP = {
 export class WeaponSelectScreen implements Screen {
   private panels: Panel[] = [];
   private startT = -1;
+  /** kurzor v nabídce pro klávesnici (u dvou slotů se vybírá MEZERNÍKEM) */
+  private cursor = 0;
 
   constructor(private app: App, private kind: Exclude<PickKind, 'car'>) {}
 
   private get step() { return STEP[this.kind]; }
 
-  /** Index vybrané zbraně daného hráče (podle kroku, ve kterém jsme). */
+  /** Kolik zbraní si hráč v tomhle kroku vybírá (FIRE 2 u šrotu dvě). */
+  private slots(p: Player): number {
+    return this.kind === 'sec' ? secSlots(p.carIdx) : 1;
+  }
+
+  /** Vybrané zbraně hráče v pořadí, v jakém je ťukal. */
+  private picks(p: Player): number[] {
+    if (this.kind === 'gun') return [p.gunIdx];
+    return p.secIdx2 >= 0 ? [p.secIdx, p.secIdx2] : [p.secIdx];
+  }
+
+  /** Index vybrané zbraně daného hráče (ta, co se ukazuje na modelu). */
   private idx(p: Player): number {
     return this.kind === 'gun' ? p.gunIdx : p.secIdx;
   }
 
-  private setIdx(p: Player, i: number) {
-    if (this.kind === 'gun') p.gunIdx = i; else p.secIdx = i;
+  /**
+   * Ťuknutí na zbraň. U jednoho slotu prostě přepne výběr; u dvou se zbraň přidá nebo
+   * odebere a nejstarší vypadne, takže se dá klikat dokola bez odznačování.
+   */
+  private toggle(p: Player, i: number) {
+    if (this.kind === 'gun') { p.gunIdx = i; return; }
+    if (this.slots(p) < 2) { p.secIdx = i; p.secIdx2 = -1; return; }
+    const cur = this.picks(p);
+    const at = cur.indexOf(i);
+    if (at >= 0) {
+      // odebrání: zůstane ta druhá (a pokud byla jen jedna, nechá se být)
+      const rest = cur.filter((x) => x !== i);
+      p.secIdx = rest[0] ?? i;
+      p.secIdx2 = -1;
+      return;
+    }
+    if (cur.length < 2) { p.secIdx2 = cur.length === 1 ? i : -1; if (cur.length === 0) p.secIdx = i; return; }
+    // obě obsazené: nejstarší pustí místo nové
+    p.secIdx = cur[1];
+    p.secIdx2 = i;
+  }
+
+  /** Může hráč potvrdit? U dvou slotů až když má vybrané obě zbraně. */
+  private canReady(p: Player): boolean {
+    return this.picks(p).length >= this.slots(p);
   }
 
   // ------------------------------------------------------------ panely hráčů
@@ -94,16 +131,23 @@ export class WeaponSelectScreen implements Screen {
     const players = this.app.session.active();
     players.forEach((p, i) => {
       const panel = this.panels[i];
-      const idx = this.idx(p);
-      if (this.kind === 'gun') this.app.showroom.setGun(i, GUNS[idx] ?? GUNS[0]);
-      else this.app.showroom.setSec(i, SECONDARIES[idx] ?? SECONDARIES[0]);
-      const key = `${idx}|${p.ready}`;
+      const sel = this.picks(p);
+      const slots = this.slots(p);
+      // na modelu je to, co má hráč pod kurzorem (na telefonu poslední ťuknutá zbraň)
+      const show = slots > 1 && p.pid === KBD ? this.cursor : sel[sel.length - 1];
+      if (this.kind === 'gun') this.app.showroom.setGun(i, GUNS[this.idx(p)] ?? GUNS[0]);
+      else this.app.showroom.setSec(i, SECONDARIES[show] ?? SECONDARIES[0]);
+      const key = `${sel.join('+')}|${slots}|${show}|${p.ready}`;
       if (panel.shown === key) return;
       panel.shown = key;
       const q = (s: string) => panel.el.querySelector(s) as HTMLElement;
-      q('.cs-car').textContent = this.step.name(idx);
+      q('.cs-car').textContent = sel.map((k) => this.step.name(k)).join(' + ');
       panel.el.classList.toggle('ready', p.ready);
-      q('.cs-status').textContent = p.ready ? '✔ POTVRZENO' : p.pid === KBD ? '←/→ vyber · ENTER potvrď' : 'vybírá na telefonu…';
+      const need = slots - sel.length;
+      q('.cs-status').textContent = p.ready ? '✔ POTVRZENO'
+        : p.pid !== KBD ? (need > 0 ? `vyber ještě ${need} · na telefonu` : 'vybírá na telefonu…')
+          : slots > 1 ? `kurzor: ${this.step.name(this.cursor)} · MEZERNÍK přidej/uber · ENTER potvrď`
+            : '←/→ vyber · ENTER potvrď';
     });
     const all = this.allReady();
     $('ws-banner').hidden = !all;
@@ -119,6 +163,15 @@ export class WeaponSelectScreen implements Screen {
   private allReady(): boolean {
     const players = this.app.session.active();
     return players.length > 0 && players.every((p) => p.ready);
+  }
+
+  /** Dvěma sloty se musí při vstupu doplnit druhá zbraň, ať hráč nestojí před prázdnem. */
+  private fillSlots(p: Player) {
+    if (this.kind !== 'sec') return;
+    if (this.slots(p) < 2) { p.secIdx2 = -1; return; }
+    if (p.secIdx2 < 0 || p.secIdx2 === p.secIdx) {
+      p.secIdx2 = (p.secIdx + 1) % SECONDARIES.length;
+    }
   }
 
   /** Pošle hráči nabídku i s náhledy. */
@@ -139,7 +192,8 @@ export class WeaponSelectScreen implements Screen {
     const { app } = this;
     app.phase = this.step.phase;
     this.startT = -1;
-    for (const p of app.session.players.values()) p.ready = false;
+    for (const p of app.session.players.values()) { p.ready = false; this.fillSlots(p); }
+    this.cursor = app.session.keyboard ? this.idx(app.session.keyboard) : 0;
     this.panels = [];
     $('ws-title').textContent = this.step.title;
     $('weaponselect').hidden = false;
@@ -158,6 +212,7 @@ export class WeaponSelectScreen implements Screen {
 
   playerJoined(p: Player) {
     p.ready = false;
+    this.fillSlots(p);
     this.sendCatalog(p);
   }
 
@@ -183,9 +238,10 @@ export class WeaponSelectScreen implements Screen {
     const { app } = this;
     if (m.type === 'pick') {
       if (p.ready || !Number.isInteger(m.idx) || m.idx < 0 || m.idx >= this.step.count()) return;
-      this.setIdx(p, m.idx);
+      this.toggle(p, m.idx);
       app.audio.ui();
     } else if (m.type === 'ready') {
+      if (m.on && !this.canReady(p)) return;    // bez obou zbraní se potvrdit nedá
       p.ready = !!m.on;
       if (p.ready) app.audio.lap(); else app.audio.ui();
     } else if (m.type === 'back') {
@@ -204,9 +260,19 @@ export class WeaponSelectScreen implements Screen {
     }
     if (!kp) return;
     const n = this.step.count();
-    const i = this.idx(kp);
-    if (e.code === 'ArrowLeft' || e.code === 'KeyA') this.command(kp, { type: 'pick', idx: (i + n - 1) % n });
-    else if (e.code === 'ArrowRight' || e.code === 'KeyD') this.command(kp, { type: 'pick', idx: (i + 1) % n });
-    else if (e.code === 'Enter' || e.code === 'Space') this.command(kp, { type: 'ready', on: !kp.ready });
+    const i = this.cursor % n;
+    // u dvou slotů jezdí šipky kurzorem a MEZERNÍK zbraň přidává; u jednoho šipky rovnou vybírají
+    const two = this.slots(kp) > 1;
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+      this.cursor = (i + n - 1) % n;
+      if (!two) this.command(kp, { type: 'pick', idx: this.cursor }); else this.app.session.changed();
+    } else if (e.code === 'ArrowRight' || e.code === 'KeyD') {
+      this.cursor = (i + 1) % n;
+      if (!two) this.command(kp, { type: 'pick', idx: this.cursor }); else this.app.session.changed();
+    } else if (e.code === 'Space' && two) {
+      this.command(kp, { type: 'pick', idx: this.cursor });
+    } else if (e.code === 'Enter' || e.code === 'Space') {
+      this.command(kp, { type: 'ready', on: !kp.ready });
+    }
   }
 }

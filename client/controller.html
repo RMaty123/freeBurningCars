@@ -88,7 +88,12 @@
     <div class="pad" id="pad">
       <div class="btn fire1" id="b-fire"><i class="chg" id="fire-chg"></i><span><b>FIRE 1</b><small id="fire-name">zbraň</small></span></div>
       <div class="btn drift" id="b-drift"><span><b>DRIFT</b></span></div>
-      <div class="btn fire2" id="b-sec"><span><b>FIRE 2</b><small id="sec-ammo">rakety ×2</small></span></div>
+      <!-- FIRE 2: u aut se dvěma zbraněmi se tlačítko rozdělí na levou a pravou půlku -->
+      <div class="btn fire2" id="b-sec">
+        <span><b>FIRE 2</b><small id="sec-ammo">rakety ×2</small></span>
+        <span class="half a" id="sec-a"><b>FIRE 2</b><small id="sec-ammo-a">—</small></span>
+        <span class="half b" id="sec-b"><b>FIRE 2</b><small id="sec-ammo-b">—</small></span>
+      </div>
       <div class="btn arrow-l" id="b-left"><b>LEFT</b></div>
       <div class="btn brake" id="b-brake"><span><b>BRAKE</b></span></div>
       <div class="btn arrow-r" id="b-right"><b>RIGHT</b></div>

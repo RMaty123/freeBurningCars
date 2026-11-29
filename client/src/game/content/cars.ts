@@ -19,6 +19,9 @@
  *   splitter přední splitter a difuzor, sideExhaust boční výfuky, rugged offroad rám a rampa,
  *   bed korba, roofless otevřený kokpit, openWheels kola mimo karoserii,
  *   lights slim/round/quad/strip, livery center/twin/flash/none, rimSpokes a rimColor kola
+ *
+ * secSlots: 2 = auto si veze dvě zbraně FIRE 2 místo jedné. Platí se za to jízdními
+ * vlastnostmi – tahle auta jsou schválně nejhorší ve startovním poli.
  */
 import { PAINT, RIM, type CarStats } from '../cars';
 
@@ -182,6 +185,52 @@ export const CAR_TYPES: CarStats[] = [
       accent: ['spine', 'roof'], accentColor: PAINT.graphite, finish: 'pearl', caliperColor: PAINT.gold,
     },
   },
+  // ---- šrot se dvěma sloty FIRE 2 -------------------------------------------------
+  // Tři auta, která jezdí mizerně, zato si vezou dvě zbraně FIRE 2 najednou.
+  // Jízdně jsou pod úrovní celého zbytku pole: pomalá, líná a měkká.
+  {
+    id: 'rustbox',
+    name: 'RUST BOX',
+    tagline: 'Rezavá dodávka plná beden. Jede jako pytel, zato veze dvě zbraně FIRE 2.',
+    color: 0x7a6a4e, // rezavá khaki
+    top: 48, accel: 19, brake: 33, turn: 2.1, steerRef: 32, grip: 6.6, hp: 74, mass: 1.25,
+    secSlots: 2,
+    shape: {
+      length: 4.7, width: 2.0, ground: 0.3, bodyH: 0.78, cabinFrom: 0.42, cabinTo: 0.92, cabinH: 0.66,
+      windshield: 0.3, rearGlass: 0.1, wheelR: 0.36, wheelW: 0.3, nose: 0.08, spoiler: 0, rugged: false,
+      spare: true, lights: 'round', livery: 'none', rimSpokes: 6, rimColor: RIM.dark,
+      accent: ['lower', 'roof'], accentColor: PAINT.graphite, finish: 'matte', caliperColor: PAINT.gunmetal,
+    },
+  },
+  {
+    id: 'bubble',
+    name: 'BUBBLE',
+    tagline: 'Mikroauto s dvěma držáky na zbraně. Vejde se všude, nedojede nikam.',
+    color: 0xe8dcb5, // krémová
+    top: 45, accel: 21, brake: 36, turn: 2.6, steerRef: 34, grip: 7.4, hp: 62, mass: 0.7,
+    secSlots: 2,
+    shape: {
+      length: 3.1, width: 1.68, ground: 0.26, bodyH: 0.56, cabinFrom: 0.3, cabinTo: 0.86, cabinH: 0.62,
+      windshield: 0.45, rearGlass: 0.35, wheelR: 0.3, wheelW: 0.24, nose: 0.2, spoiler: 0, rugged: false,
+      lights: 'round', livery: 'center', liveryColor: PAINT.red, rimSpokes: 4, rimColor: RIM.white,
+      accent: ['roof'], accentColor: PAINT.red, finish: 'gloss', caliperColor: PAINT.silver,
+    },
+  },
+  {
+    id: 'scrapper',
+    name: 'SCRAPPER',
+    tagline: 'Pickup z vrakoviště. Na korbě dva stojany na zbraně a jinak samá rez.',
+    color: 0x5f6b3c, // vojenská zelená
+    top: 50, accel: 20, brake: 34, turn: 2.25, steerRef: 33, grip: 6.2, hp: 70, mass: 1.15,
+    secSlots: 2,
+    shape: {
+      length: 5.0, width: 2.02, ground: 0.4, bodyH: 0.6, cabinFrom: 0.42, cabinTo: 0.78, cabinH: 0.56,
+      windshield: 0.35, rearGlass: 0.3, wheelR: 0.44, wheelW: 0.36, nose: 0.15, spoiler: 0, rugged: true,
+      bed: true, spare: true, flares: 0.18, lights: 'quad', livery: 'none',
+      rimSpokes: 6, rimColor: RIM.bronze,
+      accent: ['bed', 'flares'], accentColor: PAINT.carbon, finish: 'matte', caliperColor: PAINT.orange,
+    },
+  },
 ];
 
 /**
@@ -211,4 +260,9 @@ export function carRatings(car: CarStats): CarRatings {
     return hi > lo ? Math.round(3 + (7 * (get(car) - lo)) / (hi - lo)) : 7;
   };
   return { speed: rate((c) => c.top), accel: rate((c) => c.accel), handling: rate(cornering), armor: rate((c) => c.hp) };
+}
+
+/** Kolik zbraní FIRE 2 si auto veze (1, nebo 2 u šrotu). */
+export function secSlots(typeIdx: number): number {
+  return CAR_TYPES[typeIdx]?.secSlots ?? 1;
 }

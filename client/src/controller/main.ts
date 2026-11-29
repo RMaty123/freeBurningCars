@@ -232,7 +232,7 @@ socket.on('host:msg', (m: HostMsg) => {
     else if (m.phase === 'track') show('s-menu');
     else if (m.phase === 'cars') { pickState('car', m.carIdx, m.ready, m.master, m.name); show('s-cars'); }
     else if (m.phase === 'guns') { pickState('gun', m.gunIdx, m.ready, m.master, m.name); show('s-cars'); }
-    else if (m.phase === 'secs') { pickState('sec', m.secIdx, m.ready, m.master, m.name); show('s-cars'); }
+    else if (m.phase === 'secs') { pickState('sec', m.secIdx, m.ready, m.master, m.name, m.secIdx2, m.secSlots); show('s-cars'); }
     else if (m.phase === 'results') show('s-results');
     else show('s-pad');
   } else if (m.type === 'hud') {
@@ -245,8 +245,19 @@ socket.on('host:msg', (m: HostMsg) => {
     else { lapBox.innerHTML = 'ZNIČENO <b id="p-lap"></b>'; $('p-lap').textContent = String(m.kills); }
     $('p-hp').style.transform = `scaleX(${m.hp})`;
     $('p-nitro').style.transform = `scaleX(${m.nitro})`;
-    $('sec-ammo').textContent = SEC_LABEL[m.sec] + ' ×' + m.ammo;
-    $('b-sec').classList.toggle('empty', m.ammo === 0);
+    // FIRE 2: s jednou zbraní celé tlačítko, se dvěma se rozpůlí (vlevo první, vpravo druhá)
+    secSplit = m.sec2 !== undefined;
+    $('b-sec').classList.toggle('split', secSplit);
+    if (secSplit) {
+      $('sec-ammo-a').textContent = SEC_LABEL[m.sec] + ' ×' + m.ammo;
+      $('sec-ammo-b').textContent = SEC_LABEL[m.sec2!] + ' ×' + (m.ammo2 ?? 0);
+      $('sec-a').classList.toggle('empty', m.ammo === 0);
+      $('sec-b').classList.toggle('empty', (m.ammo2 ?? 0) === 0);
+      $('b-sec').classList.remove('empty');
+    } else {
+      $('sec-ammo').textContent = SEC_LABEL[m.sec] + ' ×' + m.ammo;
+      $('b-sec').classList.toggle('empty', m.ammo === 0);
+    }
     const chg = $('fire-chg');
     const lvl = m.beam > 0 ? m.beam : m.charge;
     chg.classList.toggle('on', lvl > 0.001);
@@ -302,13 +313,24 @@ tap('mn-back', () => send({ type: 'back' }));
 type CatalogMsg = Extract<HostMsg, { type: 'catalog' }>;
 const KINDS: PickKind[] = ['car', 'gun', 'sec'];
 /** jak se sekundární zbraň jmenuje na tlačítku FIRE 2 */
-const SEC_LABEL: Record<string, string> = { rocket: 'rakety', mine: 'miny', ball: 'míčky', hook: 'hák' };
+const SEC_LABEL: Record<string, string> = {
+  rocket: 'rakety', mine: 'miny', ball: 'míčky', hook: 'hák', repair: 'oprava', nitro: 'nitro',
+};
 const GRID: Record<PickKind, string> = { car: 'cs-grid', gun: 'gs-grid', sec: 'ss-grid' };
 const TITLE: Record<PickKind, string> = { car: 'VYBER AUTO', gun: 'VYBER ZBRAŇ · FIRE 1', sec: 'VYBER ZBRAŇ · FIRE 2' };
 const catalog: Record<PickKind, CatalogMsg[]> = { car: [], gun: [], sec: [] };
 const picked: Record<PickKind, number> = { car: 0, gun: 0, sec: 0 };
+/** druhá zbraň FIRE 2 (jen auta se dvěma sloty), -1 = žádná */
+let picked2 = -1;
+/** kolik zbraní FIRE 2 si vybrané auto veze */
+let secSlots = 1;
 let pickKind: PickKind = 'car'; // co se zrovna vybírá
 let pickReady = false;          // už potvrzeno?
+
+/** Vybrané zbraně FIRE 2 v pořadí, jak je hráč ťukal. */
+function secPicks(): number[] {
+  return picked2 >= 0 ? [picked.sec, picked2] : [picked.sec];
+}
 
 /** Přišla (nebo se změnila) jedna položka nabídky → vytvoř / aktualizuj dlaždici. */
 function catalogItem(m: CatalogMsg) {
@@ -324,7 +346,16 @@ function catalogItem(m: CatalogMsg) {
     tile.innerHTML = '<img alt="" /><span></span>';
     tile.addEventListener('click', () => {
       if (pickReady || pickKind !== m.kind) return;
-      picked[m.kind] = m.idx; // hned zvýrazni, obrazovka to potvrdí stavem
+      // hned zvýrazni (obrazovka to vzápětí potvrdí stavem); u dvou slotů se zbraně přepínají
+      if (m.kind === 'sec' && secSlots > 1) {
+        const cur = secPicks();
+        const at = cur.indexOf(m.idx);
+        if (at >= 0) { const rest = cur.filter((x) => x !== m.idx); picked.sec = rest[0] ?? m.idx; picked2 = -1; }
+        else if (cur.length < 2) { if (cur.length === 0) picked.sec = m.idx; else picked2 = m.idx; }
+        else { picked.sec = cur[1]; picked2 = m.idx; }
+      } else {
+        picked[m.kind] = m.idx;
+      }
       renderPick();
       send({ type: 'pick', idx: m.idx });
     });
@@ -339,9 +370,10 @@ function catalogItem(m: CatalogMsg) {
   renderPick();
 }
 
-function pickState(kind: PickKind, idx: number, ready: boolean, master: boolean, name: string) {
+function pickState(kind: PickKind, idx: number, ready: boolean, master: boolean, name: string, idx2 = -1, slots = 1) {
   pickKind = kind;
   picked[kind] = idx;
+  if (kind === 'sec') { picked2 = idx2; secSlots = slots; }
   pickReady = ready;
   $('cs-player').textContent = name;
   $('cs-what').textContent = TITLE[kind];
@@ -353,14 +385,22 @@ function pickState(kind: PickKind, idx: number, ready: boolean, master: boolean,
 function renderPick() {
   const kind = pickKind;
   for (const k of KINDS) $(GRID[k]).hidden = k !== kind;
-  const idx = picked[kind];
-  for (const t of $(GRID[kind]).children) t.classList.toggle('on', Number((t as HTMLElement).dataset.i) === idx);
+  const two = kind === 'sec' && secSlots > 1;
+  const sel = two ? secPicks() : [picked[kind]];
+  for (const t of $(GRID[kind]).children) t.classList.toggle('on', sel.includes(Number((t as HTMLElement).dataset.i)));
   // po potvrzení se nabídka zamkne: ostatní dlaždice zešednou a místo POTVRDIT je ZMĚNIT
   $('s-cars').classList.toggle('locked', pickReady);
+  // se dvěma sloty se dá potvrdit až s oběma zbraněmi
+  const full = sel.length >= (two ? 2 : 1);
   $('cs-confirm').hidden = pickReady;
+  $('cs-confirm').classList.toggle('off', !full);
   $('cs-change').hidden = !pickReady;
-  const item = catalog[kind][idx];
-  $('cs-carname').textContent = item ? (pickReady ? '✔ ' : '') + item.name : '—';
+  const names = sel.map((i) => catalog[kind][i]?.name).filter(Boolean);
+  const label = $('cs-carname');
+  label.classList.toggle('two', names.length > 1);
+  label.textContent = names.length
+    ? (pickReady ? '✔ ' : '') + names.join(' + ') + (two && !full ? ' · vyber ještě jednu' : '')
+    : '—';
   // na tlačítkách FIRE ať je vidět, s čím se jede
   const gun = catalog.gun[picked.gun];
   if (gun) $('fire-name').textContent = gun.name.toLowerCase();
@@ -368,7 +408,11 @@ function renderPick() {
   if (sec) $('sec-ammo').textContent = sec.name.toLowerCase();
 }
 
-tap('cs-confirm', () => { pickReady = true; renderPick(); send({ type: 'ready', on: true }); });
+tap('cs-confirm', () => {
+  // bez obou zbraní tlačítko nic nedělá (je zašedlé)
+  if (pickKind === 'sec' && secSlots > 1 && secPicks().length < 2) return;
+  pickReady = true; renderPick(); send({ type: 'ready', on: true });
+});
 tap('cs-change', () => { pickReady = false; renderPick(); send({ type: 'ready', on: false }); });
 tap('cs-back', () => send({ type: 'back' }));
 
@@ -552,8 +596,10 @@ setInterval(() => {
 }, 500);
 
 // ------------------------------------------------------------------ řízení (multi-touch)
-type Key = 'f' | 'd' | 'r' | 'left' | 'b' | 'right';
-const input: InputState = { s: 0, b: 0, f: false, r: false, d: false };
+type Key = 'f' | 'd' | 'r' | 'r2' | 'left' | 'b' | 'right';
+/** jede se s autem, které má dvě zbraně FIRE 2? (tlačítko je pak rozpůlené) */
+let secSplit = false;
+const input: InputState = { s: 0, b: 0, f: false, r: false, r2: false, d: false };
 let lastSent = -1;
 let lastSentAt = 0;
 const pointers = new Map<number, { x: number; y: number }>();
@@ -574,6 +620,11 @@ const TILT_KEYS: Key[] = ['f', 'r', 'd', 'b'];
  */
 let padBox: DOMRect | null = null;
 let btnBox: DOMRect[] = [];
+/** svislá dělicí čára rozpůleného tlačítka FIRE 2 */
+function secMid(): number {
+  const r = btnBox[2] ?? $('b-sec').getBoundingClientRect();
+  return r.left + r.width / 2;
+}
 function measurePad() {
   padBox = pad.getBoundingClientRect();
   btnBox = btns.map((b) => b.el.getBoundingClientRect());
@@ -582,7 +633,7 @@ window.addEventListener('resize', () => { padBox = null; });
 window.addEventListener('orientationchange', () => { padBox = null; });
 
 function recompute() {
-  const down: Record<Key, boolean> = { f: false, d: false, r: false, left: false, b: false, right: false };
+  const down: Record<Key, boolean> = { f: false, d: false, r: false, r2: false, left: false, b: false, right: false };
   if (!padBox) measurePad();
   const box = padBox!;
   if (tiltOn()) {
@@ -590,7 +641,8 @@ function recompute() {
     const rowY = (btnBox[0].bottom + btnBox[1].top) / 2, colX = box.left + box.width / 2;
     for (const p of pointers.values()) {
       if (p.y < box.top) continue;
-      down[TILT_KEYS[(p.y < rowY ? 0 : 2) + (p.x < colX ? 0 : 1)]] = true;
+      const key = TILT_KEYS[(p.y < rowY ? 0 : 2) + (p.x < colX ? 0 : 1)];
+      down[key === 'r' && secSplit && p.x > secMid() ? 'r2' : key] = true;
     }
     // input.s drží náklon, tlačítka do zatáčení nemluví
   } else {
@@ -602,13 +654,19 @@ function recompute() {
       if (p.y < box.top) continue;
       const col = p.x < colA ? 0 : p.x < colB ? 1 : 2;
       const row = p.y < rowY ? 0 : 1;
-      down[btns[row * 3 + col].key] = true;
+      const key = btns[row * 3 + col].key;
+      down[key === 'r' && secSplit && p.x > secMid() ? 'r2' : key] = true;
     }
     input.s = (down.right ? 1 : 0) - (down.left ? 1 : 0);
   }
   input.b = down.b ? 1 : 0;
-  input.f = down.f; input.r = down.r; input.d = down.d;
-  btns.forEach((b) => b.el.classList.toggle('on', down[b.key]));
+  input.f = down.f; input.r = down.r; input.r2 = down.r2; input.d = down.d;
+  // u rozpůleného FIRE 2 se rozsvěcí jen zmáčknutá půlka, ne celé tlačítko
+  btns.forEach((b) => b.el.classList.toggle('on', b.key === 'r' && secSplit ? false : down[b.key]));
+  if (secSplit) {
+    $('sec-a').classList.toggle('on', down.r);
+    $('sec-b').classList.toggle('on', down.r2);
+  }
   flush(false);
 }
 
@@ -624,9 +682,11 @@ function flush(force: boolean) {
 
 function resetInput() {
   pointers.clear();
-  input.s = 0; input.b = 0; input.f = false; input.r = false; input.d = false;
+  input.s = 0; input.b = 0; input.f = false; input.r = false; input.r2 = false; input.d = false;
   tiltVal = 0;
   btns.forEach((b) => b.el.classList.remove('on'));
+  $('sec-a').classList.remove('on');
+  $('sec-b').classList.remove('on');
   lastSent = packInput(input);
   if (joined) socket.emit('i', lastSent); // puštěná tlačítka se musí doručit vždycky
 }
