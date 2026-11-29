@@ -11,7 +11,7 @@
  *   HÁK     4 výstřely, bedna přidá 2 – sám nezabíjí, ale přitáhne tě k soupeři
  *   OPRAVA  2 kusy, bedna přidá 1 (strop 3) – spraví 45 % plechu, ale dlouho se nabíjí
  *   NITRO   3 kusy, bedna přidá 2 (strop 5) – nakopne auto na 3 s
- *   ŠTÍT    2 kusy, bedna přidá 1 (strop 3) – 6 s nedostaneš ani ránu, ale sám taky nic nezmůžeš
+ *   ŠTÍT    2 kusy, bedna přidá 1 (strop 3) – 4 s nedostaneš ani ránu, ale sám taky nic nezmůžeš
  *   ZÁBRANA 2 kusy, bedna přidá 1 (strop 3) – 5 s za tebou stojí stěna, přes kterou nikdo nepředjede
  *
  * OPRAVA, NITRO, ŠTÍT a ZÁBRANA nejsou zbraně: použijí se samy na sebe.
@@ -83,11 +83,11 @@ export const SECONDARIES: SecStats[] = [
   {
     id: 'shield',
     name: 'ŠTÍT',
-    tagline: 'Silové pole kolem auta. Šest vteřin spolkne všechno, co po tobě letí.',
+    tagline: 'Silové pole kolem auta. Čtyři vteřiny spolkne všechno, co po tobě letí.',
     color: 0x7cd2ff,
     ammo: 2, maxAmmo: 3, pickup: 1, cd: 9,
     dmg: 0, radius: 0,
-    self: true, guard: 6,
+    self: true, guard: 4,
   },
   {
     id: 'block',

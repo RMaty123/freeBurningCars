@@ -932,7 +932,7 @@ export class Sim {
         // každé zasažené auto má šanci, že ho vlna rovnou roztrhá; jinak jen schytá ránu
         if (g.kill && this.rnd() < g.kill) this.damage(c, 1e4, w.owner);
         else this.damage(c, g.dmg, w.owner);
-        if (c.dead) continue;
+        if (c.dead || c.guard > 0) continue;   // štít spolkne i rušení volantu, nejen ránu
         c.jamEvery = g.jamStep ?? 0.5;
         c.jam = (g.jam ?? 3) * c.jamEvery;
         c.jamT = 0;                       // první šipka se vylosuje hned
@@ -1098,6 +1098,7 @@ export class Sim {
         if (d > BOMB_R) continue;
         const f = 1 - d / BOMB_R;
         this.damage(c, BOMB_DAMAGE * f, -1);
+        if (c.guard > 0) continue;                   // puma se o štít rozbije
         const nx = d > 0.3 ? dx / d : 0, nz = d > 0.3 ? dz / d : 1;
         c.vx += nx * 13 * f; c.vz += nz * 13 * f;
         if (!c.air) { c.air = true; c.airT = 0; c.vy = 5 * f; }
@@ -1584,6 +1585,12 @@ export class Sim {
           if (c.id === h.owner || c.dead || c.finished) continue;
           if (Math.abs(c.y - h.y) > 5) continue;
           if ((c.x - h.x) ** 2 + (c.z - h.z) ** 2 > grab) continue;
+          if (c.guard > 0) {
+            // o štít se hák nezachytí – odrazí se a navíjí zpátky
+            h.state = 'back';
+            this.events.push({ t: 'guard', car: c.id, x: h.x, z: h.z, y: h.y });
+            break;
+          }
           h.state = 'hold';
           h.target = c.id;
           this.events.push({ t: 'hooked', car: h.owner, x: h.x, z: h.z, y: h.y });
@@ -1593,6 +1600,12 @@ export class Sim {
       } else if (h.state === 'hold') {
         const tgt = this.cars[h.target];
         if (!tgt || tgt.dead || tgt.finished) { h.state = 'back'; continue; }
+        // zapnutý štít lano utrhne, i když se hák chytil ještě před ním
+        if (tgt.guard > 0) {
+          h.state = 'back';
+          this.events.push({ t: 'guard', car: tgt.id, x: tgt.x, z: tgt.z, y: tgt.y + 0.9 });
+          continue;
+        }
         h.x = tgt.x; h.z = tgt.z; h.y = tgt.y + 0.9;
         const dx = tgt.x - me.x, dz = tgt.z - me.z;
         const d = Math.hypot(dx, dz) || 1;
@@ -1681,9 +1694,12 @@ export class Sim {
       const d = Math.hypot(dx, dz);
       if (d > radius) continue;
       const f = 1 - (d / radius) * 0.75;
-      const imp = (16 * f) / c.stats.mass;
-      const l = d > 0.01 ? d : 1;
-      c.vx += (dx / l) * imp; c.vz += (dz / l) * imp;
+      // za štítem se výbuch rozprskne celý – ani neodhodí
+      if (c.guard <= 0) {
+        const imp = (16 * f) / c.stats.mass;
+        const l = d > 0.01 ? d : 1;
+        c.vx += (dx / l) * imp; c.vz += (dz / l) * imp;
+      }
       const ownerCar = this.cars[owner];
       let amount = dmg * f * (c.id === owner ? 0.4 : 1);
       if (ownerCar && !ownerCar.human && c.human) amount *= 0.7;

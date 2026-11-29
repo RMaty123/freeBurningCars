@@ -223,7 +223,7 @@ Každá sekundárka má **vlastní barvu**, aby se v HUD i na trati poznaly od s
 | **HÁK** | vystřelí lano na 95 m s předstihem na cíl; co zahákne, k tomu tě přitáhne. Sám neubližuje | 4 výstřely, bedna přidá 2 (strop 6) |
 | **OPRAVA** | spraví 45 % plechu rovnou za jízdy. Na nikoho nestřílí | 2 kusy, bedna přidá 1 (strop 3), nabíjí se 7 s |
 | **NITRO** | nakopne auto na 3 s, kdykoli si řekneš | 3 kusy, bedna přidá 2 (strop 5), nabíjí se 4,5 s |
-| **ŠTÍT** | na 6 s obalí auto silovým polem, které spolkne každý zásah. Na nikoho nestřílí | 2 kusy, bedna přidá 1 (strop 3), nabíjí se 9 s |
+| **ŠTÍT** | na 4 s obalí auto silovým polem, které spolkne každý zásah. Na nikoho nestřílí | 2 kusy, bedna přidá 1 (strop 3), nabíjí se 9 s |
 | **ZÁBRANA** | na 5 s postaví za auto energetickou stěnu napříč tratí – kdo je za ní, ten nepředjede | 2 kusy, bedna přidá 1 (strop 3), nabíjí se 10 s |
 
 Mina se pustí kousek za zadní nárazník a **0,8 s se natahuje** – kdo ji položil, na ni může v klidu najet a **nikdy mu nevybouchne pod koly**. Natažená pak bouchne každému cizímu autu, které se dostane blíž než 2,2 m od jejího středu. Leží 30 sekund a pak sama zmizí, takže se trať nezanese. Výbuch (vlastní i cizí) **zapálí ostatní miny v dosahu**, takže položená hromádka odpálí celá za sebou. Prodleva mezi položeními je 0,22 s, dají se tedy sypat za sebou jako korálky – a protože je jich 20, dá se nimi zaminovat celá zatáčka.
@@ -251,7 +251,25 @@ Když se zahákne, lano **přitahuje střelce k zaháknutému autu** zrychlením
 
 **OPRAVA a NITRO nejsou zbraně** – použijí se samy na sebe a dělají to, co bedny na trati. Jsou schválně o kus slabší než bedna (ta spraví 50 % a nitro z bedny jede 5 s), aby se vyplatilo bedny po trati pořád sbírat. Tlačítko navíc nic neudělá, když není co opravovat nebo už nitro běží – náboj se nespálí nadarmo. Stejně se chovají i štít a zábrana: druhé zmáčknutí, dokud ještě běží to první, náboj nespálí.
 
-**ŠTÍT** je šest vteřin klidu. Pole kolem auta **spolkne úplně všechno, co po něm někdo pošle** – kulky, paprsky, rakety, miny, míčky, EMP i ránu od soupeře – a vždycky celou ránu, ne jen její část (i zásah, který by auto rozbil na kusy, se o pole rozprskne). V simulaci je to jediné místo: každá újma teče přes `damage()`, a to se u zapnutého štítu rovnou vrátí a pošle událost `guard`. **Láva je výjimka** – ta jde přes `damage(..., env = true)` a štít ji nepohltí, jinak by se s ním dalo klidně stát v lávovém kanálu. Štít taky sám o sobě **nijak nepomáhá dopředu**: neubližuje, nezrychluje a soupeře nezastaví. Na obrazovce je to drátěná bublina kolem auta, která tepe a **poslední vteřinu bliká**, ať je poznat, že dohasíná.
+**ŠTÍT** jsou čtyři vteřiny klidu. Pole kolem auta **spolkne úplně všechno, co po tobě někdo pošle** — a vždycky celou ránu, ne jen její část (i zásah, který by auto rozbil na kusy, se o pole rozprskne). Neprojde ani ta část útoku, která nedělá poškození:
+
+| útok | co s ním štít udělá |
+| --- | --- |
+| VULCAN, BREAKER (kulky) | spolkne |
+| PRISM (laser) | spolkne |
+| PULSE (EMP) | spolkne ránu **i zblázněný volant** |
+| raketa, mina, míčky | spolkne ránu **i odhození výbuchem** |
+| hák | **nechytí se** – odrazí se a navíjí zpátky. A kdo se zahákl těsně předtím, tomu zapnutý štít lano utrhne |
+| sopečná puma | spolkne ránu i vyhození do vzduchu |
+| náraz od soupeře | plech zůstane celý (strkání dvou aut je fyzika, ta platí dál – útočník si navíc ublíží sám) |
+
+Naměřeno proti každé zbrani zvlášť (nahoře bez štítu, dole se štítem): vulcan 70 → 0 hp, breaker 65 → 0, laser 90 → 0, EMP 22 hp a 1,5 s rušení → 0 a 0, raketa 90 → 0, mina 70 → 0, míčky 68 → 0, hák zahákne → nechytí se.
+
+V simulaci je to jedno místo: všechno poškození teče přes `damage()`, a to se u zapnutého štítu rovnou vrátí a pošle událost `guard`. Zvlášť jsou pak ošetřené jen ty tři cesty, které poškození neřeší: rušení od EMP, odhození výbuchem a úchyt háku.
+
+**Co štít nezastaví, jsou dvě věci.** První je **zábrana** – kdo jede za cizí stěnou, ten se přes ni s polem ani bez pole nedostane (ověřeno: auto se zapnutým štítem zůstalo 4 m za majitelem stěny). Druhá je **trať sama**: láva pálí dál (jinak by se s polem dalo stát v lávovém kanálu) a utopit se jde taky. Štít je proti útokům, ne povolení jezdit, kam se nedá.
+
+Sám o sobě **nijak nepomáhá dopředu**: neubližuje, nezrychluje a soupeře nezastaví. Na obrazovce je to drátěná bublina kolem auta, která tepe a **poslední vteřinu bliká**, ať je poznat, že dohasíná.
 
 **ZÁBRANA** je přesný opak – nechrání, ale **drží pozici**. Za autem se napříč celou tratí postaví stěna a **jede s ním**. Kdo je za ní, ten se přes ni nedostane: stěna mu sebere jen tu část rychlosti, kterou ji dohání, takže **se srovná na tempo majitele a jede dál za ním** – nezůstane stát a neodrazí se dozadu.
 
