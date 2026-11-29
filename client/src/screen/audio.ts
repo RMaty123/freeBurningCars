@@ -145,5 +145,13 @@ export class GameAudio {
   lap() { this.tone(0.2, 0.1, 'triangle', 784, 784); this.tone(0.2, 0.16, 'triangle', 1175, 1175, 0.1); }
   finish() { [523, 659, 784, 1047].forEach((f, i) => this.tone(0.24, 0.22, 'triangle', f, f, i * 0.12)); }
   respawn(vol: number) { this.tone(vol * 0.2, 0.3, 'sine', 300, 900); }
+  /** naskočil štít – krátké nadechnutí pole nahoru */
+  guard(vol: number) { this.tone(vol * 0.22, 0.26, 'sine', 420, 1080, 0.01); this.tone(vol * 0.14, 0.4, 'triangle', 210, 300, 0.04); }
+  /** rána o štít – zvonivé cinknutí, ne plech */
+  guardHit(vol: number) { this.tone(vol * 0.2, 0.12, 'sine', 1500, 900); }
+  /** postavila se zábrana – hluboké bzučení */
+  barrier(vol: number) { this.tone(vol * 0.2, 0.45, 'sawtooth', 150, 90, 0.01); this.tone(vol * 0.12, 0.3, 'square', 300, 240, 0.05); }
+  /** auto se opřelo do zábrany */
+  barrierHit(vol: number) { this.burst(vol * 0.3, 0.12, 'bandpass', 700, 1800, 1.2); this.tone(vol * 0.2, 0.14, 'square', 260, 150); }
   ui() { this.tone(0.12, 0.05, 'square', 600, 600); }
 }

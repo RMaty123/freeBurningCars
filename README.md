@@ -5,7 +5,7 @@ Hra běží v prohlížeči na PC / televizi, **telefony slouží jako ovladače
 Vlastní server v Node.js – není potřeba AirConsole ani internet.
 
 - až **4 hráči** ve split-screenu + **0 až 7 AI soupeřů** podle nastavení (nejvíc 8 aut na trati)
-- **4 primární zbraně na výběr** (minigun, těžký kulomet, dvojice laserů na dveřích, EMP vysílač) a **4 sekundární** (naváděné rakety, miny, míčky sypané po osmi, lanový hák), k tomu opravy a zrychlení z beden
+- **4 primární zbraně na výběr** (minigun, těžký kulomet, dvojice laserů na dveřích, EMP vysílač) a **4 sekundární** (naváděné rakety, miny, míčky sypané po osmi, lanový hák), k tomu oprava, nitro, silový štít a zábrana proti předjíždění
 - **5 tratí**: Sunset Canyon (poušť při západu slunce), Neon City (noční město), Alpine Rush (les a hory), Ghost Runway (opuštěné letiště v noci) a Test Strip (osmipruhový testovací ovál)
 - **12 aut**, která se opravdu jinak řídí – od formule a hypersportu po náklaďák (rozdíl v kole až 1,6×)
 - dvoubarevný lak, čtyři povrchy laku, brzdové kotouče s barevnými třmeny – každé auto vypadá jinak
@@ -110,7 +110,7 @@ A to samé se **slušným řidičem** (volant řídí AI, plyn pořád na podlaz
 | S / šipka dolů | brzda, zpátečka |
 | Q (nebo MEZERNÍK) | FIRE 1 – vybraná zbraň (u PRISM držením nabíjíš a puštěním vystřelíš, PULSE se nabíjí sám a ťuknutím ho odpálíš) |
 | W (nebo SHIFT) | drift |
-| E (nebo F) | sekundární zbraň (raketa / mina / míčky / hák) |
+| E (nebo F) | sekundární zbraň (raketa / mina / míčky / hák / oprava / nitro / štít / zábrana) |
 | X | vypnout/nastartovat motor (testovací plac; se zapnutými cheaty všude) |
 | Y | pomocné brzdy zap/vyp (jen se zapnutými cheaty, vlastní volba, i za jízdy) |
 | ESC | ukončit závod |
@@ -213,7 +213,7 @@ Animace je schválně laciná: dva tenké prstence (jeden po zemi, druhý ve vý
 
 Hned po výběru primární zbraně přijde **výběr sekundární zbraně** – stejná obrazovka, jen jiný katalog. Vybírá si ji každý hráč zvlášť, boti ji dostanou na střídačku.
 
-Každá sekundárka má **vlastní barvu**, aby se v HUD i na trati poznaly od sebe na první pohled: rakety jsou **žluté** (olivový trup se žlutými kroužky a černou špičkou), miny **červené** (černé tělo s červeným světýlkem), míčky **bílé** (červeno-bílá koule) a hák **modrý** (ocelová hlavice, modrý naviják). Barva se bere z `color` v `content/secondaries.ts` a používá ji ikonka v HUD i model v nabídce.
+Každá sekundárka má **vlastní barvu**, aby se v HUD i na trati poznaly od sebe na první pohled: rakety jsou **žluté** (olivový trup se žlutými kroužky a černou špičkou), miny **červené** (černé tělo s červeným světýlkem), míčky **bílé** (červeno-bílá koule), hák **modrý** (ocelová hlavice, modrý naviják), štít **světle modrý** (kopule nad projektorem) a zábrana **fialová** (dva sloupky a mezi nimi mříž z energie). Barva se bere z `color` v `content/secondaries.ts` a používá ji ikonka v HUD i model v nabídce.
 
 | Zbraň | Jak funguje | Zásobník |
 | --- | --- | --- |
@@ -223,6 +223,8 @@ Každá sekundárka má **vlastní barvu**, aby se v HUD i na trati poznaly od s
 | **HÁK** | vystřelí lano na 95 m s předstihem na cíl; co zahákne, k tomu tě přitáhne. Sám neubližuje | 4 výstřely, bedna přidá 2 (strop 6) |
 | **OPRAVA** | spraví 45 % plechu rovnou za jízdy. Na nikoho nestřílí | 2 kusy, bedna přidá 1 (strop 3), nabíjí se 7 s |
 | **NITRO** | nakopne auto na 3 s, kdykoli si řekneš | 3 kusy, bedna přidá 2 (strop 5), nabíjí se 4,5 s |
+| **ŠTÍT** | na 6 s obalí auto silovým polem, které spolkne každý zásah. Na nikoho nestřílí | 2 kusy, bedna přidá 1 (strop 3), nabíjí se 9 s |
+| **ZÁBRANA** | na 5 s postaví za auto energetickou stěnu napříč tratí – kdo je za ní, ten nepředjede | 2 kusy, bedna přidá 1 (strop 3), nabíjí se 10 s |
 
 Mina se pustí kousek za zadní nárazník a **0,8 s se natahuje** – kdo ji položil, na ni může v klidu najet a **nikdy mu nevybouchne pod koly**. Natažená pak bouchne každému cizímu autu, které se dostane blíž než 2,2 m od jejího středu. Leží 30 sekund a pak sama zmizí, takže se trať nezanese. Výbuch (vlastní i cizí) **zapálí ostatní miny v dosahu**, takže položená hromádka odpálí celá za sebou. Prodleva mezi položeními je 0,22 s, dají se tedy sypat za sebou jako korálky – a protože je jich 20, dá se nimi zaminovat celá zatáčka.
 
@@ -247,9 +249,13 @@ Rychlejší hák pomáhá dvakrát: je méně času na chybu v předpovědi a c�
 
 Když se zahákne, lano **přitahuje střelce k zaháknutému autu** zrychlením 30 m/s² a zároveň slaběji (22 %) brzdí toho zaháknutého – aby bylo cítit, že ho někdo drží. Nos střelce se při tom sám stáčí po laně, jinak by ho to táhlo bokem. Lano povolí po 2,4 sekundy, při přiblížení na 5,5 m nebo když se soupeř utrhne za dostřel. Tah se v simulaci přičítá až **po** kroku auta – kdyby šel dovnitř fyziky, sežrala by ho boční přilnavost a auto by na laně jen zaskřípělo na místě. Naměřeno: z 29 metrů tě hák dotáhne na 6 metrů za zhruba 1,5 sekundy. Každé auto smí mít ve vzduchu jen jeden hák.
 
-**OPRAVA a NITRO nejsou zbraně** – použijí se samy na sebe a dělají to, co bedny na trati. Jsou schválně o kus slabší než bedna (ta spraví 50 % a nitro z bedny jede 5 s), aby se vyplatilo bedny po trati pořád sbírat. Tlačítko navíc nic neudělá, když není co opravovat nebo už nitro běží – náboj se nespálí nadarmo.
+**OPRAVA a NITRO nejsou zbraně** – použijí se samy na sebe a dělají to, co bedny na trati. Jsou schválně o kus slabší než bedna (ta spraví 50 % a nitro z bedny jede 5 s), aby se vyplatilo bedny po trati pořád sbírat. Tlačítko navíc nic neudělá, když není co opravovat nebo už nitro běží – náboj se nespálí nadarmo. Stejně se chovají i štít a zábrana: druhé zmáčknutí, dokud ještě běží to první, náboj nespálí.
 
-AI zbraň používá podle toho, co dostala: raketu posílá na cíl před sebou, hák na toho, kdo ujíždí (a je dál než 12 m, aby se vyplatil), miny i míčky pouští, až když jí někdo sedí na zadku, opravu nechává na chvíli, kdy jí zbývá pod 45 % plechu, a nitro pálí na rovince. Do hlavního slotu dostávají boti jen útočné zbraně – bot, který by uměl jen opravovat, by v závodě nikomu nevadil.
+**ŠTÍT** je šest vteřin klidu. Pole kolem auta **spolkne úplně všechno, co po něm někdo pošle** – kulky, paprsky, rakety, miny, míčky, EMP i ránu od soupeře – a vždycky celou ránu, ne jen její část (i zásah, který by auto rozbil na kusy, se o pole rozprskne). V simulaci je to jediné místo: každá újma teče přes `damage()`, a to se u zapnutého štítu rovnou vrátí a pošle událost `guard`. **Láva je výjimka** – ta jde přes `damage(..., env = true)` a štít ji nepohltí, jinak by se s ním dalo klidně stát v lávovém kanálu. Štít taky sám o sobě **nijak nepomáhá dopředu**: neubližuje, nezrychluje a soupeře nezastaví. Na obrazovce je to drátěná bublina kolem auta, která tepe a **poslední vteřinu bliká**, ať je poznat, že dohasíná.
+
+**ZÁBRANA** je přesný opak – nechrání, ale **drží pozici**. Za autem se napříč celou tratí postaví stěna (7 metrů za zadním nárazníkem, přes celou šířku vozovky, ve volném úseku přes celý koridor) a **jede s ním**. Kdo je v závodě za majitelem, ten se přes ni nedostane: stěna mu sebere jen tu část rychlosti, kterou ji dohání, takže **se srovná na tempo majitele a jede dál za ním** – nezůstane stát a neodrazí se dozadu. Kdo už je vepředu, toho se netýká. Geometrie stěny je v `game/barrier.ts` a používá ji **jak fyzika, tak vykreslování**, takže stěna opravdu stojí tam, kde je vidět. Přeskočit se dá: kdo je víc než pět metrů nad tratí (třeba po skoku), stěnou proletí. Na volném placu zábrana nefunguje – tam se nezávodí, takže se tlačítkem jen nic nestane a náboj zůstane. Naměřeno na dvou autech na stejné rovince: bez zábrany pronásledovatel za čtyři vteřiny ujede vedoucímu o 44 metrů, se zábranou zůstane šest metrů za ním.
+
+AI zbraň používá podle toho, co dostala: raketu posílá na cíl před sebou, hák na toho, kdo ujíždí (a je dál než 12 m, aby se vyplatil), miny i míčky pouští, až když jí někdo sedí na zadku, opravu nechává na chvíli, kdy jí zbývá pod 45 % plechu, nitro pálí na rovince, štít zapíná, až když to schytává (pod 70 % plechu nebo do 2,5 s od zásahu), a zábranu staví jen tehdy, když jí někdo opravdu sedí na zadku (do 26 m). Do hlavního slotu dostávají boti jen útočné zbraně – bot, který by uměl jen opravovat, by v závodě nikomu nevadil.
 
 ### Dvě zbraně FIRE 2 najednou
 

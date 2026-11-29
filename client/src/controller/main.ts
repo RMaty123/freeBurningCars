@@ -315,6 +315,7 @@ const KINDS: PickKind[] = ['car', 'gun', 'sec'];
 /** jak se sekundární zbraň jmenuje na tlačítku FIRE 2 */
 const SEC_LABEL: Record<string, string> = {
   rocket: 'rakety', mine: 'miny', ball: 'míčky', hook: 'hák', repair: 'oprava', nitro: 'nitro',
+  shield: 'štít', block: 'zábrana',
 };
 const GRID: Record<PickKind, string> = { car: 'cs-grid', gun: 'gs-grid', sec: 'ss-grid' };
 const TITLE: Record<PickKind, string> = { car: 'VYBER AUTO', gun: 'VYBER ZBRAŇ · FIRE 1', sec: 'VYBER ZBRAŇ · FIRE 2' };

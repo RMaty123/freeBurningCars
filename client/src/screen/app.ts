@@ -271,7 +271,19 @@ export class App {
         }
         case 'launch': {
           const c = s.cars[e.car];
-          if (e.kind === 'rocket') a.launch(this.volAt(c.x, c.z)); else a.mine(this.volAt(c.x, c.z));
+          const v = this.volAt(c.x, c.z);
+          if (e.kind === 'rocket') a.launch(v);
+          else if (e.kind === 'shield') a.guard(v);
+          else if (e.kind === 'block') a.barrier(v);
+          else a.mine(v);
+          break;
+        }
+        case 'guard': {
+          a.guardHit(this.volAt(e.x, e.z));
+          break;
+        }
+        case 'barrier': {
+          if (e.force > 6) a.barrierHit(this.volAt(e.x, e.z));
           break;
         }
         case 'respawn': { const c = s.cars[e.car]; a.respawn(this.volAt(c.x, c.z)); break; }

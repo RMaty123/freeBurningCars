@@ -373,6 +373,38 @@ export function drawPickupIcon(g: CanvasRenderingContext2D, kind: PickupKind | S
       g.arc(ox * r, oy * r, rr * r * 0.4, 0, Math.PI * 2);
       g.fill();
     }
+  } else if (kind === 'shield') {
+    // štít: erb s lesklým pruhem
+    g.lineWidth = r * 0.24;
+    g.beginPath();
+    g.moveTo(0, -r);
+    g.lineTo(r * 0.82, -r * 0.62);
+    g.lineTo(r * 0.82, r * 0.16);
+    g.quadraticCurveTo(r * 0.72, r * 0.82, 0, r * 1.05);
+    g.quadraticCurveTo(-r * 0.72, r * 0.82, -r * 0.82, r * 0.16);
+    g.lineTo(-r * 0.82, -r * 0.62);
+    g.closePath();
+    g.stroke();
+    g.globalAlpha = 0.45;
+    g.fill();
+    g.globalAlpha = 1;
+  } else if (kind === 'block') {
+    // zábrana: tři vodorovné pruhy energie mezi dvěma sloupky
+    g.lineWidth = r * 0.22;
+    for (const sx of [-1, 1]) {
+      g.beginPath();
+      g.moveTo(sx * r * 0.82, -r * 0.95);
+      g.lineTo(sx * r * 0.82, r * 0.95);
+      g.stroke();
+    }
+    for (const oy of [-0.5, 0, 0.5]) {
+      g.globalAlpha = oy === 0 ? 1 : 0.55;
+      g.beginPath();
+      g.moveTo(-r * 0.6, oy * r);
+      g.lineTo(r * 0.6, oy * r);
+      g.stroke();
+    }
+    g.globalAlpha = 1;
   } else if (kind === 'mine') {
     // mina: šestiúhelník s terčíkem uprostřed
     g.beginPath();
@@ -397,6 +429,38 @@ export function drawPickupIcon(g: CanvasRenderingContext2D, kind: PickupKind | S
     g.closePath(); g.fill();
   }
   g.restore();
+}
+
+/**
+ * Energetická stěna zábrany: svislá mříž s pruhy, které se dají posouvat.
+ * Bílá na černé – barvu dostane až materiál, ať se dá stejná textura použít
+ * pro libovolnou barvu pole.
+ */
+export function barrierTexture(): THREE.CanvasTexture {
+  const W = 128, H = 128;
+  const [c, g] = canvas(W, H);
+  g.fillStyle = '#000';
+  g.fillRect(0, 0, W, H);
+  // vodorovné pruhy energie
+  for (let y = 6; y < H; y += 16) {
+    const grd = g.createLinearGradient(0, y - 5, 0, y + 5);
+    grd.addColorStop(0, 'rgba(255,255,255,0)');
+    grd.addColorStop(0.5, 'rgba(255,255,255,0.85)');
+    grd.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = grd;
+    g.fillRect(0, y - 5, W, 10);
+  }
+  // řidší svislé pruhy, ať je vidět, že stěna stojí napříč
+  g.fillStyle = 'rgba(255,255,255,0.28)';
+  for (let x = 0; x < W; x += 32) g.fillRect(x, 0, 3, H);
+  // okraje potemní, aby stěna nekončila useknutá
+  const fade = g.createLinearGradient(0, 0, 0, H);
+  fade.addColorStop(0, 'rgba(0,0,0,0.85)');
+  fade.addColorStop(0.35, 'rgba(0,0,0,0)');
+  fade.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = fade;
+  g.fillRect(0, 0, W, H);
+  return tex(c);
 }
 
 /** Jmenovka nad autem. */

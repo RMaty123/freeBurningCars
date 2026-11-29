@@ -4,6 +4,7 @@
  *
  * Souřadnice: rovina X/Z, Y je nahoru. Směr auta h: dopředu = (sin h, cos h).
  */
+import { BARRIER_BITE, BARRIER_HEIGHT, barrierPose } from './barrier';
 import { CarStats } from './cars';
 import { BEAM_MIN_CHARGE, beamTime, type GunStats } from './guns';
 import type { SecKind, SecStats } from './secondary';
@@ -80,6 +81,10 @@ export interface Car {
   hp: number;
   /** zbývající čas zrychlení z modré bedny (s) */
   boost: number;
+  /** zbývající čas štítu (s) – po tu dobu auto nedostane ani ránu */
+  guard: number;
+  /** zbývající čas zábrany za autem (s) – po tu dobu ho nikdo nepředjede */
+  wall: number;
   /** boost jako 0…1 (pro ukazatel) */
   nitro: number;
   nitroOn: boolean;
@@ -225,6 +230,10 @@ export type SimEvent =
   | { t: 'wave'; car: number; x: number; z: number; y?: number }
   | { t: 'charge'; car: number }
   | { t: 'jammed'; car: number }
+  /** štít spolkl ránu – `x,z,y` je místo, kde to o pole cinklo */
+  | { t: 'guard'; car: number; x: number; z: number; y: number }
+  /** auto se zepředu opřelo do cizí zábrany */
+  | { t: 'barrier'; car: number; x: number; z: number; y: number; force: number }
   /** začala erupce – sopka začala házet pumy */
   | { t: 'erupt' }
   /** auto sjelo do moře nebo do lávy */
@@ -451,7 +460,7 @@ export class Sim {
         h: Math.atan2(track.tx[ti], track.tz[ti]),
         vx: 0, vz: 0, speed: 0, slip: 0, steer: 0, yawRate: 0, accel: 0,
         ti, lat: off, lap: -1, rank: k + 1, wrongWay: 0,
-        hp: e.stats.hp, boost: 0, nitro: 0, nitroOn: false, drifting: false,
+        hp: e.stats.hp, boost: 0, guard: 0, wall: 0, nitro: 0, nitroOn: false, drifting: false,
         sec: e.sec, secAmmo: e.sec.ammo, sec2: e.sec2 ?? null, secAmmo2: e.sec2?.ammo ?? 0, secCd2: 0, gun: e.gun, assist: !!e.assist, assistK: 0, assistLift: 0, charge: 0, firePrev: false,
         jam: 0, jamT: 0, jamEvery: 0.5, jamDir: 1, beam: 0, beamT: 0, beamLen: [], beamHitAt: [],
         fireCd: 0, secCd: 0, gunSide: 1,
@@ -528,6 +537,7 @@ export class Sim {
       this.stepCar(c, dt);
     }
     this.collideCars();
+    this.stepBarriers();
     this.stepVolcano(dt);
     this.stepWeapons(dt);
     this.stepPickups(dt);
@@ -541,6 +551,40 @@ export class Sim {
       }
       const timeout = this.firstHumanFinish >= 0 && this.time - this.firstHumanFinish > 30;
       if ((humans > 0 && humansDone === humans) || timeout || (humans === 0 && anyFinished)) this.endRace();
+    }
+  }
+
+  /**
+   * Zábrany proti předjíždění. Každé auto se zapnutou zábranou má za sebou stěnu
+   * napříč tratí; kdo je za ní, přes ni neprojede. Řeší se až po pohybu všech aut,
+   * aby stěna stála tam, kde auto opravdu skončilo.
+   */
+  private stepBarriers() {
+    if (this.phase !== 'racing' || this.track.def.open) return;
+    for (const owner of this.cars) {
+      if (owner.wall <= 0 || owner.dead || owner.finished) continue;
+      const b = barrierPose(this.track, owner);
+      const op = this.progress(owner);
+      for (const o of this.cars) {
+        if (o === owner || o.dead || o.finished) continue;
+        // jen auta, která jsou v závodě za majitelem – kdo už je vepředu, toho stěna nezajímá
+        if (this.progress(o) > op) continue;
+        // jak hluboko je auto za čelem stěny a jak daleko od její osy
+        const s = (o.x - b.x) * b.tx + (o.z - b.z) * b.tz;
+        if (s <= 0 || s > BARRIER_BITE) continue;
+        const lat = (o.x - b.x) * b.nx + (o.z - b.z) * b.nz;
+        if (Math.abs(lat) > b.half) continue;
+        if (Math.abs(o.y - b.y) > BARRIER_HEIGHT) continue;   // přes stěnu se dá přeletět
+        o.x -= b.tx * s; o.z -= b.tz * s;
+        // Měří se jen to, o kolik auto stěnu dohání – stěna jede s majitelem.
+        // Proto se za ní dá držet jeho tempo; kdo do ní vletí, srovná se na jeho rychlost,
+        // ale nezůstane stát (a hlavně se neodrazí dozadu).
+        const vn = (o.vx - owner.vx) * b.tx + (o.vz - owner.vz) * b.tz;
+        if (vn <= 0) continue;
+        o.vx -= b.tx * vn * 1.1; o.vz -= b.tz * vn * 1.1;
+        // hlásí se jen pořádný náraz – kdo se o stěnu jen opírá plynem, ten jiskry nedělá
+        if (vn > 4) this.events.push({ t: 'barrier', car: o.id, x: o.x, z: o.z, y: o.y + 0.9, force: vn });
+      }
     }
   }
 
@@ -653,6 +697,8 @@ export class Sim {
 
     // zrychlení z modré bedny – žádné tlačítko, prostě běží, dokud nevyprší
     c.boost = Math.max(0, c.boost - dt);
+    c.guard = Math.max(0, c.guard - dt);
+    c.wall = Math.max(0, c.wall - dt);
     c.nitroOn = c.boost > 0;
     c.nitro = c.boost / BOOST_TIME;
     let throttle = clamp(inp.throttle, 0, 1);
@@ -960,7 +1006,7 @@ export class Sim {
   private stepFatal(c: Car, fatal: 'drown' | 'burn' | undefined, dt: number) {
     if (!fatal || c.air || c.invuln > 0) { c.sink = Math.max(0, c.sink - dt * 2); return; }
     c.sink += dt;
-    if (fatal === 'burn') this.damage(c, 70 * dt, -1);
+    if (fatal === 'burn') this.damage(c, 70 * dt, -1, true);
     if (c.dead) return;
     if (c.sink > (fatal === 'burn' ? 1.6 : 1.1)) {
       this.events.push({ t: 'sunk', car: c.id, x: c.x, z: c.z, y: c.y, lava: fatal === 'burn' });
@@ -1381,6 +1427,9 @@ export class Sim {
   private secUseful(c: Car, g: SecStats): boolean {
     if (g.id === 'repair') return c.hp < c.stats.hp - 0.5;
     if (g.id === 'nitro') return c.boost <= 0.2;
+    if (g.id === 'shield') return c.guard <= 0.2;
+    // na volném placu se nezávodí, takže ani stěnu proti předjíždění není proč stavět
+    if (g.id === 'block') return c.wall <= 0.2 && !this.track.def.open;
     return true;
   }
 
@@ -1392,7 +1441,11 @@ export class Sim {
       // oprava a nitro nic nevystřelí – udělají to samé, co bedna na trati
       if (g.heal) c.hp = Math.min(c.stats.hp, c.hp + c.stats.hp * g.heal);
       if (g.boost) c.boost = g.boost;
-      this.events.push({ t: 'pickup', car: c.id, kind: g.id === 'repair' ? 'repair' : 'nitro', x: c.x, z: c.z, y: c.y });
+      if (g.guard) c.guard = g.guard;
+      if (g.wall) c.wall = g.wall;
+      // štít a zábrana mají vlastní hlášku, opravu a nitro ohlásíme jako bednu
+      if (g.guard || g.wall) this.events.push({ t: 'launch', car: c.id, kind: g.id });
+      else this.events.push({ t: 'pickup', car: c.id, kind: g.id === 'repair' ? 'repair' : 'nitro', x: c.x, z: c.z, y: c.y });
       return;
     }
     if (g.id === 'hook') {
@@ -1638,8 +1691,16 @@ export class Sim {
     }
   }
 
-  damage(c: Car, amount: number, by: number) {
+  /**
+   * `env` = poškození od trati (láva). To štít nepohlcuje: štít je proti útokům,
+   * ne povolení stát v lávě.
+   */
+  damage(c: Car, amount: number, by: number, env = false) {
     if (c.dead || c.invuln > 0 || c.finished || this.phase !== 'racing' || amount <= 0) return;
+    if (c.guard > 0 && !env) {
+      this.events.push({ t: 'guard', car: c.id, x: c.x, z: c.z, y: c.y + 0.9 });
+      return;
+    }
     c.hp -= amount;
     c.hitFlash = 0.25;
     if (by >= 0 && by !== c.id) { c.lastHitBy = by; c.lastHitT = this.time; }
@@ -1683,6 +1744,10 @@ export class Sim {
     c.dead = false;
     c.engineOff = false;
     c.invuln = 2.5;
+    c.guard = 0;
+    c.wall = 0;
+    c.guard = 0;
+    c.wall = 0;
     c.lastHitBy = -1;
     c.sink = 0;
     c.surf = tr.surf[ti];

@@ -64,6 +64,12 @@ export const MINE_COLORS = { metal: 0x515760, dark: 0x0e1013, stripe: 0x191c22, 
  */
 export const ROCKET_COLORS = { metal: 0x6d7047, dark: 0x15171a, stripe: 0xf2c230 };
 
+/** Štít: šedý projektor se světle modrým polem – modrá je ve hře barva ochrany. */
+export const SHIELD_COLORS = { metal: 0xaeb7c2, dark: 0x14171c, stripe: 0x2f7fa8 };
+
+/** Zábrana: tmavý sloupek s fialovým polem – fialová se nepotká s ničím jiným. */
+export const BLOCK_COLORS = { metal: 0x8e93a2, dark: 0x15131c, stripe: 0x7b3fb8 };
+
 /** Hák je ocelový s modrým naviják­em – modrá ho odliší od žluté rakety a červené miny. */
 export const HOOK_COLORS = { metal: 0x9aa6b4, dark: 0x15181c, stripe: 0x2f7fa8 };
 
@@ -253,6 +259,8 @@ export function buildSec(sec: SecStats): SecVisual {
     : sec.id === 'hook' ? hookPreviewParts()
     : sec.id === 'repair' ? repairPreviewParts()
     : sec.id === 'nitro' ? nitroPreviewParts()
+    : sec.id === 'shield' ? shieldPreviewParts()
+    : sec.id === 'block' ? blockPreviewParts()
     : rocketParts();
   // mina a raketa mají vlastní paletu, vysypávač míčků jede na společné
   const pal = sec.id === 'mine' ? MINE_COLORS
@@ -260,6 +268,8 @@ export function buildSec(sec: SecStats): SecVisual {
     : sec.id === 'hook' ? HOOK_COLORS
     : sec.id === 'repair' ? REPAIR_COLORS
     : sec.id === 'nitro' ? NITRO_COLORS
+    : sec.id === 'shield' ? SHIELD_COLORS
+    : sec.id === 'block' ? BLOCK_COLORS
     : PART_COLORS;
   const metal = new THREE.MeshStandardMaterial({ color: pal.metal, metalness: 0.85, roughness: 0.3 });
   const dark = new THREE.MeshStandardMaterial({ color: pal.dark, metalness: 0.5, roughness: 0.6 });
@@ -362,6 +372,50 @@ function nitroPreviewParts(): SecParts {
   ));
   // hadice přes podstavec
   out.dark.push(cyl(0.045, 0.5, 0.0, top + 0.05, 0.3, 'x', 8));
+  pedestal(out, top);
+  return out;
+}
+
+/**
+ * Štít do nabídky: projektor s kopulí silového pole nad ním.
+ * Kopule je z `glow`, takže svítí barvou zbraně – stejně jako pole v závodě.
+ */
+function shieldPreviewParts(): SecParts {
+  const out: SecParts = { metal: [], dark: [], stripe: [], glow: [] };
+  const top = 0.33;
+  // projektor: podstava, prstenec a tři vysílače po obvodu
+  out.metal.push(cyl(0.33, 0.12, 0, top + 0.06, 0, 'y', 10));
+  out.dark.push(cyl(0.36, 0.05, 0, top + 0.14, 0, 'y', 10));
+  out.stripe.push(cyl(0.2, 0.1, 0, top + 0.2, 0, 'y', 10));
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * Math.PI * 2;
+    out.dark.push(cyl(0.05, 0.22, Math.cos(a) * 0.26, top + 0.24, Math.sin(a) * 0.26, 'y', 6));
+    out.glow.push(cyl(0.065, 0.05, Math.cos(a) * 0.26, top + 0.37, Math.sin(a) * 0.36 * 0.72, 'y', 6));
+  }
+  // kopule pole – půlkoule posazená na projektoru
+  const dome = new THREE.SphereGeometry(0.44, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2);
+  dome.deleteAttribute('uv');
+  dome.translate(0, top + 0.26, 0);
+  out.glow.push(dome);
+  pedestal(out, top);
+  return out;
+}
+
+/** Zábrana do nabídky: dva sloupky a mezi nimi svítící mříž. */
+function blockPreviewParts(): SecParts {
+  const out: SecParts = { metal: [], dark: [], stripe: [], glow: [] };
+  const top = 0.33;
+  for (const sx of [-1, 1]) {
+    const x = sx * 0.44;
+    out.dark.push(box(0.16, 0.86, 0.16, x, top + 0.43, 0));
+    out.metal.push(box(0.26, 0.08, 0.26, x, top + 0.04, 0));
+    out.metal.push(box(0.22, 0.1, 0.22, x, top + 0.88, 0));
+    out.stripe.push(box(0.17, 0.08, 0.17, x, top + 0.6, 0));
+    // vysílač míří dovnitř, do pole
+    out.glow.push(box(0.05, 0.5, 0.05, x - sx * 0.09, top + 0.45, 0));
+  }
+  // samotné pole: vodorovné pruhy mezi sloupky (mříž, ne plný panel – ať je vidět skrz)
+  for (let k = 0; k < 5; k++) out.glow.push(box(0.78, 0.05, 0.035, 0, top + 0.25 + k * 0.1, 0));
   pedestal(out, top);
   return out;
 }

@@ -301,6 +301,12 @@ function wantSecondary(sim: Sim, c: Car, g: SecStats, cone: number, range: numbe
     const i = wrapIdx(sim.track, c.ti + 40);
     return Math.abs(sim.track.curv[i]) < 0.004 && Math.abs(c.speed) > c.stats.top * 0.55;
   }
+  if (g.id === 'shield') {
+    // štít se zapne, až když to někde schytává – jinak by vyhořel naprázdno
+    return c.guard <= 0.2 && (c.hp < c.stats.hp * 0.7 || sim.time - c.lastHitT < 2.5);
+  }
+  // zábrana má smysl jen když někdo opravdu dotírá zezadu a je kam utíkat
+  if (g.id === 'block') return c.wall <= 0.2 && !c.finished && !sim.track.def.open && tailgater(sim, c, 26);
   if (g.id === 'mine' || g.id === 'ball') return tailgater(sim, c, 34);
   if (g.id === 'hook') {
     if (sim.hooks.some((h) => h.owner === c.id)) return false;   // jeden už lítá

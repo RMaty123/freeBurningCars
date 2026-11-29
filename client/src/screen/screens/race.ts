@@ -277,6 +277,18 @@ export class RaceScreen implements Screen {
         case 'hit': session.buzz(this.playerOf(s, e.car), 25); break;
         case 'crash': for (const id of [e.a, e.b]) session.buzz(this.playerOf(s, id), 60); break;
         case 'wall': if (e.force > 5) session.buzz(this.playerOf(s, e.car), 50); break;
+        case 'barrier':
+          // narazil jsem do cizí zábrany – ať je jasné, proč to najednou nejede
+          if (e.force > 6 && s.cars[e.car].pid) {
+            hud.message(e.car, 'ZÁBRANA', 'bad small', 0.9);
+            session.buzz(this.playerOf(s, e.car), 45);
+          }
+          break;
+        case 'launch':
+          if ((e.kind === 'shield' || e.kind === 'block') && s.cars[e.car].pid) {
+            hud.message(e.car, e.kind === 'shield' ? 'ŠTÍT' : 'ZÁBRANA', 'gold small', 1.1);
+          }
+          break;
         case 'pickup':
           if (s.cars[e.car].pid) {
             const label = { repair: '+ OPRAVA', rocket: '+ RAKETY', nitro: 'BOOST ×1,7' }[e.kind];

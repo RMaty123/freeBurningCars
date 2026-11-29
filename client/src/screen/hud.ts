@@ -25,6 +25,7 @@ interface Panel {
 // každá sekundární zbraň má vlastní barvu, ať se ikonky v HUD nepletou
 const SEC_COLORS: Record<string, string> = {
   rocket: '#ffc83c', mine: '#ff2a20', ball: '#f2f5fa', hook: '#49d0ff', repair: '#41d97a', nitro: '#49d0ff',
+  shield: '#7cd2ff', block: '#c77bff',
 };
 
 export class Hud {

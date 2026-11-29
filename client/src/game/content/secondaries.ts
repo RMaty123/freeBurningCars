@@ -11,9 +11,14 @@
  *   HÁK     4 výstřely, bedna přidá 2 – sám nezabíjí, ale přitáhne tě k soupeři
  *   OPRAVA  2 kusy, bedna přidá 1 (strop 3) – spraví 45 % plechu, ale dlouho se nabíjí
  *   NITRO   3 kusy, bedna přidá 2 (strop 5) – nakopne auto na 3 s
+ *   ŠTÍT    2 kusy, bedna přidá 1 (strop 3) – 6 s nedostaneš ani ránu, ale sám taky nic nezmůžeš
+ *   ZÁBRANA 2 kusy, bedna přidá 1 (strop 3) – 5 s za tebou stojí stěna, přes kterou nikdo nepředjede
  *
- * OPRAVA a NITRO nejsou zbraně: použijí se samy na sebe a dělají to samé, co bedny na trati.
- * Jsou úmyslně slabší než bedna (ta spraví 50 %), aby se vyplatilo bedny po trati sbírat.
+ * OPRAVA, NITRO, ŠTÍT a ZÁBRANA nejsou zbraně: použijí se samy na sebe.
+ * První dvě dělají to samé, co bedny na trati, a jsou úmyslně slabší než bedna (ta spraví 50 %),
+ * aby se vyplatilo bedny po trati sbírat. Druhé dvě nikomu neubližují – kupuješ si za ně klid:
+ * štít na pár vteřin zhasne všechno, co po tobě někdo pošle, zábrana ti podrží místo.
+ * Proto mají dlouhé nabíjení a málo kusů; jinak by se s nimi dalo dojet celý závod v bezpečí.
  */
 import type { SecStats } from '../secondary';
 
@@ -74,6 +79,24 @@ export const SECONDARIES: SecStats[] = [
     ammo: 3, maxAmmo: 5, pickup: 2, cd: 4.5,
     dmg: 0, radius: 0,
     self: true, boost: 3,
+  },
+  {
+    id: 'shield',
+    name: 'ŠTÍT',
+    tagline: 'Silové pole kolem auta. Šest vteřin spolkne všechno, co po tobě letí.',
+    color: 0x7cd2ff,
+    ammo: 2, maxAmmo: 3, pickup: 1, cd: 9,
+    dmg: 0, radius: 0,
+    self: true, guard: 6,
+  },
+  {
+    id: 'block',
+    name: 'ZÁBRANA',
+    tagline: 'Postaví za auto energetickou stěnu. Pět vteřin tě nikdo nepředjede.',
+    color: 0xc77bff,
+    ammo: 2, maxAmmo: 3, pickup: 1, cd: 10,
+    dmg: 0, radius: 0,
+    self: true, wall: 5,
   },
 ];
 

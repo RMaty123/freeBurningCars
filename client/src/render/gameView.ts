@@ -4,6 +4,7 @@
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { BARRIER_HEIGHT, barrierPose } from '../game/barrier';
 import { hexCss } from '../game/cars';
 import { MAX_DROPS, type Car, type PickupKind, type Sim, type SimEvent } from '../game/sim';
 import type { Track } from '../game/track';
@@ -11,7 +12,7 @@ import { SURFACES, type SurfaceId } from '../game/terrain';
 import { buildCar, CarVisual, disposeCar, setWrecked } from './carModel';
 import { ballParts, BALL_COLORS, BALL_R, HOOK_COLORS, hookHeadParts, mergeParts, MINE_COLORS, mineParts, ROCKET_COLORS } from './secModel';
 import { Effects, pointScale } from './effects';
-import { headlightTexture, nameTagTexture, PICKUP_HEX, pickupTexture, blobTexture } from './textures';
+import { barrierTexture, headlightTexture, nameTagTexture, PICKUP_HEX, pickupTexture, blobTexture } from './textures';
 import { buildWorld, World } from './world';
 
 export interface ViewRect { x: number; y: number; w: number; h: number; carId: number; }
@@ -106,6 +107,12 @@ export class GameView {
   private bombRocks: THREE.InstancedMesh;
   private bombMarks: THREE.InstancedMesh;
   private ropes: THREE.Mesh[] = [];
+  /** silové pole štítu (jedno na auto, které ho má zapnuté) */
+  private guards: THREE.Group[] = [];
+  private guardGeo: THREE.BufferGeometry | null = null;
+  /** energetické stěny zábran proti předjíždění */
+  private barriers: THREE.Mesh[] = [];
+  private barrierTex: THREE.Texture | null = null;
   private pickupGroup = new THREE.Group();
   private pickupMeshes = new Map<number, THREE.Group>();
   private pickupMats = new Map<PickupKind, THREE.MeshStandardMaterial>();
@@ -384,6 +391,48 @@ export class GameView {
     return m;
   }
 
+  /**
+   * Bublina štítu `i`: plná koule a přes ni drátěná síť, obě sčítací –
+   * zevnitř i zvenku je to pořád vidět a auto to nezakryje.
+   */
+  private guard(i: number): THREE.Group {
+    let g = this.guards[i];
+    if (g) return g;
+    this.guardGeo ??= new THREE.IcosahedronGeometry(1, 2);
+    const skin = new THREE.MeshBasicMaterial({
+      color: 0x7cd2ff, transparent: true, opacity: 0.13, depthWrite: false,
+      blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false, fog: false,
+    });
+    const mesh = new THREE.MeshBasicMaterial({
+      color: 0x8fd8ff, transparent: true, opacity: 0.3, depthWrite: false, wireframe: true,
+      blending: THREE.AdditiveBlending, toneMapped: false, fog: false,
+    });
+    g = new THREE.Group();
+    g.add(new THREE.Mesh(this.guardGeo, skin));
+    const net = new THREE.Mesh(this.guardGeo, mesh);
+    net.scale.setScalar(1.03);
+    g.add(net);
+    g.frustumCulled = false;
+    this.scene.add(g);
+    this.guards[i] = g;
+    return g;
+  }
+
+  /** Stěna zábrany `i`: svislá plocha napříč tratí s posouvající se mříží. */
+  private barrier(i: number): THREE.Mesh {
+    let m = this.barriers[i];
+    if (m) return m;
+    this.barrierTex ??= barrierTexture();
+    m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({
+      map: this.barrierTex, color: 0xc77bff, transparent: true, opacity: 0.45, depthWrite: false,
+      blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false, fog: false,
+    }));
+    m.frustumCulled = false;
+    this.scene.add(m);
+    this.barriers[i] = m;
+    return m;
+  }
+
   // ------------------------------------------------------------ události → efekty
   handleEvents(sim: Sim, events: SimEvent[]) {
     const fx = this.effects;
@@ -399,6 +448,16 @@ export class GameView {
           this.shakeCar(e.car, 0.12);
           break;
         case 'spark': fx.sparks(e.x, (e.y ?? 0) + 0.7, e.z, 4, 7); break;
+        case 'guard':
+          // rána se rozprskla o štít – modrý záblesk, auto to ani neškublo
+          fx.flash(e.x, e.y, e.z, 2.4, 1.1, 2.4, 3.4, 0.14);
+          fx.sparks(e.x, e.y, e.z, 5, 7, 1.0, 2.2, 3.4);
+          break;
+        case 'barrier':
+          // auto se opřelo do cizí stěny – fialové jiskry a škubnutí kamery
+          fx.sparks(e.x, e.y, e.z, 6, 8, 2.6, 1.2, 3.4);
+          if (e.force > 12) this.shakeCar(e.car, Math.min(0.3, e.force * 0.012));
+          break;
         case 'beam': {
           const cv = this.cars[e.car];
           cv.v.body.updateWorldMatrix(true, false);
@@ -713,6 +772,43 @@ export class GameView {
     }
     const hadHooks = this.hookHeads.count;
     if (nh || hadHooks) { this.hookHeads.count = nh; this.hookHeads.instanceMatrix.needsUpdate = true; }
+
+    // štíty kolem aut a zábrany za nimi
+    this.guards.forEach((g) => (g.visible = false));
+    this.barriers.forEach((m) => (m.visible = false));
+    let ng = 0, nw = 0;
+    for (const c of sim.cars) {
+      if (c.dead) continue;
+      if (c.guard > 0) {
+        const sh = c.stats.shape;
+        const g = this.guard(ng++);
+        g.visible = true;
+        const r = Math.max(sh.length, sh.width) * 0.55;
+        g.position.set(c.x, c.y + sh.ground + r * 0.5, c.z);
+        g.scale.set(r, r * 0.72, r);
+        g.rotation.y = t * 0.5;
+        // poslední vteřina bliká, ať je poznat, že pole dohasíná
+        const dim = c.guard < 1 && Math.floor(t * 13) % 2 === 0 ? 0.3 : 1;
+        const pulse = 1 + Math.sin(t * 6.5 + c.id) * 0.22;
+        (g.children[0] as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>).material.opacity = 0.13 * pulse * dim;
+        (g.children[1] as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>).material.opacity = 0.3 * pulse * dim;
+      }
+      if (c.wall > 0) {
+        const b = barrierPose(sim.track, c);
+        const m = this.barrier(nw++);
+        m.visible = true;
+        m.position.set(b.x, b.y + BARRIER_HEIGHT * 0.42, b.z);
+        m.scale.set(b.half * 2, BARRIER_HEIGHT, 1);
+        // stěna stojí čelem po směru jízdy
+        m.rotation.set(0, Math.atan2(b.tx, b.tz), 0);
+        const mat = m.material as THREE.MeshBasicMaterial;
+        mat.opacity = (c.wall < 1 ? 0.45 * c.wall : 0.45) * (1 + Math.sin(t * 9) * 0.12);
+        if (mat.map) {
+          mat.map.repeat.set(Math.max(1, Math.round(b.half / 3)), 1);
+          mat.map.offset.y = (t * 0.45) % 1;
+        }
+      }
+    }
 
     // EMP vlny: stěna, která se rozjíždí od auta ven a cestou bledne
     this.waves.forEach((m) => (m.visible = false));
