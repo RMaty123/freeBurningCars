@@ -1429,16 +1429,17 @@ export class Sim {
   }
 
   /**
-   * Is it worth using right now? A repair at full health and nitro while nitro is running are not
-   * wasted – the button simply does nothing and the charge stays for later.
+   * Is it worth using right now? This is the only thing that holds the five self-used weapons back
+   * apart from an empty magazine: while the effect is running, pressing the button does nothing and
+   * keeps the charge. The moment it runs out you can light it again – there is no wait on top.
+   * A repair at full health and nitro while nitro is running are not wasted either.
    */
   private secUseful(c: Car, g: SecStats): boolean {
     if (g.id === 'repair') return c.hp < c.stats.hp - 0.5;
     if (g.id === 'nitro') return c.boost <= 0.2;
     if (g.id === 'shield') return c.guard <= 0.2;
     if (g.id === 'cloak') return c.cloak <= 0.2;
-    // the blocker can be switched on at any time – even while one is running (it restarts from five seconds)
-    if (g.id === 'block') return true;
+    if (g.id === 'block') return c.wall <= 0.2;
     return true;
   }
 

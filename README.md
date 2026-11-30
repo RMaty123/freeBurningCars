@@ -268,11 +268,11 @@ Every secondary has **its own colour**, so they can be told apart at a glance in
 | **MINES** | drops a mine behind the car; whoever drives over it takes 46 dmg within 6.5 m | 20 rounds, a crate adds 6 (cap 20) |
 | **BALLS** | scatters eight small red-and-white balls behind the car that fly out and roll; one does 9 dmg (a fifth of a mine) within 2.2 m | 15 volleys of eight, a crate adds 4 (cap 15) |
 | **HOOK** | fires a rope out to 95 m with a lead on the target; whatever it catches, it reels you in to. It does no harm itself | 4 shots, a crate adds 2 (cap 6) |
-| **REPAIR** | patches 45 % of the bodywork on the move. It shoots at nobody | 2 uses, a crate adds 1 (cap 3), 7 s to recharge |
-| **NITRO** | kicks the car for 3 s, whenever you feel like it | 3 uses, a crate adds 2 (cap 5), 4.5 s to recharge |
-| **SHIELD** | wraps the car in a force field for 4 s that swallows every hit. It shoots at nobody | 2 uses, a crate adds 1 (cap 3), 9 s to recharge |
-| **BLOCKER** | raises an energy wall across the track behind the car for 5 s – whoever is behind it does not get past | 2 uses, a crate adds 1 (cap 3), 10 s to recharge |
-| **INVISIBLE** | the car vanishes for 5 s – nobody sees it and nothing can lock onto it | 2 uses, a crate adds 1 (cap 3), 11 s to recharge |
+| **REPAIR** | patches 45 % of the bodywork on the move. It shoots at nobody | 2 uses, a crate adds 1 (cap 3) |
+| **NITRO** | kicks the car for 3 s, whenever you feel like it | 3 uses, a crate adds 2 (cap 5) |
+| **SHIELD** | wraps the car in a force field for 4 s that swallows every hit. It shoots at nobody | 2 uses, a crate adds 1 (cap 3) |
+| **BLOCKER** | raises an energy wall across the track behind the car for 5 s – whoever is behind it does not get past | 2 uses, a crate adds 1 (cap 3) |
+| **INVISIBLE** | the car vanishes for 5 s – nobody sees it and nothing can lock onto it | 2 uses, a crate adds 1 (cap 3) |
 
 A mine is dropped just behind the rear bumper and **arms for 0.8 s** – whoever laid it can drive over it in peace and **it never goes off under their own wheels**. Once armed it goes off for any other car that gets closer than 2.2 m to its centre. It lies there for 30 seconds and then disappears by itself, so the track does not silt up. A blast (your own or somebody else's) **sets off the other mines in range**, so a laid heap goes off one after another. The delay between drops is 0.22 s, so they can be poured out like beads – and because there are 20 of them, a whole corner can be mined.
 
@@ -297,7 +297,21 @@ A faster hook helps twice over: there is less time for an error in the predictio
 
 Once it latches on, the rope **pulls the shooter towards the hooked car** at 30 m/s² and at the same time more weakly (22 %) slows the hooked one – so that being held is noticeable. The shooter's nose turns itself along the rope, otherwise it would be dragged sideways. The rope lets go after 2.4 seconds, on closing to 5.5 m or when the rival breaks away beyond range. The pull is added in the simulation only **after** the car's step – if it went inside the physics, the lateral grip would eat it and the car would just scrape in place on the rope. Measured: from 29 metres the hook reels you in to 6 metres in about 1.5 seconds. Every car may have only one hook in the air.
 
-**REPAIR and NITRO are not weapons** – they are used on yourself and do what the crates on the track do. They are deliberately a bit weaker than a crate (which patches 50 %, and crate nitro runs for 5 s), so that picking crates up around the track still pays off. The button also does nothing when there is nothing to repair or nitro is already running – the charge is not wasted. The shield and the blocker behave the same way: a second press while the first one is still running does not burn a charge.
+**REPAIR and NITRO are not weapons** – they are used on yourself and do what the crates on the track do. They are deliberately a bit weaker than a crate (which patches 50 %, and crate nitro runs for 5 s), so that picking crates up around the track still pays off.
+
+**The five you use on yourself have no wait between uses.** The only thing holding them back is the effect that is already running and then the empty magazine. Press the button while the shield, the blocker, invisibility or nitro is up and nothing happens and nothing is spent; the moment it drops you can light it again, and holding the button down does it for you. Repair does nothing at full health. So you can pour all three shields out one after another if you want to – a full magazine lasts 11.5 s that way – and that is your decision, not something the game second-guesses. One press is always exactly one charge, however long you lean on the button.
+
+Measured by holding FIRE 2 down and writing down when the weapon actually went off:
+
+| | the effect lasts | it goes off again every |
+| --- | --- | --- |
+| NITRO | 3 s | 2.8 s |
+| SHIELD | 4 s | 3.8 s |
+| BLOCKER | 5 s | 4.8 s |
+| INVISIBLE | 5 s | 4.8 s |
+| REPAIR | — | 0.4 s, and only while there is damage to patch |
+
+Before, each of these also had a long wait of its own on top (the shield 9 s against a 4 s field, invisibility 11 s against 5 s), and nothing on the screen said so – the button simply went quiet for several seconds. Now there is nothing to show: what you can see on the car *is* the whole answer.
 
 **THE SHIELD** is four seconds of peace. The field around the car **swallows absolutely everything thrown at you** — and always the whole hit, not just part of it (even a hit that would break the car to pieces scatters against the field). Not even the part of an attack that does no damage gets through:
 
@@ -321,7 +335,7 @@ By itself it **does not help you forward at all**: it does no harm, it does not 
 
 **THE BLOCKER** is the exact opposite – it does not protect, it **holds your position**. A wall goes up across the whole track behind the car and **travels with it**. Whoever is behind it does not get through: the wall takes away only the part of their speed with which they are gaining on it, so **they match the owner's pace and carry on behind them** – they do not come to a stop and are not bounced backwards.
 
-**It can be switched on at any time**: on any track, on the open ground too, and even while one wall is already running (it simply restarts from five seconds). The only thing that stops it is an empty magazine.
+**It can be switched on at any time**: on any track and on the open ground too. The only two things that stop it are a wall of yours that is still standing and an empty magazine – and the moment the five seconds are up you can raise the next one straight away.
 
 The wall stands **4.2 m behind the centre of the car**, so just under two metres behind the rear bumper. It is deliberately that tight: if it stood further back, whoever is on your bumper right then would stay **in front** of it and sail past. This way it can be switched on at the last moment too. The only situation it does not save is a rival who is already **alongside you** – they are in front of the wall and the wall does not bring them back.
 

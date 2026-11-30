@@ -322,11 +322,15 @@ function wantSecondary(sim: Sim, c: Car, g: SecStats, cone: number, range: numbe
   return !!t && Math.hypot(t.x - c.x, t.z - c.z) > 14;
 }
 
-/** How long to wait before the next use – mines and balls can be poured out, rockets and hooks are few. */
+/**
+ * How long the bot waits before the next use – mines and balls can be poured out, rockets and hooks are few.
+ * The self-used ones go by how long their effect lasts, not by the rate of fire: a player may re-light the
+ * shield the moment it drops, but a bot doing that would burn both charges in the first corner.
+ */
 function secPause(sim: Sim, g: SecStats): number {
   if (g.id === 'rocket') return 3 + sim.rnd() * 5;
   if (g.id === 'hook') return 2.5 + sim.rnd() * 3.5;
-  if (g.self) return g.cd + 1 + sim.rnd() * 2;
+  if (g.self) return (g.guard ?? g.wall ?? g.hide ?? g.boost ?? 2) + 3 + sim.rnd() * 3;
   return 1.2 + sim.rnd() * 2.4;
 }
 

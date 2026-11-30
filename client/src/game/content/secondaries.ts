@@ -9,7 +9,7 @@
  *   MINES   20 rounds, a crate adds 6 (cap 20) – a weaker hit, but you can litter the track with them
  *   BALLS   15 volleys of eight, a crate adds 4 – one ball does a fifth of a mine, but eight of them lie there
  *   HOOK     4 shots, a crate adds 2 – kills nobody on its own, but reels you in to a rival
- *   REPAIR   2 uses, a crate adds 1 (cap 3) – patches 45 % of the bodywork, but takes ages to recharge
+ *   REPAIR   2 uses, a crate adds 1 (cap 3) – patches 45 % of the bodywork
  *   NITRO    3 uses, a crate adds 2 (cap 5) – kicks the car for 3 s
  *   SHIELD   2 uses, a crate adds 1 (cap 3) – 4 s without taking a scratch, but you can't do anything either
  *   BLOCKER  2 uses, a crate adds 1 (cap 3) – for 5 s a wall stands behind you that nobody gets past
@@ -19,9 +19,14 @@
  * The first two do the same thing as the crates on the track and are deliberately weaker than a crate
  * (which patches 50 %), so that picking crates up still pays off. The other two hurt nobody – what you
  * buy with them is peace: the shield swallows everything thrown at you for a few seconds, the blocker
- * holds your place. That is why they recharge slowly and come in small numbers; otherwise you could
- * drive a whole race in safety. Invisibility is the third of that kind and the slowest to recharge:
- * the shield lets the shots through and swallows them, invisibility means they are never fired at you.
+ * holds your place. What holds them back is how few of them
+ * you get, not a wait after each one. Invisibility is the third of that kind: the shield lets the shots
+ * through and swallows them, invisibility means they are never fired at you.
+ *
+ * `cd` is only the rate of fire – how fast the rounds can leave. For the five that are used on yourself
+ * it is just a short guard so that one press of the button is not read as two; what stops you using them
+ * again is the effect still running and then the empty magazine, nothing else. A long wait on top of that
+ * only meant the button quietly did nothing, and nothing on the screen said why.
  */
 import type { SecStats } from '../secondary';
 
@@ -68,9 +73,9 @@ export const SECONDARIES: SecStats[] = [
   {
     id: 'repair',
     name: 'REPAIR',
-    tagline: 'Field repair: patches the bodywork on the move. Takes a long time to recharge.',
+    tagline: 'Field repair: patches the bodywork on the move. Two of them, so do not waste one.',
     color: 0x41d97a,
-    ammo: 2, maxAmmo: 3, pickup: 1, cd: 7,
+    ammo: 2, maxAmmo: 3, pickup: 1, cd: 0.4,
     dmg: 0, radius: 0,
     self: true, heal: 0.45,
   },
@@ -79,7 +84,7 @@ export const SECONDARIES: SecStats[] = [
     name: 'NITRO',
     tagline: 'A can of nitro. Kicks the car whenever you feel like it.',
     color: 0x49d0ff,
-    ammo: 3, maxAmmo: 5, pickup: 2, cd: 4.5,
+    ammo: 3, maxAmmo: 5, pickup: 2, cd: 0.4,
     dmg: 0, radius: 0,
     self: true, boost: 3,
   },
@@ -88,7 +93,7 @@ export const SECONDARIES: SecStats[] = [
     name: 'SHIELD',
     tagline: 'A force field around the car. Four seconds that swallow everything flying at you.',
     color: 0x7cd2ff,
-    ammo: 2, maxAmmo: 3, pickup: 1, cd: 9,
+    ammo: 2, maxAmmo: 3, pickup: 1, cd: 0.4,
     dmg: 0, radius: 0,
     self: true, guard: 4,
   },
@@ -97,7 +102,7 @@ export const SECONDARIES: SecStats[] = [
     name: 'INVISIBLE',
     tagline: 'You vanish for five seconds. Nobody sees you and nothing can lock onto you.',
     color: 0x6fe3c4,
-    ammo: 2, maxAmmo: 3, pickup: 1, cd: 11,
+    ammo: 2, maxAmmo: 3, pickup: 1, cd: 0.4,
     dmg: 0, radius: 0,
     self: true, hide: 5,
   },
@@ -106,7 +111,7 @@ export const SECONDARIES: SecStats[] = [
     name: 'BLOCKER',
     tagline: 'Raises an energy wall behind the car. Five seconds nobody gets past you.',
     color: 0xc77bff,
-    ammo: 2, maxAmmo: 3, pickup: 1, cd: 10,
+    ammo: 2, maxAmmo: 3, pickup: 1, cd: 0.4,
     dmg: 0, radius: 0,
     self: true, wall: 5,
   },
