@@ -54,8 +54,10 @@ export class RaceScreen implements Screen {
     app.attractIdx = -1;
     for (const p of humans) { p.waiting = false; p.input = { ...EMPTY_INPUT }; }
     const ids = humans.map((p) => sim.carByPid(p.pid)!.id);
+    app.raceViews = ids;
     app.view.setSim(sim, ids);
-    app.hud.layout(app.view.getRects(), sim);
+    // whoever chose the full screen with H keeps it for the next race too
+    app.applyViews();
     app.hud.show(true);
     app.audio.setEngines(ids);
     app.phase = 'countdown';
@@ -72,6 +74,7 @@ export class RaceScreen implements Screen {
     app.hud.show(false);
     app.audio.setEngines([]);
     app.session.prune();
+    app.raceViews = [];
     app.mirrorHost?.stop();
   }
 

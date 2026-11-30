@@ -218,12 +218,19 @@ export class GameView {
     window.addEventListener('resize', () => this.resize());
   }
 
+  /**
+   * Called after the window changes size. The HUD is plain HTML placed at pixel positions worked out
+   * from the windows, so it has to be laid out again – otherwise it stays where the old window was.
+   */
+  onResize: (() => void) | null = null;
+
   resize() {
     this.width = window.innerWidth; this.height = window.innerHeight;
     // On a 4K TV a pixelRatio of 2 means four times the pixels and therefore a longer frame – and a longer frame
     // is control latency outright (input is processed between frames). 1.5 is a sensible cap.
     this.renderer.setPixelRatio(this.quality === 'high' ? Math.min(window.devicePixelRatio || 1, 1.5) : 1);
     this.renderer.setSize(this.width, this.height, false);
+    this.onResize?.();
   }
 
   setQuality(q: 'high' | 'low') {

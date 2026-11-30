@@ -28,10 +28,14 @@ export const SURF_IDS: SurfaceId[] = ['road', 'sand', 'wet', 'rock', 'grass', 'w
 /** How many snapshots a second the screen sends (interpolation smooths out the gaps). */
 export const SNAP_HZ = 20;
 /**
- * How far behind the newest snapshot the mirror draws the cars (s). Anything smaller and a late packet
- * leaves nothing to interpolate towards; anything bigger is just added latency for the picture.
+ * How far behind the newest snapshot the mirror draws the cars. It is not a fixed number: the mirror
+ * measures how often snapshots really arrive and how evenly, and keeps the picture about one and a half
+ * gaps behind. On a quiet network that is around 75 ms; when the main screen's frame rate drops, or the
+ * Wi-Fi starts to jitter, the delay grows by itself, which is the difference between a smooth picture
+ * and cars that freeze and jump. These are the limits it is allowed to move between (s).
  */
-export const SNAP_DELAY = 0.09;
+export const DELAY_MIN = 0.06;
+export const DELAY_MAX = 0.4;
 
 // ------------------------------------------------------------------ setup
 
@@ -69,21 +73,28 @@ export interface MirrorSetup {
 // ------------------------------------------------------------------ the world (a snapshot)
 
 /**
- * One car in a snapshot. The order is fixed – packCar and applyCar have to be read side by side:
- *   0 x        1 z        2 y        3 h         4 vx       5 vz      6 vy      7 speed
- *   8 slip     9 steer   10 yawRate 11 accel    12 grade   13 rumble 14 surf   15 flags
- *  16 ti      17 lap     18 rank    19 hp       20 nitro   21 guard  22 wall   23 charge
- *  24 beam    25 beamT   26 fireCd  27 hitFlash 28 invuln  29 deadT  30 kills  31 secAmmo
- *  32 secAmmo2 33 assistK 34 throttle 35 wrongWay 36 place  37 bestLap 38 beamLen0 39 beamLen1
- *  40 cloak
+ * One car in a snapshot, the part that changes every frame. The order is fixed – packCar and applyCar
+ * have to be read side by side:
+ *   0 x       1 z        2 y        3 h        4 vx       5 vz      6 speed   7 slip
+ *   8 steer   9 yawRate 10 accel   11 grade   12 rumble  13 surf   14 flags  15 hp
+ *  16 nitro  17 guard   18 wall    19 cloak   20 charge  21 beam   22 beamT  23 fireCd
+ *  24 hitFlash 25 invuln 26 deadT  27 assistK 28 throttle 29 wrongWay 30 beamLen0 31 beamLen1
  */
-export const CAR_N = 41;
+export const CAR_N = 32;
+
+/**
+ * The part that hardly ever changes – the lap, the position, the ammo. It travels in its own block
+ * and only when something in it has actually moved, which is a few times a lap instead of twenty
+ * times a second.
+ *   0 lap  1 rank  2 place  3 kills  4 secAmmo  5 secAmmo2  6 bestLap
+ */
+export const CAR_S = 7;
 
 /** Flags of one car, so the booleans do not each take a whole number. */
 const F_AIR = 1, F_DEAD = 2, F_NITRO = 4, F_DRIFT = 8, F_FIN = 16, F_ENGOFF = 32, F_BEAM1 = 64, F_BEAM2 = 128;
 
 export interface MirrorSnap {
-  /** the screen's time when the snapshot was taken (s) */
+  /** the screen's clock when the snapshot was taken (s, real time since the start of the race) */
   t: number;
   /** 0 = countdown, 1 = racing, 2 = over */
   p: number;
@@ -93,16 +104,23 @@ export interface MirrorSnap {
   b: number[];
   /** rockets: x, y, z, h, speed */
   r: number[];
-  /** mines and balls: x, y, z, gy, roll, yaw, arm, fuse, id, 0 = mine / 1 = ball */
-  d: number[];
   /** hooks: owner, x, y, z, id */
   k: number[];
   /** EMP waves: x, y, z, t, r, gun */
   w: number[];
+  // The four below are left out of a snapshot while they are the same as the last one that went out –
+  // a mine that has come to rest, or a crate nobody has touched, has nothing new to say. This only
+  // works because snapshots are delivered reliably and in order: what is missing from one is whatever
+  // the one before it said. (Sending them volatile was tried and measured – a third of them were
+  // dropped, and with them the state that was never repeated.)
+  /** cars, CAR_S numbers each – the lap, the position, the ammo */
+  s?: number[];
+  /** mines and balls: x, y, z, gy, roll, yaw, arm, fuse, id, 0 = mine / 1 = ball */
+  d?: number[];
   /** volcanic bombs: x, y, z, gy, eta */
-  m: number[];
+  m?: number[];
   /** ids of the crates that are picked up right now (the rest are standing) */
-  u: number[];
+  u?: number[];
   /** what happened since the last snapshot – the mirror plays the sounds and effects from it */
   e: SimEvent[];
 }
@@ -117,13 +135,21 @@ export function packCar(c: Car, out: number[]) {
     | (c.drifting ? F_DRIFT : 0) | (c.finished ? F_FIN : 0) | (c.engineOff ? F_ENGOFF : 0)
     | (c.beamLen.length >= 1 ? F_BEAM1 : 0) | (c.beamLen.length >= 2 ? F_BEAM2 : 0);
   out.push(
-    q(c.x), q(c.z), q(c.y), q(c.h), q1(c.vx), q1(c.vz), q1(c.vy), q1(c.speed),
-    q(c.slip), q(c.steer), q(c.yawRate), q1(c.accel), q(c.grade), q(c.rumble), SURF_IDS.indexOf(c.surf), flags,
-    c.ti, c.lap, c.rank, q1(c.hp), q(c.nitro), q(c.guard), q(c.wall), q(c.charge),
-    q(c.beam), q(c.beamT), q(c.fireCd), q(c.hitFlash), q(c.invuln), q(c.deadT), c.kills, c.secAmmo,
-    c.secAmmo2, q(c.assistK), q(c.input.throttle), q(c.wrongWay), c.place, q(c.bestLap),
-    q(c.beamLen[0] ?? 0), q(c.beamLen[1] ?? 0), q(c.cloak),
+    q(c.x), q(c.z), q(c.y), q(c.h), q1(c.vx), q1(c.vz), q1(c.speed), q(c.slip),
+    q(c.steer), q(c.yawRate), q1(c.accel), q(c.grade), q(c.rumble), SURF_IDS.indexOf(c.surf), flags, q1(c.hp),
+    q(c.nitro), q(c.guard), q(c.wall), q(c.cloak), q(c.charge), q(c.beam), q(c.beamT), q(c.fireCd),
+    q(c.hitFlash), q(c.invuln), q(c.deadT), q(c.assistK), q(c.input.throttle), q(c.wrongWay),
+    q(c.beamLen[0] ?? 0), q(c.beamLen[1] ?? 0),
   );
+}
+
+export function packCarSlow(c: Car, out: number[]) {
+  out.push(c.lap, c.rank, c.place, c.kills, c.secAmmo, c.secAmmo2, q(c.bestLap));
+}
+
+export function applyCarSlow(c: Car, b: number[], at: number) {
+  c.lap = b[at]; c.rank = b[at + 1]; c.place = b[at + 2]; c.kills = b[at + 3];
+  c.secAmmo = b[at + 4]; c.secAmmo2 = b[at + 5]; c.bestLap = b[at + 6];
 }
 
 /** The shortest way round a circle – a car turning past north must not spin the long way about. */
@@ -144,25 +170,22 @@ export function applyCar(c: Car, a: number[], b: number[], at: number, k: number
   const p = (i: number) => a[at + i] + (b[at + i] - a[at + i]) * k;
   c.x = p(0); c.z = p(1); c.y = p(2);
   c.h = lerpAngle(a[at + 3], b[at + 3], k);
-  c.vx = b[at + 4]; c.vz = b[at + 5]; c.vy = b[at + 6]; c.speed = b[at + 7];
-  c.slip = b[at + 8]; c.steer = b[at + 9]; c.yawRate = b[at + 10]; c.accel = b[at + 11];
-  c.grade = b[at + 12]; c.rumble = b[at + 13];
-  c.surf = SURF_IDS[b[at + 14]] ?? 'road';
-  const f = b[at + 15];
+  c.vx = b[at + 4]; c.vz = b[at + 5]; c.speed = b[at + 6]; c.slip = b[at + 7];
+  c.steer = b[at + 8]; c.yawRate = b[at + 9]; c.accel = b[at + 10];
+  c.grade = b[at + 11]; c.rumble = b[at + 12];
+  c.surf = SURF_IDS[b[at + 13]] ?? 'road';
+  const f = b[at + 14];
   c.air = !!(f & F_AIR); c.dead = !!(f & F_DEAD); c.nitroOn = !!(f & F_NITRO);
   c.drifting = !!(f & F_DRIFT); c.finished = !!(f & F_FIN); c.engineOff = !!(f & F_ENGOFF);
-  c.ti = b[at + 16]; c.lap = b[at + 17]; c.rank = b[at + 18]; c.hp = b[at + 19];
-  c.nitro = b[at + 20]; c.guard = b[at + 21]; c.wall = b[at + 22]; c.charge = b[at + 23];
-  c.beam = b[at + 24]; c.beamT = b[at + 25]; c.fireCd = b[at + 26]; c.hitFlash = b[at + 27];
-  c.invuln = b[at + 28]; c.deadT = b[at + 29]; c.kills = b[at + 30]; c.secAmmo = b[at + 31];
-  c.secAmmo2 = b[at + 32]; c.assistK = b[at + 33];
-  c.input.throttle = b[at + 34];
-  c.wrongWay = b[at + 35]; c.place = b[at + 36]; c.bestLap = b[at + 37];
+  c.hp = b[at + 15]; c.nitro = b[at + 16]; c.guard = b[at + 17]; c.wall = b[at + 18]; c.cloak = b[at + 19];
+  c.charge = b[at + 20]; c.beam = b[at + 21]; c.beamT = b[at + 22]; c.fireCd = b[at + 23];
+  c.hitFlash = b[at + 24]; c.invuln = b[at + 25]; c.deadT = b[at + 26]; c.assistK = b[at + 27];
+  c.input.throttle = b[at + 28];
+  c.wrongWay = b[at + 29];
   // the laser draws one beam per muzzle, so the count matters as much as the lengths
   const n = f & F_BEAM2 ? 2 : f & F_BEAM1 ? 1 : 0;
   c.beamLen.length = n;
-  for (let i = 0; i < n; i++) c.beamLen[i] = b[at + 38 + i];
-  c.cloak = b[at + 40];
+  for (let i = 0; i < n; i++) c.beamLen[i] = b[at + 30 + i];
 }
 
 // ------------------------------------------------------------------ the rest of the world

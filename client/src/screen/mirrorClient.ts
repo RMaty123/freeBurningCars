@@ -15,7 +15,7 @@ import { GUNS, gunAt } from '../game/content/guns';
 import { SECONDARIES, secAt } from '../game/content/secondaries';
 import { CarEntry, Sim, SimEvent } from '../game/sim';
 import {
-  CAR_N, DROP_DEFS, SNAP_DELAY, applyCar,
+  CAR_N, CAR_S, DELAY_MAX, DELAY_MIN, DROP_DEFS, applyCar, applyCarSlow,
   type MirrorSetup, type MirrorSnap,
 } from '../shared/mirror';
 import { EMPTY_INPUT, packInput, type HostMsg, type InputState, type Phase } from '../shared/protocol';
@@ -37,12 +37,16 @@ export class MirrorClient {
   /** the two newest snapshots; the picture lives between them */
   private older: MirrorSnap | null = null;
   private newer: MirrorSnap | null = null;
-  /** our clock in the main screen's time base (s) */
-  private clock = 0;
-  /** the split screen as the main computer has it */
-  private views: number[] = [];
-  /** the + key: only my own window instead of the whole split screen */
-  private solo = false;
+  /**
+   * Keeping time with the main screen. We never run a clock of our own that could drift: the picture is
+   * placed at `arrival time − offset − delay`, where the offset is how far this computer's clock sits
+   * from the other one's (the smallest gap seen wins, since that packet was the least delayed), and the
+   * delay is measured from how often snapshots really arrive and how evenly.
+   */
+  private offset = 0;
+  private gap = 0.05;
+  private jitter = 0.01;
+  private lastArrive = 0;
   /** events that arrived with a snapshot and have not been handed to the game yet */
   private queue: SimEvent[] = [];
   /** the engine switch (we hold its state, the same as the button on a phone does) */
@@ -64,11 +68,6 @@ export class MirrorClient {
     return this.app.session.players.get(this.pid);
   }
 
-  /** My car in the running race, or -1 when I am not in it. */
-  private myCar(): number {
-    return this.sim?.cars.find((c) => c.pid === this.pid)?.id ?? -1;
-  }
-
   // ------------------------------------------------------------ messages from the main screen
   message(m: HostMsg) {
     switch (m.type) {
@@ -78,9 +77,24 @@ export class MirrorClient {
       case 'snap': {
         // an older packet that overtook a newer one on the way has nothing to add
         if (this.newer && m.s.t <= this.newer.t) break;
+        const now = performance.now() / 1000;
+        if (this.lastArrive) {
+          const g = now - this.lastArrive;
+          this.gap += (g - this.gap) * 0.12;
+          this.jitter += (Math.abs(g - this.gap) - this.jitter) * 0.12;
+        }
+        this.lastArrive = now;
+        // the least delayed packet sets the offset; it is allowed to drift back up slowly, so a single
+        // lucky packet cannot pin the picture too far forward for the rest of the race
+        const off = now - m.s.t;
+        this.offset = this.offset === 0 ? off : Math.min(off, this.offset + 0.003);
+        // what is left out of a snapshot has not changed since the last one
+        if (!m.s.d) m.s.d = this.newer?.d;
+        if (!m.s.m) m.s.m = this.newer?.m;
+        if (!m.s.u) m.s.u = this.newer?.u;
+        if (!m.s.s) m.s.s = this.newer?.s;
         this.older = this.newer ?? m.s;
         this.newer = m.s;
-        if (this.older === m.s) this.clock = m.s.t - SNAP_DELAY;
         for (const e of m.s.e) this.queue.push(e);
         break;
       }
@@ -104,7 +118,7 @@ export class MirrorClient {
     app.phase = s.phase;
     const racing = s.phase === 'countdown' || s.phase === 'race' || s.phase === 'results';
     // back out of a race: the snapshots stop and the local menu backdrop takes over again
-    if (!racing && this.sim) { this.sim = null; this.older = this.newer = null; this.queue.length = 0; }
+    if (!racing && this.sim) { this.sim = null; this.older = this.newer = null; this.queue.length = 0; app.raceViews = []; }
     const want = SCREEN_OF[s.phase];
     // a race is only shown once its setup has arrived – without a simulation there would be nothing to draw
     if (want === 'race' && !this.sim) return;
@@ -126,30 +140,18 @@ export class MirrorClient {
     }));
     const sim = new Sim(app.track(s.track), entries, { laps: s.laps });
     this.sim = sim;
-    this.views = s.views.filter((id) => id >= 0 && id < sim.cars.length);
+    app.raceViews = s.views.filter((id) => id >= 0 && id < sim.cars.length);
     this.older = this.newer = null;
     this.queue.length = 0;
+    this.offset = 0; this.gap = 0.05; this.jitter = 0.01; this.lastArrive = 0;
     this.engine = true;
     app.sim = sim;
     app.attractIdx = -1;
     app.show('race');
-    this.layout();
-    app.audio.setEngines(this.viewIds());
-  }
-
-  /** The windows: either the main screen's split screen, or just mine (the + key). */
-  private viewIds(): number[] {
-    const mine = this.myCar();
-    return this.solo && mine >= 0 ? [mine] : this.views;
-  }
-
-  private layout() {
-    const sim = this.sim;
-    if (!sim) return;
-    const { app } = this;
-    app.view.setSim(sim, this.viewIds());
-    app.hud.layout(app.view.getRects(), sim);
+    app.view.setSim(sim, app.raceViews);
+    app.applyViews();
     app.hud.show(true);
+    app.audio.setEngines(app.raceViews);
   }
 
   // ------------------------------------------------------------ one frame
@@ -161,12 +163,11 @@ export class MirrorClient {
     const b = this.newer;
     if (!b) return [];
     const a = this.older ?? b;
-    // our clock runs on its own and is gently pulled to stay the chosen distance behind the newest snapshot
-    this.clock += dt;
-    const target = b.t - SNAP_DELAY;
-    this.clock += (target - this.clock) * Math.min(1, dt * 4);
+    // about a gap and a half behind, plus room for how unevenly the packets have been arriving
+    const delay = Math.max(DELAY_MIN, Math.min(DELAY_MAX, this.gap * 1.5 + this.jitter * 2));
+    const at = performance.now() / 1000 - this.offset - delay;
     const span = b.t - a.t;
-    const k = span > 1e-4 ? Math.max(0, Math.min(1, (this.clock - a.t) / span)) : 1;
+    const k = span > 1e-4 ? Math.max(0, Math.min(1, (at - a.t) / span)) : 1;
     const pairs = a.c.length === b.c.length;
 
     for (let i = 0; i < sim.cars.length; i++) {
@@ -175,16 +176,20 @@ export class MirrorClient {
       applyCar(sim.cars[i], pairs ? a.c : b.c, b.c, at, k);
     }
 
+    if (b.s) for (let i = 0; i < sim.cars.length && (i + 1) * CAR_S <= b.s.length; i++) applyCarSlow(sim.cars[i], b.s, i * CAR_S);
+
     // how far past the newest snapshot the picture already is – things that fly are carried on by it
-    const ahead = Math.max(0, Math.min(0.12, this.clock + SNAP_DELAY - b.t));
+    const ahead = Math.max(0, Math.min(0.12, at + delay - b.t));
     this.bullets(sim, b, ahead);
     this.rockets(sim, b, ahead);
-    this.drops(sim, b);
     this.hooks(sim, b);
     this.waves(sim, b);
-    this.bombs(sim, b);
-    const taken = new Set(b.u);
-    for (const p of sim.pickups) p.cooldown = taken.has(p.id) ? 1 : 0;
+    if (b.d) this.drops(sim, b.d);
+    if (b.m) this.bombs(sim, b.m);
+    if (b.u) {
+      const taken = new Set(b.u);
+      for (const p of sim.pickups) p.cooldown = taken.has(p.id) ? 1 : 0;
+    }
     sim.phase = b.p === 0 ? 'countdown' : b.p === 1 ? 'racing' : 'over';
 
     const ev = this.queue;
@@ -226,7 +231,8 @@ export class MirrorClient {
     }
   }
 
-  private drops(sim: Sim, s: MirrorSnap) {
+  private drops(sim: Sim, d: number[]) {
+    const s = { d };
     const n = (s.d.length / 10) | 0;
     const list = this.fit(sim.drops, n, () => ({ x: 0, z: 0, y: 0, gy: 0, vx: 0, vz: 0, vy: 0, roll: 0, yaw: 0, owner: 0, arm: 0, life: 1, fuse: 0, def: DROP_DEFS.mine, id: 0 }));
     for (let i = 0; i < n; i++) {
@@ -258,7 +264,8 @@ export class MirrorClient {
     }
   }
 
-  private bombs(sim: Sim, s: MirrorSnap) {
+  private bombs(sim: Sim, m: number[]) {
+    const s = { m };
     const n = (s.m.length / 5) | 0;
     const list = this.fit(sim.bombs, n, () => ({ id: 0, x: 0, z: 0, y: 0, vy: 0, gy: 0, eta: 0 }));
     for (let i = 0; i < n; i++) {
@@ -300,7 +307,7 @@ export class MirrorClient {
     const s = app.session;
     const code = e.code;
     if (code === 'KeyP') { this.leave(); return; }
-    if (code === 'Equal' || code === 'NumpadAdd') { this.toggleSolo(); return; }
+    if (code === 'Equal' || code === 'NumpadAdd') { this.app.toggleSolo(); return; }   // the same as H
     switch (app.phase) {
       case 'lobby':
         if (code === 'Enter' || code === 'Space') s.sendCtrl({ type: 'select' });
@@ -362,17 +369,6 @@ export class MirrorClient {
 
   /** Where the catalogue cursor stands – the two-slot picker draws it. */
   get cursorIdx(): number { return this.cursor; }
-
-  /** The + key: the whole split screen, or only my own window. */
-  private toggleSolo() {
-    const { app } = this;
-    if (!this.sim) return;
-    if (this.myCar() < 0) { app.toast('You are not in this race – there is no window of your own to show'); return; }
-    this.solo = !this.solo;
-    this.layout();
-    app.audio.ui();
-    app.toast(this.solo ? 'Only my window · + = the whole split screen' : 'The whole split screen · + = only my window');
-  }
 
   /** Back to the phone-style controller (the P key again). */
   private leave() {

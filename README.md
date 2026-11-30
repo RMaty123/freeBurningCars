@@ -115,6 +115,7 @@ So: whoever can hold a line gets through a whole race with the assist **without 
 | E (or F) | the secondary weapon (rocket / mine / balls / hook / repair / nitro / shield / blocker) |
 | X | switch the engine off/on (the test ground; with cheats on, everywhere) |
 | Y | braking assist on/off (with cheats on only, your own choice, even on the move) |
+| H | my car on the whole window instead of the split screen, and back |
 | ESC | end the race |
 
 In the lobby there is also: `L` laps, `B` the number of AI, `O` difficulty, `T` the control type (buttons / tilt), `C` cheats, `Y` the braking assist, `N` the network card in the QR code.
@@ -131,10 +132,23 @@ Whoever joins from a second computer does not have to squint at the TV. On the c
 switches the whole page into **PC mode**: the window then shows exactly what the main screen shows – the same
 lobby, the same pickers, the same split screen of every player and the same HUD – and you drive with the keyboard.
 
+**H gives your car the whole window.** It works the same on every computer the game is driven from, the main
+screen included: press it and the split screen goes away, leaving only the car you are driving, full size, with
+its own HUD. Press it again for the split screen back. On the main screen that is the keyboard player's car; in
+PC mode it is yours; and on a television with a single phone player, that player's. The choice carries over into
+the next race, and through resizing the window.
+
+The HUD is plain HTML placed at pixel positions worked out from the windows underneath it, so **a window that
+changes size has to have both redone**. It did not use to: the 3D views resized and the HUD stayed where the old
+window had been. On the main screen that rarely showed, because it is usually full screen before a race starts;
+in PC mode it showed every time, since going full screen after the first keypress *is* a resize – measured, the
+panels ended up 400 px out of place. Now any resize lays the windows and the HUD out again, the current H choice
+included.
+
 | Key | What it does in PC mode |
 | --- | --- |
 | **P** | switch between the phone-style controller and PC mode |
-| **+** | blow the picture up to your own window alone; again for the whole split screen |
+| **H** | your car fills the whole window instead of sharing it (`+` does the same) |
 | A D S Q W E R, X, Y | drive, exactly as on the main computer |
 | ←/→, ENTER, ESC | the menus (what the LEFT / SELECT / back buttons do on a phone) |
 
@@ -145,24 +159,30 @@ screen, and PC mode only receives:
 | What | How often | What is in it |
 | --- | --- | --- |
 | setup | once per race | the track, the laps and the cars with their weapons, so the mirror builds the same world |
-| snapshot | 20× a second | everything that moves: cars, bullets, mines, balls, rockets, hooks, EMP waves, volcanic bombs and which crates are gone |
+| snapshot | 20× a second | everything that moves: cars, bullets, rockets, hooks, EMP waves – and, only when they have actually changed, the mines and balls lying about, the volcanic bombs, which crates are gone and the lap, position and ammo of each car |
 | scene | on every change | the phase, the players and the settings, so the menus match |
 
 The crates are not sent at all: their layout follows from the track alone, so the mirror works out the same one
-by itself. Twenty snapshots a second would be visibly choppy, so the picture is drawn **90 ms behind** the newest
-one and the cars are interpolated between the last two. Tracers and rockets cover a lot of ground between
-snapshots, so those are carried on along their own flight instead.
+by itself. Nor is anything sent twice: a mine that has come to rest, a crate nobody has touched and a lap counter
+that has not moved are left out of the snapshot, and the mirror keeps what the last one said. That is worth about
+a fifth of the traffic — measured over a 120 s race with eight cars and every weapon in play, **24.6 kB/s went
+down to 20.3 kB/s**, of which the cars themselves are 84 %.
 
-Measured against the main screen, car by car, on the same race:
+**Keeping the picture smooth** is the part that actually decides whether it stutters, and it is not about bandwidth:
 
-| | how far the mirror is behind |
-| --- | --- |
-| standing on the grid | 0.01 m |
-| at 145 km/h | 4.1 m |
-| at 212 km/h | 6.0 m |
+* **Snapshots are stamped with real time**, not with the simulation's own clock. When the main screen's frame rate
+  dips, its simulation falls behind real time; a mirror pacing the picture by those stamps kept running out of
+  future and jerking.
+* **The delay the picture is drawn behind is measured, not fixed.** The mirror watches how often snapshots really
+  arrive and how evenly, and stays about one and a half gaps behind (0.06–0.4 s). A fixed 90 ms was fine on a quiet
+  network and hopeless the moment the main screen dropped to 12 fps, because the gaps were longer than the budget.
+* **Snapshots are delivered reliably.** Sending them "volatile" so that late ones are dropped rather than queued
+  sounds right and was tried: measured, **a third of them never arrived**, and with them the state that is only
+  sent when it changes. Reliable and in order it is.
 
-Health, position, lap, weapons, ammo, the crates picked up and everything lying on the track came out identical;
-the lag is exactly the 90 ms the picture is drawn behind on purpose.
+Measured against the main screen, car by car, in the same race: health, position, lap, weapons, ammo, the crates
+picked up and everything lying on the track all came out identical, and the cars sat 3.5–6.5 m behind at
+150–230 km/h, which is the interpolation delay and nothing else.
 
 The keyboard behaves like the buttons on a phone: it sends commands and driving input and then waits for what the
 main screen decides, so nothing can be picked here that the main screen does not know about. Who you are (the
@@ -532,7 +552,7 @@ In the browser console there is an `fbc` object for debugging (`fbc.sim`, `fbc.v
 
 ## Status
 
-Verified: the simulation test (the AI finishes every track), type checking, the game in Chrome (lobby, race, split screen, results), the controller with emulated touch including disconnecting and reconnecting, and PC mode against a running main screen (menus, picking with the keyboard, a race, the results table and the + key).
+Verified: the simulation test (the AI finishes every track), type checking, the game in Chrome (lobby, race, split screen, results), the controller with emulated touch including disconnecting and reconnecting, PC mode against a running main screen (menus, picking with the keyboard, a race, the results table), and the H key on both computers including through window resizes (the HUD stays within a pixel of its windows).
 **Not verified:** a real phone, performance on a specific PC and `npm run build` / `npm run prod`.
 The handling and the difficulty are tuned from the simulation only – the numbers are in `game/content/cars.ts` and at the top of `sim.ts`.
 

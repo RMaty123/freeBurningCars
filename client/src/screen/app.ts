@@ -123,6 +123,10 @@ export class App {
   current: Screen | null = null;
   /** its name – PC mode needs to tell whether it is already showing what the main screen shows */
   screenName: ScreenName | null = null;
+  /** the cars the race laid its windows out for – the whole split screen, in order */
+  raceViews: number[] = [];
+  /** the H key: one window for the car driven on this computer instead of the split screen */
+  solo = false;
   /** the garage for the car and weapon pickers – built on first use and shared by both screens */
   private showroomRef: Showroom | null = null;
   private trackCache = new Map<string, Track>();
@@ -133,6 +137,9 @@ export class App {
   constructor(canvas: HTMLCanvasElement, mirror?: MirrorOptions) {
     this.mirror = !!mirror;
     this.view = new GameView(canvas);
+    // the windows and the HUD over them are measured in pixels, so a resized window needs both redone.
+    // It happens more often than it sounds: going full screen after the first keypress is a resize.
+    this.view.onResize = () => this.applyViews();
     this.session = new Session({
       phase: () => this.phase,
       laps: () => this.settings.laps,
@@ -194,8 +201,50 @@ export class App {
     return this.link ? p.pid === this.link.pid : p.pid === KBD;
   }
 
+  /**
+   * Which car is driven on this computer: the keyboard player on the main screen, the player this
+   * mirror belongs to in PC mode. With nobody driving here but a single human in the race, that is
+   * clearly the one meant – a television with one phone player is the common case.
+   */
+  private myCar(sim: Sim): number {
+    const pid = this.link ? this.link.pid : KBD;
+    const mine = sim.cars.find((c) => c.pid === pid);
+    if (mine) return mine.id;
+    const humans = sim.cars.filter((c) => c.pid);
+    return humans.length === 1 ? humans[0].id : -1;
+  }
+
+  /** Lays the windows out: the whole split screen, or only mine. */
+  applyViews() {
+    const sim = this.sim;
+    if (!sim || !this.raceViews.length) return;
+    const mine = this.solo ? this.myCar(sim) : -1;
+    this.view.setViews(mine >= 0 ? [mine] : this.raceViews);
+    this.hud.layout(this.view.getRects(), sim);
+  }
+
+  /**
+   * The H key, and it works the same on every computer the game is driven from – the main screen and
+   * a controller in PC mode alike: the car you are driving fills the whole window instead of sharing
+   * it with everybody else. Press it again for the split screen.
+   */
+  toggleSolo() {
+    const sim = this.sim;
+    if (!sim || !this.raceViews.length) return;
+    if (!this.solo && this.myCar(sim) < 0) {
+      this.toast('No car of your own on this computer – there is nothing to blow up');
+      return;
+    }
+    this.solo = !this.solo;
+    this.applyViews();
+    this.audio.ui();
+    this.toast(this.solo ? 'Full screen · H = back to the split screen' : 'Split screen · H = only my car');
+  }
+
   key(e: KeyboardEvent) {
-    // PC mode: a key decides nothing here, it is sent to the screen that owns the game
+    // the same key everywhere, so it does not have to be learned twice
+    if (e.code === 'KeyH') { this.toggleSolo(); return; }
+    // PC mode: any other key decides nothing here, it is sent to the screen that owns the game
     if (this.link) { this.link.key(e); return; }
     this.current?.key(e);
   }

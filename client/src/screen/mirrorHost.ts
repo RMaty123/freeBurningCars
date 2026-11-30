@@ -11,7 +11,7 @@ import { GUNS } from '../game/content/guns';
 import { SECONDARIES } from '../game/content/secondaries';
 import { MAX_DROPS, type Sim, type SimEvent } from '../game/sim';
 import {
-  CAR_N, SNAP_HZ, packBombs, packBullets, packCar, packDrops, packHooks, packRockets, packWaves,
+  SNAP_HZ, packBombs, packBullets, packCar, packCarSlow, packDrops, packHooks, packRockets, packWaves,
   type MirrorScene, type MirrorSetup, type MirrorSnap,
 } from '../shared/mirror';
 import type { App } from './app';
@@ -24,9 +24,15 @@ export class MirrorHost {
   private pcs = new Set<string>();
   /** what the last race was made of – a mirror that joins late gets it straight away */
   private setup: MirrorSetup | null = null;
-  /** our clock since the start of the race (s); the mirror interpolates against it */
-  private clock = 0;
+  /**
+   * When the race started, by the wall clock. Snapshots are stamped with real elapsed time, not with
+   * the simulation's own: when the screen's frame rate dips the simulation falls behind real time, and
+   * a mirror pacing its picture by those stamps would keep running out of future and stutter.
+   */
+  private t0 = 0;
   private wait = 0;
+  /** the last of each of these that went out – what has not changed is not sent again */
+  private sent: { s: string; d: string; m: string; u: string } = { s: '', d: '', m: '', u: '' };
   /** events since the last snapshot – they travel with it */
   private pending: SimEvent[] = [];
 
@@ -95,9 +101,10 @@ export class MirrorHost {
         h: c.human, p: c.pid,
       })),
     };
-    this.clock = 0;
+    this.t0 = performance.now();
     this.wait = 0;
     this.pending.length = 0;
+    this.sent = { s: '', d: '', m: '', u: '' };
     for (const pid of this.pcs) this.app.session.sendTo(pid, { type: 'setup', s: this.setup });
   }
 
@@ -109,37 +116,43 @@ export class MirrorHost {
 
   /** One frame of the race. Events are collected and travel with the next snapshot. */
   tick(sim: Sim, events: SimEvent[], dt: number) {
-    if (!this.setup) return;
-    this.clock += dt;
-    if (this.pcs.size) {
-      for (const e of events) this.pending.push(e);
-      this.wait -= dt;
-      if (this.wait > 0) return;
-      this.wait = 1 / SNAP_HZ;
-      const s = this.snapshot(sim);
-      for (const pid of this.pcs) this.app.session.sendTo(pid, { type: 'snap', s });
-    }
+    if (!this.setup || !this.pcs.size) return;
+    for (const e of events) this.pending.push(e);
+    this.wait -= dt;
+    if (this.wait > 0) return;
+    this.wait = 1 / SNAP_HZ;
+    const s = this.snapshot(sim);
+    for (const pid of this.pcs) this.app.session.sendTo(pid, { type: 'snap', s });
     this.pending.length = 0;
+  }
+
+  /** Leaves out whatever is the same as last time – a mine lying still has nothing new to say. */
+  private fresh(key: 's' | 'd' | 'm' | 'u', list: number[]): number[] | undefined {
+    const text = list.join(',');
+    if (this.sent[key] === text) return undefined;
+    this.sent[key] = text;
+    return list;
   }
 
   private snapshot(sim: Sim): MirrorSnap {
     const cars: number[] = [];
-    cars.length = 0;
     for (const c of sim.cars) packCar(c, cars);
-    if (cars.length !== sim.cars.length * CAR_N) cars.length = sim.cars.length * CAR_N;
+    const slow: number[] = [];
+    for (const c of sim.cars) packCarSlow(c, slow);
     const taken: number[] = [];
     for (const p of sim.pickups) if (p.cooldown > 0) taken.push(p.id);
     return {
-      t: Math.round(this.clock * 1000) / 1000,
+      t: Math.round((performance.now() - this.t0)) / 1000,
       p: sim.phase === 'countdown' ? 0 : sim.phase === 'racing' ? 1 : 2,
       c: cars,
       b: packBullets(sim.bullets, MAX_BULLETS),
       r: packRockets(sim.rockets, MAX_ROCKETS),
-      d: packDrops(sim.drops, MAX_DROPS),
       k: packHooks(sim.hooks, MAX_HOOKS),
       w: packWaves(sim.waves, MAX_WAVES),
-      m: packBombs(sim.bombs, MAX_BOMBS),
-      u: taken,
+      s: this.fresh('s', slow),
+      d: this.fresh('d', packDrops(sim.drops, MAX_DROPS)),
+      m: this.fresh('m', packBombs(sim.bombs, MAX_BOMBS)),
+      u: this.fresh('u', taken),
       e: this.pending.slice(),
     };
   }
