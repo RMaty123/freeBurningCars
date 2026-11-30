@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BARRIER_HEIGHT, barrierPose } from '../game/barrier';
 import { hexCss } from '../game/cars';
-import { MAX_DROPS, type Car, type PickupKind, type Sim, type SimEvent } from '../game/sim';
+import { MAX_DROPS, MAX_SMOKES, type Car, type PickupKind, type Sim, type SimEvent } from '../game/sim';
 import type { Track } from '../game/track';
 import { SURFACES, type SurfaceId } from '../game/terrain';
 import { buildCar, CarVisual, disposeCar, setWrecked } from './carModel';
@@ -113,6 +113,11 @@ export class GameView {
   private waveRings: THREE.Mesh[] = [];
   private waveGeo: THREE.BufferGeometry | null = null;
   private waveRingGeo: THREE.BufferGeometry | null = null;
+  /** clouds of flammable smoke: three lumpy blobs per cloud, one draw call for the lot */
+  private fumes: THREE.InstancedMesh;
+  /** when each cloud was first seen (s) – kept locally, so the swelling and the fading cost no bandwidth */
+  private fumeSeen = new Map<number, number>();
+  private fumeAcc = 0;
   /** hook heads in the air and the ropes to them (one per car) */
   private hookHeads: THREE.InstancedMesh;
   /** volcanic bombs and their warning rings on the ground */
@@ -210,6 +215,19 @@ export class GameView {
       if (mat instanceof THREE.MeshBasicMaterial) this.c4Light = im;
       this.c4s.push(im);
     }
+    // the clouds of flammable smoke: a lumpy low-poly ball, three of them per cloud, slowly turning.
+    // Transparent and without depth writing, so you can drive into one and still see out of it.
+    this.fumes = new THREE.InstancedMesh(
+      new THREE.IcosahedronGeometry(1, 1),
+      new THREE.MeshStandardMaterial({
+        color: 0x8e9a62, roughness: 1, metalness: 0,
+        transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide,
+      }),
+      MAX_SMOKES * 3,
+    );
+    this.fumes.count = 0;
+    this.fumes.frustumCulled = false;
+    this.scene.add(this.fumes);
     // balls: there are many of them and they are small, so no shadows – otherwise they would needlessly cost a frame
     const bp = ballParts();
     const ballMats: [THREE.BufferGeometry[], THREE.Material][] = [
@@ -707,6 +725,17 @@ export class GameView {
           }
           break;
         }
+        case 'flare': {
+          // a cloud going up: a flat, wide shove rather than the crack of a shell
+          this.addBlast(e.x, e.y, e.z, e.r * 0.62);
+          for (const r of this.rigs) {
+            if (r.carId < 0) continue;
+            const c = sim.cars[r.carId];
+            const k = Math.max(0, 1 - Math.hypot(c.x - e.x, c.z - e.z) / (e.r * 2.2));
+            if (k > 0) r.shake = Math.max(r.shake, 1.5 * k * k);
+          }
+          break;
+        }
         case 'boom':
           fx.explosion(e.x, e.z, e.size, e.y ?? 0);
           for (const r of this.rigs) {
@@ -981,6 +1010,49 @@ export class GameView {
       if (this.c4Light?.instanceColor) this.c4Light.instanceColor.needsUpdate = true;
     }
     this.markC4(sim, t);
+
+    // the clouds of flammable smoke. Three blobs each, turning slowly so a cloud is never a plain ball;
+    // the age is kept here rather than sent, so the swelling and the drifting apart cost no bandwidth.
+    let nf = 0;
+    const seen = this.fumeSeen;
+    for (const sm of sim.smokes) {
+      if (nf >= MAX_SMOKES * 3) break;
+      let born = seen.get(sm.id);
+      if (born === undefined) { born = t; seen.set(sm.id, t); }
+      const age = t - born;
+      // it drifts apart over its last second and a half instead of simply vanishing
+      const left = Math.max(0, sm.life - age);
+      const fade = left < 1.5 ? Math.max(0.12, left / 1.5) : 1;
+      for (let k = 0; k < 3; k++) {
+        const a = t * (0.21 + k * 0.07) + sm.id * 1.7 + k * 2.1;
+        const off = sm.r * 0.33;
+        const rad = sm.r * (k === 0 ? 0.78 : 0.58) * fade;
+        d.position.set(
+          sm.x + Math.cos(a) * off * (k ? 1 : 0.3),
+          sm.y + sm.r * (0.45 + 0.1 * Math.sin(a * 1.3)) + (k === 2 ? sm.r * 0.3 : 0),
+          sm.z + Math.sin(a) * off * (k ? 1 : 0.3),
+        );
+        d.rotation.set(a * 0.3, a * 0.5, a * 0.2);
+        d.scale.set(rad, rad * 0.82, rad);
+        d.updateMatrix();
+        this.fumes.setMatrixAt(nf++, d.matrix);
+      }
+      // a thin trickle of drifting smoke keeps a cloud from looking like a prop, but only while it is young
+      if (age < sm.life - 1.5 && age > 0.1) {
+        this.fumeAcc += dt * 1.6;
+        if (this.fumeAcc > 1) { this.fumeAcc--; fx.fumesDrift(sm.x, sm.y, sm.z, sm.r); }
+      }
+    }
+    if (nf || this.fumes.count) {
+      this.fumes.count = nf;
+      this.fumes.instanceMatrix.needsUpdate = true;
+      this.fumes.visible = nf > 0;
+    }
+    d.scale.setScalar(1);   // the hook heads below share this dummy and want it at its own size
+    if (seen.size > sim.smokes.length * 2 + 8) {
+      const live = new Set(sim.smokes.map((sm) => sm.id));
+      for (const id of seen.keys()) if (!live.has(id)) seen.delete(id);
+    }
 
     // hooks: the head in the air and the taut rope from the launcher on the bonnet
     this.ropes.forEach((m) => (m.visible = false));

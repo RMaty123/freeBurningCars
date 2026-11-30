@@ -5,7 +5,7 @@ The game runs in a browser on a PC / TV, **the phones are the controllers** – 
 Its own Node.js server – no AirConsole and no internet needed.
 
 - up to **4 players** in split screen + **0 to 7 AI rivals** as you set them (at most 8 cars on track)
-- **4 primary weapons to choose from** (a minigun, a heavy machine gun, a pair of lasers on the doors, an EMP transmitter) and **4 secondary ones** (homing rockets, mines, balls poured out in eights, a grappling hook that brakes whoever it catches), plus repair, nitro, a force shield, an anti-overtaking blocker, invisibility and a C4 charge that takes a quarter of the map with it
+- **5 primary weapons to choose from** (a minigun, a heavy machine gun, a pair of lasers on the doors, an EMP transmitter, a dispenser of flammable smoke) and **4 secondary ones** (homing rockets, mines, balls poured out in eights, a grappling hook that brakes whoever it catches), plus repair, nitro, a force shield, an anti-overtaking blocker, invisibility and a C4 charge that takes a quarter of the map with it
 - **5 tracks**: Sunset Canyon (a desert at sunset), Neon City (a night city), Alpine Rush (forest and mountains), Ghost Runway (an abandoned airport at night) and Test Strip (an eight-lane test oval)
 - **12 cars** that really do drive differently – from a formula car and a hypercar to a truck (up to a 1.6× difference per lap)
 - two-tone paint, four paint finishes, brake discs with coloured calipers – every car looks different
@@ -110,7 +110,7 @@ So: whoever can hold a line gets through a whole race with the assist **without 
 | --- | --- |
 | A D / left, right arrows | steering |
 | S / down arrow | brake, reverse – and with somebody on the hook it brakes them too (the rope brake) |
-| Q (or SPACE) | FIRE 1 – the chosen weapon (with PRISM you hold to charge and release to fire, PULSE charges itself and a tap lets it go) |
+| Q (or SPACE) | FIRE 1 – the chosen weapon (with PRISM you hold to charge and release to fire, PULSE charges itself and a tap lets it go, FUMES can simply be held down and lays a line of clouds) |
 | W (or SHIFT) | drift |
 | E (or F) | the secondary weapon (rocket / mine / balls / hook / repair / nitro / shield / blocker) |
 | X | switch the engine off/on (the test ground; with cheats on, everywhere) |
@@ -248,6 +248,7 @@ After the car picker comes the **weapon picker** – a grid with previews on the
 | **BREAKER** | a slow heavy machine gun, weaker leading, big hits | 13 dmg / round, 2.5 rounds a second (≈ 32 dmg/s) |
 | **PRISM** | **two lasers on the doors**, charged by holding FIRE 1 | 110 dmg per hit, range 58 m, up to 5 s of charging |
 | **PULSE** | **an EMP transmitter on the bonnet**, releases a ring wave around itself | a 15 % chance of tearing a car apart, otherwise 22 dmg + 1.5 s of scrambled steering, a 42 m ring, 5 s of charging |
+| **FUMES** | **two canister mortars on the bonnet**, drops clouds of flammable smoke behind the car. It shoots at nobody | 0 dmg by itself; a cloud that is set off does 70 dmg across 17 m. A cloud every 0.8 s, 10 of them out at a time |
 
 PRISM is a **side weapon**: two laser cannons bolted onto the outside of the doors, visible on the car itself (`mount: 'side'`, `twin: true`). **Holding FIRE 1 charges it, releasing fires it** and the beams then burn **for as long as it was charged** – at most 5 seconds (`BEAM_MAX` in `game/guns.ts`). Both cannons fire at once, each straight ahead out of its own muzzle; the beam stops at the first car in its path and takes health for as long as it holds on it, so you can "sweep" it across a rival.
 
@@ -262,6 +263,40 @@ The cannon lenses light up gradually while charging, so you can tell on the car 
 **Leading on the machine guns:** the weapon finds a target in a cone ahead of the car (`cone`) and turns the barrel to where the car will arrive – but only by part of the correction (`aim`) and by at most `aimMax`. The rounds themselves then fly straight. These are all numbers in `game/content/guns.ts`, so the leading can be made harsher for anybody or switched off (`aim: 0`).
 
 Crates: the green one repairs, the red one refills FIRE 2 ammo (rockets or mines – whatever the player is running) and **the blue one speeds the car up 1.7× for 5 seconds** (the `BOOST_TIME` and `BOOST_SPEED` constants in `sim.ts`). There is no nitro on a button in the game.
+
+### FUMES – flammable smoke
+
+FUMES is the only primary weapon that **carries no damage of its own**. It does not shoot: pressing FIRE 1 lobs a canister out behind the rear bumper and a **cloud of greenish smoke** swells there in 0.7 s to a radius of 7 m, and then just sits. It is harmless. **Nothing a car can do sets it off** – not driving through it, not bullets, not an EMP wave.
+
+Two things light it, and only those two: **a laser** crossing it, and **any blast** that reaches it. And because a cloud going up is itself a blast, a **laid line of clouds goes off one after another**. So the weapon does not deal damage, it **puts damage on the track** – you lay the field and bring the spark yourself with FIRE 2 (a rocket, a mine, the C4), or you wait for a rival to bring it for you.
+
+| | |
+| --- | --- |
+| the drop rate | `cd` **0.8 s** – the button can be held down; at racing speed that is a cloud about every 35 m |
+| how many at a time | `smokeMax` **10 per car** (the oldest gives way, so laying never fails), `MAX_SMOKES` **72** on the whole track |
+| the cloud | `smokeR` **7 m**, swells in `SMOKE_SWELL` **0.7 s**, and drifts apart by itself after `smokeLife` **14 s** |
+| what lights it | a laser beam crossing it, or any blast whose radius reaches **inside** the cloud (not only its middle) |
+| what it does when lit | a **0.05–0.2 s fuse**, then **70 dmg across 17 m** with a gentle falloff, a 34 kick and a 5 lift |
+| what does **not** light it | bullets, a car driving through it, an EMP wave, the cloud's own age |
+
+Measured (open flat ground, one cloud, a car standing still at the given distance from it):
+
+| distance | 90 hp car |
+| --- | --- |
+| 0 m | 90 → 21 hp (−69) |
+| 5 m | 90 → 34 hp (−56) |
+| 10 m | 90 → 49 hp (−41) |
+| 14 m | 90 → 60 hp (−30) |
+| 16 m | 90 → 66 hp (−24) |
+| 18 m and beyond | nothing |
+
+And measured the rest of it: the button held for 10 s dropped **13 clouds** with **10 lying out** (the cap working); VULCAN firing into a cloud for 3 s set off **0** of them and a car driven straight through set off **0**; one PRISM beam through a cloud set off **1**; and a line of **8 clouds 12 m apart, lit by a single small blast at one end, went up 8 of 8 in a chain**.
+
+The weapon is drawn as **two stubby canister mortars on the bonnet**, pointing up and back because the canisters are lobbed over the car. The cloud itself is three lumpy low-poly blobs turning slowly (one draw call for every cloud on the track), with a thin trickle of drifting smoke while it is young. When it goes up it is deliberately not a rocket's explosion: a **green flash** of the gas catching, then a low fireball the size of the cloud, two rings of fire running out along the ground and a standing column of near-black smoke. The sounds are a short hiss on the drop (`audio.fumes`) and a soft whump and roar when it catches (`audio.flare`).
+
+The clouds travel to the mirrored PCs in their own snapshot block (`f`), and because a cloud only swells and then sits, the block is **sent only when it has actually changed** – a track full of clouds costs nothing while nobody is laying new ones.
+
+Bots with FUMES lay their clouds when **somebody is on their tail** (within 70 m behind), and simply hold the button down – the drop cooldown paces them. They have nothing to aim at, so they do not use the normal targeting at all.
 
 ### PULSE – the EMP wave
 
@@ -378,6 +413,7 @@ Before, each of these also had a long wait of its own on top (the shield 9 s aga
 | rocket, mine, balls | swallows the hit **and the knock-back from the blast** |
 | hook | **does not catch** – it bounces off and reels back. And whoever latched on just before has their rope snapped by the shield coming up |
 | volcanic bomb | swallows the hit and the launch into the air |
+| a cloud of FUMES going up | swallows the hit **and the knock-back** – but the shield does not stop the cloud being lit |
 | a crash from a rival | the bodywork stays intact (two cars shoving each other is physics, that still applies – and the attacker hurts themselves) |
 
 Measured against every weapon separately (above without the shield, below with it): vulcan 70 → 0 hp, breaker 65 → 0, laser 90 → 0, EMP 22 hp and 1.5 s of jamming → 0 and 0, rocket 90 → 0, mine 70 → 0, balls 68 → 0, hook latches on → does not catch.

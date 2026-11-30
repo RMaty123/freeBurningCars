@@ -175,7 +175,11 @@ export function aiThink(sim: Sim, c: Car, dt: number) {
   let fire = false, sec = false, sec2 = false;
   if (!cruising && sim.phase === 'racing' && sim.time > 3) {
     ai.burstT -= dt;
-    if (sim.findTarget(c, 0.13, 70)) {
+    if (c.gun.kind === 'smoke') {
+      // FUMES drops its clouds behind the car, so there is nothing to aim at: a bot lays them when
+      // somebody is on its tail. The weapon's own drop cooldown paces it, so it can simply hold the button.
+      fire = tailgater(sim, c, 70);
+    } else if (sim.findTarget(c, 0.13, 70)) {
       if (ai.burstT < -ai.pause) ai.burstT = 0.4 + sim.rnd() * 0.8;
       fire = ai.burstT > 0;
     }

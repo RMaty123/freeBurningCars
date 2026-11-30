@@ -18,7 +18,7 @@
  */
 import { GUNS } from '../game/content/guns';
 import { SECONDARIES } from '../game/content/secondaries';
-import type { Bomb, Bullet, Car, Drop, Hook, Rocket, SimEvent, Wave } from '../game/sim';
+import type { Bomb, Bullet, Car, Drop, Hook, Rocket, SimEvent, Smoke, Wave } from '../game/sim';
 import type { SurfaceId } from '../game/terrain';
 import type { Phase } from './protocol';
 
@@ -119,6 +119,9 @@ export interface MirrorSnap {
   d?: number[];
   /** volcanic bombs: x, y, z, gy, eta */
   m?: number[];
+  /** clouds of flammable smoke: x, y, z, r, owner, id. A cloud only swells and then sits, so once it
+   *  has stopped growing this says nothing new and is left out of the snapshot entirely. */
+  f?: number[];
   /** ids of the crates that are picked up right now (the rest are standing) */
   u?: number[];
   /** what happened since the last snapshot – the mirror plays the sounds and effects from it */
@@ -244,6 +247,20 @@ export function packBombs(list: Bomb[], max: number): number[] {
   }
   return out;
 }
+
+export function packSmokes(list: Smoke[], max: number): number[] {
+  const out: number[] = [];
+  for (let i = 0; i < list.length && i < max; i++) {
+    const s = list[i];
+    // one decimal on the radius on purpose: it stops changing the moment the cloud is full-grown,
+    // and from then on the whole array is identical and never goes out again
+    out.push(q(s.x), q(s.y), q(s.z), q1(s.r), s.owner, s.id);
+  }
+  return out;
+}
+
+/** The only weapon that drops clouds – the mirror needs its numbers to draw and fade them. */
+export const SMOKE_GUN = GUNS.find((g) => g.kind === 'smoke')!;
 
 /** What is lying on the track differs only in its numbers, and those live in the weapon list. */
 export const DROP_DEFS = [

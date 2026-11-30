@@ -510,6 +510,20 @@ export function buildCar(shape: CarShape, color: number, gun?: GunStats, sec?: S
       gunGeo.push(box(0.05, 0.05, 0.07, Math.sin(a) * R, gy + Math.cos(a) * R, z0 - 0.02));
     }
     muzzles.push(new THREE.Vector3(0, gy, z0 + 0.56));
+  } else if (gun?.kind === 'smoke') {
+    // the smoke dispenser: two short, wide canister mortars standing on the bonnet. They point up and
+    // back, because the canisters are lobbed over the car and land behind it – nothing is aimed here.
+    for (const sx of [-1, 1]) {
+      const gx = sx * bodyW * 0.25, gy = sh + 0.01, z0 = gz - 0.08;
+      gunGeo.push(box(0.22, 0.09, 0.3, gx, gy, z0));                            // the base plate on the bonnet
+      darkGeo.push(cyl(0.082, 0.3, gx, gy + 0.16, z0, 'y', 12));                 // the tube
+      for (const t of [0.09, 0.22]) gunGeo.push(cyl(0.095, 0.03, gx, gy + t, z0, 'y', 12)); // the bands
+      chromeGeo.push(cyl(0.1, 0.045, gx, gy + 0.31, z0, 'y', 12, 0.085));        // the mouth, flared out
+      laserGeo.push(cyl(0.07, 0.025, gx, gy + 0.295, z0, 'y', 12));              // the charge glowing inside
+      gunGeo.push(box(0.18, 0.14, 0.13, gx, gy + 0.07, z0 - 0.21));              // the canister magazine behind
+      darkGeo.push(box(0.19, 0.04, 0.14, gx, gy + 0.15, z0 - 0.21));             // its lid
+    }
+    muzzles.push(new THREE.Vector3(0, sh + 0.33, gz));
   } else if ((gun?.shape.barrels ?? 1) > 1) {
     // a rotary minigun on the bonnet – the same piece you see in the weapon picker
     const nb = gun!.shape.barrels!;

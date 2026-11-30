@@ -7,9 +7,11 @@
 /**
  * `bullet` = fires projectiles,
  * `beam`   = charges while held and then holds a beam,
- * `emp`    = after a tap it charges for a long time and releases a ring wave at full charge.
+ * `emp`    = after a tap it charges for a long time and releases a ring wave at full charge,
+ * `smoke`  = drops a cloud of flammable smoke behind the car. It does nothing on its own – it waits
+ *            for a laser or any blast to set it off, and then it goes up and takes everyone in range.
  */
-export type GunKind = 'bullet' | 'beam' | 'emp';
+export type GunKind = 'bullet' | 'beam' | 'emp' | 'smoke';
 
 /** Where the weapon is mounted on the car – it also fires from there. */
 export type GunMount = 'hood' | 'side';
@@ -95,6 +97,13 @@ export interface GunStats {
   waveTime?: number;
   /** `emp` only: chance 0–1 that a hit car blows up outright (instead of taking a normal hit) */
   kill?: number;
+
+  /** `smoke` only: radius of the cloud itself (m) – how big a thing a laser or a blast has to touch */
+  smokeR?: number;
+  /** `smoke` only: how long a cloud lingers before it drifts apart by itself (s) */
+  smokeLife?: number;
+  /** `smoke` only: how many clouds of one car may lie on the track at once (the oldest gives way) */
+  smokeMax?: number;
 
   shape: GunShape;
 }

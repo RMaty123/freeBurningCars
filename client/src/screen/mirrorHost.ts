@@ -9,9 +9,9 @@
  */
 import { GUNS } from '../game/content/guns';
 import { SECONDARIES } from '../game/content/secondaries';
-import { MAX_DROPS, type Sim, type SimEvent } from '../game/sim';
+import { MAX_DROPS, MAX_SMOKES, type Sim, type SimEvent } from '../game/sim';
 import {
-  SNAP_HZ, packBombs, packBullets, packCar, packCarSlow, packDrops, packHooks, packRockets, packWaves,
+  SNAP_HZ, packBombs, packBullets, packCar, packCarSlow, packDrops, packHooks, packRockets, packSmokes, packWaves,
   type MirrorScene, type MirrorSetup, type MirrorSnap,
 } from '../shared/mirror';
 import type { App } from './app';
@@ -32,7 +32,7 @@ export class MirrorHost {
   private t0 = 0;
   private wait = 0;
   /** the last of each of these that went out – what has not changed is not sent again */
-  private sent: { s: string; d: string; m: string; u: string } = { s: '', d: '', m: '', u: '' };
+  private sent: { s: string; d: string; m: string; u: string; f: string } = { s: '', d: '', m: '', u: '', f: '' };
   /** events since the last snapshot – they travel with it */
   private pending: SimEvent[] = [];
 
@@ -104,7 +104,7 @@ export class MirrorHost {
     this.t0 = performance.now();
     this.wait = 0;
     this.pending.length = 0;
-    this.sent = { s: '', d: '', m: '', u: '' };
+    this.sent = { s: '', d: '', m: '', u: '', f: '' };
     for (const pid of this.pcs) this.app.session.sendTo(pid, { type: 'setup', s: this.setup });
   }
 
@@ -127,7 +127,7 @@ export class MirrorHost {
   }
 
   /** Leaves out whatever is the same as last time – a mine lying still has nothing new to say. */
-  private fresh(key: 's' | 'd' | 'm' | 'u', list: number[]): number[] | undefined {
+  private fresh(key: 's' | 'd' | 'm' | 'u' | 'f', list: number[]): number[] | undefined {
     const text = list.join(',');
     if (this.sent[key] === text) return undefined;
     this.sent[key] = text;
@@ -152,6 +152,7 @@ export class MirrorHost {
       s: this.fresh('s', slow),
       d: this.fresh('d', packDrops(sim.drops, MAX_DROPS)),
       m: this.fresh('m', packBombs(sim.bombs, MAX_BOMBS)),
+      f: this.fresh('f', packSmokes(sim.smokes, MAX_SMOKES)),
       u: this.fresh('u', taken),
       e: this.pending.slice(),
     };

@@ -146,6 +146,16 @@ export class GameAudio {
     this.tone(vol * 0.11, 0.5, 'square', 430, 290, 0.06);
   }
   /** A mine laid down: the click of a latch and a short beep that it is arming. */
+  /** A canister going out the back: a short hiss of gas. */
+  fumes(vol: number) { this.burst(vol * 0.16, 0.3, 'highpass', 2600, 1400, 0.7); }
+
+  /** A cloud going up: the soft whump of gas catching, and then the roar of it. */
+  flare(vol: number) {
+    this.burst(vol * 0.3, 0.22, 'bandpass', 420, 1500, 0.9);
+    this.tone(vol * 0.3, 0.5, 'triangle', 190, 58, 0.01);
+    this.burst(vol * 0.26, 0.7, 'lowpass', 900, 160, 1);
+  }
+
   mine(vol: number) { this.burst(vol * 0.22, 0.05, 'highpass', 2200, 2600, 0.6); this.tone(vol * 0.18, 0.07, 'square', 520, 760, 0.05); }
   pickup(vol: number) { this.tone(vol * 0.25, 0.09, 'triangle', 660, 680); this.tone(vol * 0.25, 0.14, 'triangle', 990, 1010, 0.08); }
   beep(high: boolean) { this.tone(0.3, high ? 0.6 : 0.18, 'square', high ? 880 : 440, high ? 880 : 440); }

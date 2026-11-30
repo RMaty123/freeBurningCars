@@ -30,6 +30,7 @@ const SCREEN_OF: Record<Phase, ScreenName> = {
 
 /** The hook is the only dropped thing whose own numbers the renderer never asks for. */
 const HOOK_DEF = SECONDARIES.find((s) => s.id === 'hook')!;
+const SMOKE_GUN = GUNS.find((g) => g.kind === 'smoke')!;
 
 export class MirrorClient {
   /** the simulation built from the main screen's setup – only this one is driven by snapshots */
@@ -186,6 +187,7 @@ export class MirrorClient {
     this.waves(sim, b);
     if (b.d) this.drops(sim, b.d);
     if (b.m) this.bombs(sim, b.m);
+    if (b.f) this.smokes(sim, b.f);
     if (b.u) {
       const taken = new Set(b.u);
       for (const p of sim.pickups) p.cooldown = taken.has(p.id) ? 1 : 0;
@@ -241,6 +243,18 @@ export class MirrorClient {
       d.roll = s.d[o + 4]; d.yaw = s.d[o + 5]; d.arm = s.d[o + 6]; d.fuse = s.d[o + 7];
       d.id = s.d[o + 8];
       d.def = DROP_DEFS[s.d[o + 9]] ?? DROP_DEFS[0];
+    }
+  }
+
+  private smokes(sim: Sim, f: number[]) {
+    const n = (f.length / 6) | 0;
+    const list = this.fit(sim.smokes, n, () => ({
+      owner: 0, x: 0, z: 0, y: 0, t: 0, r: 0, rMax: SMOKE_GUN.smokeR ?? 7,
+      life: SMOKE_GUN.smokeLife ?? 14, fuse: -1, gun: SMOKE_GUN, id: 0,
+    }));
+    for (let i = 0; i < n; i++) {
+      const o = i * 6, s = list[i];
+      s.x = f[o]; s.y = f[o + 1]; s.z = f[o + 2]; s.r = f[o + 3]; s.owner = f[o + 4]; s.id = f[o + 5];
     }
   }
 

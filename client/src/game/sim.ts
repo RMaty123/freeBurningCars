@@ -201,6 +201,29 @@ export interface Hook {
   id: number;
 }
 
+/**
+ * A cloud of flammable smoke (the FUMES weapon). It swells for a moment after being dropped and then
+ * just sits there. Nothing a car does sets it off – only a laser crossing it or a blast reaching it,
+ * and then `fuse` counts the last fraction of a second down before it goes up.
+ */
+export interface Smoke {
+  owner: number;
+  x: number; z: number;
+  /** the ground height it sits at (m) */
+  y: number;
+  /** how long it has been lying there (s) */
+  t: number;
+  /** current radius (m) – it swells to `rMax` in SMOKE_SWELL seconds */
+  r: number;
+  rMax: number;
+  /** total life (s) */
+  life: number;
+  /** -1 = not lit; otherwise the seconds left before it goes up */
+  fuse: number;
+  gun: GunStats;
+  id: number;
+}
+
 export interface Drop {
   x: number; z: number;
   /** height above the ground – a ball bounces, a mine lies at zero */
@@ -247,6 +270,10 @@ export type SimEvent =
   | { t: 'wave'; car: number; x: number; z: number; y?: number }
   | { t: 'charge'; car: number }
   | { t: 'jammed'; car: number }
+  /** a canister of flammable smoke was dropped behind the car */
+  | { t: 'fumes'; car: number; x: number; z: number; y: number }
+  /** a cloud of smoke went up – `r` is the radius of the blast it leaves */
+  | { t: 'flare'; x: number; z: number; y: number; r: number; car: number }
   /** the shield swallowed a hit – `x,z,y` is where it chimed against the field */
   | { t: 'guard'; car: number; x: number; z: number; y: number }
   /** a car leaned into somebody else's blocker from behind */
@@ -353,6 +380,10 @@ export function mulberry(seed: number) {
 export const COUNTDOWN_TIME = 3.6;
 /** The most things (mines and balls) that may lie on the track at once – no more are dropped. */
 export const MAX_DROPS = 420;
+/** How many smoke clouds may lie on the whole track at once (per car it is `smokeMax` on the weapon). */
+export const MAX_SMOKES = 72;
+/** How long a cloud takes to swell from the canister to its full size (s). */
+export const SMOKE_SWELL = 0.7;
 /** Ball physics: rolling resistance (1/s), gravity (m/s²) and how much speed is left after a bounce. */
 const BALL_DRAG = 1.9, BALL_G = 20, BALL_BOUNCE = 0.42, BALL_R = 0.17;
 const BEAM_TWIN: readonly number[] = [-1, 1];
@@ -419,6 +450,8 @@ export class Sim {
   hooks: Hook[] = [];
   /** expanding EMP waves */
   waves: Wave[] = [];
+  /** clouds of flammable smoke lying on the track */
+  smokes: Smoke[] = [];
   pickups: Pickup[] = [];
   /** bombs falling from the volcano (only on tracks with a hazard) */
   bombs: Bomb[] = [];
@@ -801,6 +834,8 @@ export class Sim {
     if (!c.finished && this.phase === 'racing') {
       if (c.gun.kind === 'beam') this.stepCharge(c, inp.fire, dt);
       else if (c.gun.kind === 'emp') this.stepEmp(c, inp.fire && !c.firePrev, dt);
+      // the smoke dispenser can be held down – what paces it is the drop cooldown, nothing else
+      else if (c.gun.kind === 'smoke') { if (inp.fire && c.fireCd <= 0) this.dropSmoke(c); }
       else if (inp.fire && c.fireCd <= 0) this.fireGun(c);
       if (inp.secondary) this.pressSecondary(c, c.sec, 0);
       if (inp.secondary2 && c.sec2) this.pressSecondary(c, c.sec2, 1);
@@ -1432,6 +1467,17 @@ export class Sim {
           hit = o; hitT = t;
         }
         c.beamLen[k] = hitT;
+        // a laser crossing a cloud of flammable smoke lights it – the beam itself goes straight through,
+        // it is only stopped by a car, and a cloud behind that car is safe
+        for (const sm of this.smokes) {
+          if (sm.fuse >= 0) continue;
+          if (Math.abs(sm.y - c.y) > 6) continue;
+          const dx = sm.x - ox, dz = sm.z - oz;
+          const t = dx * fx + dz * fz;
+          if (t < -sm.r || t > hitT + sm.r) continue;
+          if (Math.abs(dx * fz - dz * fx) > sm.r) continue;
+          sm.fuse = 0.05 + this.rnd() * 0.1;
+        }
         if (!hit) return;
         const last = c.beamHitAt[hit.id] ?? -99;
         if (this.time - last < (g.rehit ?? 0.7)) return;  // this car has already taken the blow
@@ -1637,6 +1683,7 @@ export class Sim {
       }
     }
     this.stepDrops(dt);
+    this.stepSmokes(dt);
     this.stepHooks(dt);
     this.stepWaves(dt);
   }
@@ -1754,6 +1801,59 @@ export class Sim {
   }
 
   /**
+   * FUMES: drops a canister of flammable smoke just behind the rear bumper. The cloud carries no damage
+   * with it – it only waits. The drop cooldown on the weapon is the only thing pacing it, so the button
+   * can be held down and a line of clouds laid along the track.
+   *
+   * Each car may only have `smokeMax` of them out; the oldest gives way, so laying new ones never fails.
+   */
+  private dropSmoke(c: Car) {
+    const g = c.gun;
+    c.fireCd = g.cd;
+    // the oldest of mine goes first, then, if the whole track is full, the oldest of anyone's
+    let mine = 0;
+    for (const s of this.smokes) if (s.owner === c.id) mine++;
+    if (mine >= (g.smokeMax ?? 10)) {
+      const i = this.smokes.findIndex((s) => s.owner === c.id);
+      if (i >= 0) this.smokes.splice(i, 1);
+    }
+    while (this.smokes.length >= MAX_SMOKES) this.smokes.shift();
+    const back = c.stats.shape.length / 2 + 1.4;
+    const x = c.x - Math.sin(c.h) * back, z = c.z - Math.cos(c.h) * back;
+    this.smokes.push({
+      owner: c.id, x, z, y: c.y, t: 0, r: 0.9, rMax: g.smokeR ?? 7,
+      life: g.smokeLife ?? 14, fuse: -1, gun: g, id: this.nextId++,
+    });
+    this.events.push({ t: 'fumes', car: c.id, x, z, y: c.y });
+  }
+
+  /** The clouds: they swell, they wait, and if something lit one, it goes up a fraction of a second later. */
+  private stepSmokes(dt: number) {
+    for (let i = this.smokes.length - 1; i >= 0; i--) {
+      const s = this.smokes[i];
+      s.t += dt;
+      s.r = s.rMax * Math.min(1, 0.13 + (s.t / SMOKE_SWELL) * 0.87);
+      if (s.fuse >= 0) {
+        s.fuse -= dt;
+        if (s.fuse <= 0) {
+          this.smokes.splice(i, 1);
+          this.igniteSmoke(s);
+        }
+        continue;
+      }
+      if (s.t >= s.life) this.smokes.splice(i, 1);
+    }
+  }
+
+  /** A cloud goes up: its own fireball, and because that is a blast, the clouds next to it catch as well. */
+  private igniteSmoke(s: Smoke) {
+    const g = s.gun;
+    this.events.push({ t: 'flare', x: s.x, z: s.z, y: s.y, r: g.range, car: s.owner });
+    // quiet: the 'flare' event draws the fireball itself, a second 'boom' on top would only muddy it
+    this.explode(s.x, s.y, s.z, g.range, g.dmg, s.owner, { kick: 34, lift: 5, falloff: 0.7, quiet: true });
+  }
+
+  /**
    * Mines and balls: they arm, then wait for another car. Somebody else's blast sets them off too (a chain
    * reaction). A ball also bounces off the ground and rolls until friction stops it.
    */
@@ -1821,6 +1921,14 @@ export class Sim {
       if (m.def.id === 'c4') continue;
       if (Math.abs(m.gy - y) > reach) continue;
       if (m.fuse < 0 && (m.x - x) ** 2 + (m.z - z) ** 2 < radius * radius) m.fuse = 0.06 + this.rnd() * 0.1;
+    }
+    // and so is every cloud of flammable smoke the blast reaches – the cloud counts as touched when the
+    // blast gets inside it, not only when it reaches its middle, so a laid line goes up one cloud after another
+    for (const sm of this.smokes) {
+      if (sm.fuse >= 0) continue;
+      if (Math.abs(sm.y - y) > reach) continue;
+      const rr = radius + sm.r;
+      if ((sm.x - x) ** 2 + (sm.z - z) ** 2 < rr * rr) sm.fuse = 0.08 + this.rnd() * 0.12;
     }
     for (const c of this.cars) {
       if (c.dead) continue;

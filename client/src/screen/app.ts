@@ -369,6 +369,18 @@ export class App {
           this.view.effects.sparks(e.x, 0.8, e.z, 6, 10, 2.2, 3.4, 4.2);
           break;
         }
+        case 'fumes': {
+          const v = this.volAt(e.x, e.z);
+          a.fumes(v);
+          this.view.effects.canister(e.x, e.y + 0.5, e.z, 0, 0);
+          break;
+        }
+        case 'flare': {
+          const v = this.volAt(e.x, e.z);
+          a.flare(v);
+          this.view.effects.flare(e.x, e.y, e.z, e.r);
+          break;
+        }
         case 'anchor': {
           // the rope took the strain – the groan and the screech come from the car being dragged
           const c = s.cars[e.car];

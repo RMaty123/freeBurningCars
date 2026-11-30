@@ -308,6 +308,78 @@ export class Effects {
     }
   }
 
+  /** The canister going out the back: a short hiss of greenish smoke, nothing dramatic. */
+  canister(x: number, y: number, z: number, vx: number, vz: number) {
+    for (let i = 0; i < 5; i++) {
+      const p = this.smoke.spawn();
+      p.life = p.max = rr(0.5, 1.0); p.x = x + rr(-0.3, 0.3); p.y = y + rr(0.2, 0.7); p.z = z + rr(-0.3, 0.3);
+      p.vx = vx * 0.1 + rr(-1.6, 1.6); p.vy = rr(0.8, 2.2); p.vz = vz * 0.1 + rr(-1.6, 1.6);
+      p.s0 = 0.5; p.s1 = rr(2, 3.4);
+      p.r = 0.42; p.g = 0.5; p.b = 0.26; p.r1 = 0.3; p.g1 = 0.34; p.b1 = 0.2;
+      p.drag = 1.6; p.a = 0.4;
+    }
+  }
+
+  /** The slow drift of a cloud that is just lying there – a trickle, so a track full of them still runs. */
+  fumesDrift(x: number, y: number, z: number, r: number) {
+    const a = R() * Math.PI * 2, d = R() * r * 0.8;
+    const p = this.smoke.spawn();
+    p.life = p.max = rr(1.8, 3.0);
+    p.x = x + Math.cos(a) * d; p.y = y + rr(0.3, r * 0.7); p.z = z + Math.sin(a) * d;
+    p.vx = Math.cos(a) * rr(0.2, 0.9); p.vy = rr(0.2, 0.8); p.vz = Math.sin(a) * rr(0.2, 0.9);
+    p.s0 = r * 0.5; p.s1 = r * 1.1;
+    p.r = 0.4; p.g = 0.47; p.b = 0.25; p.r1 = 0.26; p.g1 = 0.3; p.b1 = 0.17;
+    p.drag = 1.1; p.a = 0.3;
+  }
+
+  /**
+   * A cloud of flammable smoke going up. It is not a rocket's explosion: the gas catches across its whole
+   * body at once, so it starts as a green flash, turns into a low fireball the size of the cloud, runs
+   * outwards along the ground and then stands as a column of black smoke.
+   *
+   * `r` is the radius of the blast (not of the cloud), and everything is measured against it.
+   */
+  flare(x: number, y: number, z: number, r: number) {
+    const u = r / 17;                               // 1 at the standard cloud
+    // the gas lighting: a green flash first, then the white-hot core a moment later
+    this.flash(x, y + 1.4, z, 20 * u, 1.4, 3.0, 0.9, 0.12);
+    this.flash(x, y + 1.8, z, 42 * u, 2.8, 2.0, 0.7, 0.26);
+    // the fireball: it fills the cloud rather than being thrown from a point, so it starts spread out
+    for (let i = 0; i < Math.round(64 * u); i++) {
+      const a = R() * Math.PI * 2, d = R() ** 0.6 * r * 0.75;
+      this.fire(x + Math.cos(a) * d, y + rr(0.3, 3.2) * u, z + Math.sin(a) * d,
+        Math.cos(a) * rr(1, 8) * u, rr(3, 13) * u, Math.sin(a) * rr(1, 8) * u,
+        rr(2.6, 5.4) * u, rr(0.5, 1.1), rr(0.75, 1.15));
+    }
+    // it runs out along the ground: two rings of low fire, the second a touch behind the first
+    for (const [ring, delay] of [[0, 0], [1, 0.07]] as [number, number][]) {
+      const n = 20 + ring * 8;
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2 + R() * 0.3, sp = rr(13, 20) * u * (1 + ring * 0.2);
+        const p = this.glow.spawn();
+        p.life = p.max = rr(0.4, 0.7); p.delay = delay;
+        p.x = x + Math.cos(a) * r * 0.2; p.y = y + 0.5; p.z = z + Math.sin(a) * r * 0.2;
+        p.vx = Math.cos(a) * sp; p.vy = rr(0.4, 2.2); p.vz = Math.sin(a) * sp;
+        p.s0 = 1.6 * u; p.s1 = 4.4 * u;
+        p.r = 3.0; p.g = 1.6; p.b = 0.4; p.r1 = 0.7; p.g1 = 0.1; p.b1 = 0.02;
+        p.drag = 2.6; p.a = 0.85;
+      }
+    }
+    // and what is left standing: thick black smoke, dark and nearly solid, the way burnt fuel looks
+    for (let i = 0; i < Math.round(46 * u); i++) {
+      const a = R() * Math.PI * 2, d = R() * r * 0.55;
+      const p = this.smoke.spawn();
+      p.life = p.max = rr(1.6, 3.4); p.delay = rr(0.05, 0.35);
+      p.x = x + Math.cos(a) * d; p.y = y + rr(0.5, 4) * u; p.z = z + Math.sin(a) * d;
+      p.vx = Math.cos(a) * rr(0.6, 3.4); p.vy = rr(2.6, 7) * u; p.vz = Math.sin(a) * rr(0.6, 3.4);
+      p.s0 = 2.2 * u; p.s1 = rr(6, 10) * u;
+      const sh = rr(0.06, 0.2);
+      p.r = p.g = p.b = sh; p.r1 = p.g1 = p.b1 = sh * 0.6;
+      p.drag = 1.3; p.a = rr(0.72, 0.9);
+    }
+    this.sparks(x, y + 1, z, Math.round(26 * u), 20 * u, 3.0, 2.0, 0.6);
+  }
+
   muzzle(x: number, y: number, z: number, dx: number, dz: number) {
     this.flash(x + dx * 0.4, y, z + dz * 0.4, 1.5, 3.4, 2.6, 1.0, 0.05);
     const p = this.glow.spawn();
