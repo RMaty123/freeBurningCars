@@ -38,6 +38,9 @@ export class MirrorHost {
 
   constructor(private app: App) {}
 
+  /** Is this player sitting at a computer (PC mode), and so has the keys for the extra FIRE 2 slots? */
+  isPC(pid: string): boolean { return this.pcs.has(pid); }
+
   /** A controller switched PC mode on or off. */
   set(pid: string, on: boolean) {
     if (!on) { this.pcs.delete(pid); return; }
@@ -66,9 +69,11 @@ export class MirrorHost {
       bots: app.settings.bots,
       tilt: app.settings.tilt,
       cheats: app.settings.cheats,
+      infAmmo: app.settings.infAmmo,
+      twoSecs: app.settings.twoSecs,
       players: app.session.sorted().map((p) => ({
         pid: p.pid, name: p.name, slot: p.slot, carIdx: p.carIdx, gunIdx: p.gunIdx,
-        secIdx: p.secIdx, secIdx2: p.secIdx2, assist: p.assist, ready: p.ready,
+        secIdx: p.secIdx, secIdx2: p.secIdx2, secIdx3: p.secIdx3, secIdx4: p.secIdx4, assist: p.assist, ready: p.ready,
         connected: p.connected, points: p.points, waiting: p.waiting,
       })),
     };

@@ -38,7 +38,7 @@
       <div class="card players">
         <h2>2 · PLAYERS</h2>
         <ul id="slots"></ul>
-        <p class="hint kbd">Without a phone: <kbd>ENTER</kbd> · <kbd>N</kbd> nickname · <kbd>A</kbd><kbd>D</kbd> steering · <kbd>S</kbd> brake · <kbd>Q</kbd> fire · <kbd>W</kbd> drift · <kbd>E</kbd> FIRE 2 weapon · <kbd>R</kbd> second FIRE 2 weapon · <kbd>X</kbd> engine (test ground / cheats) · <kbd>Y</kbd> braking assist (cheats, on the move)</p>
+        <p class="hint kbd">Without a phone: <kbd>ENTER</kbd> · <kbd>N</kbd> nickname · <kbd>A</kbd><kbd>D</kbd> steering · <kbd>S</kbd> brake · <kbd>Q</kbd> fire · <kbd>W</kbd> drift · <kbd>E</kbd> FIRE 2 weapon · <kbd>R</kbd> second · <kbd>T</kbd> third · <kbd>F</kbd> fourth (3rd and 4th with the cheat on) · <kbd>X</kbd> engine (test ground / cheats) · <kbd>Y</kbd> braking assist (cheats, on the move)</p>
       </div>
 
       <div class="card race">
@@ -46,7 +46,12 @@
         <div class="opt"><span>LAPS</span><b id="laps">3</b><small><kbd>L</kbd> change</small></div>
         <div class="opt"><span>RIVALS</span><b id="ai-count">5 AI</b><small><kbd>B</kbd> count<i id="ai-hint"></i> · <kbd>O</kbd> difficulty: <i id="ai-level">medium</i></small></div>
         <div class="opt"><span>STEERING</span><b id="steer-mode">buttons</b><small><kbd>T</kbd> change (here only) · tilt = phone in landscape, tilted like a wheel</small></div>
-        <div class="opt"><span>CHEATS</span><b id="cheats">off</b><small><kbd>C</kbd> change · engine START/STOP everywhere + enables the braking assist on the move (<kbd>Y</kbd> / the pad button)</small></div>
+        <div class="opt"><span>CHEATS</span><b id="cheats">off</b><small><kbd>C</kbd> change · engine START/STOP everywhere + enables the braking assist on the move (<kbd>Y</kbd> / the pad button)</small>
+          <div class="opt-sub" id="cheat-more" hidden>
+            <span><kbd>U</kbd> endless FIRE 2 ammo <b id="ch-ammo">off</b></span>
+            <span><kbd>I</kbd> two FIRE 2 weapons for all <b id="ch-two">off</b><i id="ch-two-kbd"></i></span>
+          </div>
+        </div>
         <div id="start-hint" class="start-hint">Waiting for players…</div>
       </div>
     </div>

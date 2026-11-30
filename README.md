@@ -71,10 +71,30 @@ On the computer this runs over `http://localhost:3000`. If the browser cannot do
 
 Tilt reads `deviceorientation`: ±5° around zero is the dead zone, **±46° is full lock** (fixed, not configurable), and in between a power curve with a gentle middle. The output is smoothed by an adaptive filter – it smooths hard at rest, opens up while moving and barely lags – and it is sent rounded to 0.01 straight from the sensor handler, only when it changes. The zero is set when it is switched on and again at the start of every race. Browsers only release the sensors after permission (on an iPhone there is the ENABLE TILT button in the lobby for that) and **only over HTTPS or on localhost** – when the sensor sends nothing within 1.8 s, the controller falls back to buttons by itself and says why.
 
-**Cheats.** The main switch is **on the computer only** – the `C` key in the main menu. They cannot be switched on from a phone. Cheats on do two things:
+**Cheats.** The main switch is **on the computer only** – the `C` key in the main menu. They cannot be switched on from a phone. Cheats on do four things:
 
 1. **The engine switch works on every map**, not just on the test ground – `X` on the keyboard and the START/STOP button in the middle of the phone.
 2. **They offer the braking assist (BRAKE ASSIST)** – but that one is switched on by **every player for themselves**, not from the main menu.
+3. **They unlock two more switches** of their own, on one small line that only appears under CHEATS while cheats are on, so the menu keeps its shape the rest of the time: `U` **endless FIRE 2 ammo** and `I` **two FIRE 2 weapons for all**. Both hang off the main switch – turning CHEATS off turns them off with it.
+
+**Endless FIRE 2 ammo (`U`).** Every magazine starts **full** (`maxAmmo`, not the usual starting `ammo`) and nothing is ever taken out of it, so the counter simply stands still at that number. Only **people** get it – the bots race with what they are given. The rate of fire still holds, and so does everything else that holds a weapon back: an effect that is already running, the one-charge-at-a-time rule on the C4, a wall that is still standing. The cheat removes the magazine, not the weapon's own rules.
+
+**Two FIRE 2 weapons for all (`I`).** Normally only the three junk cars carry two (`secSlots: 2` in their stats, paid for in handling). With this on, **every car carries at least two** – and whoever plays **on a computer carries four**, because only a keyboard has keys for them:
+
+| slot | key | normally |
+| --- | --- | --- |
+| 1st | `E` | every car |
+| 2nd | `R` | the junk cars only |
+| 3rd | `T` | nobody – this cheat only |
+| 4th | `F` | nobody – this cheat only |
+
+`F` used to be a second key for the first slot; now it is the fourth slot's own key, so each of the four has exactly one. A phone stops at two, because the FIRE 2 button only splits into two halves. "On a computer" means the keyboard player on the main screen **and** anyone whose page is in PC mode – so a second computer mirroring the game gets its four as well.
+
+In the picker the panel then reads **PICK FOUR WEAPONS · FIRE 2** and shows four boxes labelled by their keys (`E` `R` `T` `F`) instead of the phone's LEFT / RIGHT HALF, with the whole catalogue below marked with the same letters. Empty slots are filled in on entry with the next different weapons in the catalogue, so nobody ever starts a race with an empty slot. In the race each slot gets its own counter in the window – with three or four of them on screen all the counters are drawn smaller and tighter, so the corner does not fill up with them.
+
+Measured (one car, all four slots, 1.5 s of holding each key): `E` rockets 2 → 0, `R` mines 20 → 13, `T` balls 15 → 10, `F` hook 4 → 2 – each key its own slot, its own magazine and its own rate of fire. With `U` on as well: all four held down for 6 seconds and the counters never moved, while the same car without the cheat emptied every one of them.
+
+Under the bonnet the first two slots keep their own fields (`sec` / `sec2`, `secAmmo` / `secAmmo2`), because the phone, the bots, the HUD and the snapshot have always read them by name; the 3rd and 4th live in short arrays on the car (`secX`) and travel nowhere, since only a local keyboard ever fills them. The firing code asks for a slot number and does not care which is which (`secGunOf` / `secAmmoOf` / `secCdOf` in `sim.ts`). The two extra keys ride in the packed input integer as bits 16 and 17.
 
 **The braking assist.** It is each player's own choice and **off by default**. It is switched on **only on the move, right on the driving controller** – there is no setting for it in any menu. With cheats on, an **ASSIST OFF / ON** button appears at the top of the pad; a tap toggles it and it glows green when on. On the computer you press `Y` (also only during a race). The car takes it immediately, even mid-corner, so anybody can switch the assist on and off whenever they like during a race – and one player can run with it while the others race clean. The choice carries over to the next race; in the lobby the player then shows `· braking assist`, but it cannot be toggled there.
 
@@ -112,13 +132,15 @@ So: whoever can hold a line gets through a whole race with the assist **without 
 | S / down arrow | brake, reverse – and with somebody on the hook it brakes them too (the rope brake) |
 | Q (or SPACE) | FIRE 1 – the chosen weapon (with PRISM you hold to charge and release to fire, PULSE charges itself and a tap lets it go, FUMES can simply be held down and lays a line of clouds) |
 | W (or SHIFT) | drift |
-| E (or F) | the secondary weapon (rocket / mine / balls / hook / repair / nitro / shield / blocker) |
+| E | the secondary weapon (rocket / mine / balls / hook / repair / nitro / shield / blocker) |
+| R | the second FIRE 2 weapon (the junk cars, or anybody with the two-weapon cheat) |
 | X | switch the engine off/on (the test ground; with cheats on, everywhere) |
 | Y | braking assist on/off (with cheats on only, your own choice, even on the move) |
+| T / F | the 3rd and 4th FIRE 2 weapon – only with the two-weapon cheat on |
 | H | my car on the whole window instead of the split screen, and back |
 | ESC | end the race |
 
-In the lobby there is also: `L` laps, `B` the number of AI, `O` difficulty, `T` the control type (buttons / tilt), `C` cheats, `Y` the braking assist, `N` the network card in the QR code.
+In the lobby there is also: `L` laps, `B` the number of AI, `O` difficulty, `T` the control type (buttons / tilt), `C` cheats, `U` endless FIRE 2 ammo and `I` two FIRE 2 weapons for all (both only while cheats are on), `Y` the braking assist, `N` the network card in the QR code.
 
 That keeps the whole of the controls under the left hand on **Q W A S D** – the thumb has SPACE free as the alternative for firing.
 

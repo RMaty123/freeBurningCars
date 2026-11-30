@@ -191,8 +191,20 @@ export class LobbyScreen implements Screen {
       this.refresh();
       s.changed();
     } else if (e.code === 'KeyC') {
-      // C = cheats: the engine switch on every map and BRAKE ASSIST
+      // C = cheats: the engine switch on every map, BRAKE ASSIST and the two extras below (U, I)
       app.settings.cheats = !app.settings.cheats;
+      app.audio.ui();
+      this.refresh();
+      s.changed();
+    } else if (e.code === 'KeyU' && app.settings.cheats) {
+      // U = endless FIRE 2 ammo (a cheat under a cheat – it does nothing with CHEATS off)
+      app.settings.infAmmo = !app.settings.infAmmo;
+      app.audio.ui();
+      this.refresh();
+      s.changed();
+    } else if (e.code === 'KeyI' && app.settings.cheats) {
+      // I = two FIRE 2 weapons for everybody (and four for the keyboard)
+      app.settings.twoSecs = !app.settings.twoSecs;
       app.audio.ui();
       this.refresh();
       s.changed();
@@ -236,6 +248,13 @@ export class LobbyScreen implements Screen {
     $('steer-mode').textContent = app.settings.tilt ? 'phone tilt' : 'buttons';
     $('cheats').textContent = app.settings.cheats ? 'on' : 'off';
     $('cheats').classList.toggle('on', app.settings.cheats);
+    // the two extra cheats are only shown while CHEATS is on, so they are not in the way the rest of the time
+    $('cheat-more').hidden = !app.settings.cheats;
+    for (const [id, on] of [['ch-ammo', app.settings.infAmmo], ['ch-two', app.settings.twoSecs]] as [string, boolean][]) {
+      $(id).textContent = on ? 'on' : 'off';
+      $(id).classList.toggle('on', on);
+    }
+    $('ch-two-kbd').textContent = app.settings.twoSecs ? ' · PC: 4 (E R T F)' : '';
     $('ai-level').textContent = DIFFS[app.settings.diff].name;
     // the grid shrinks as more players join
     app.settings.bots = Math.min(app.settings.bots, this.maxBots());

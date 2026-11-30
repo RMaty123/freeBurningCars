@@ -10,7 +10,6 @@
  * to the list makes the weapon appear here and on the phone.
  */
 import { PLAYER_COLORS, hexCss } from '../../game/cars';
-import { secSlots } from '../../game/content/cars';
 import { GUNS } from '../../game/content/guns';
 import { SECONDARIES } from '../../game/content/secondaries';
 import type { CtrlMsg, PickKind } from '../../shared/protocol';
@@ -57,15 +56,32 @@ export class WeaponSelectScreen implements Screen {
 
   private get step() { return STEP[this.kind]; }
 
-  /** How many weapons a player picks in this step (two for FIRE 2 on the junk cars). */
+  /**
+   * How many weapons a player picks in this step: one for FIRE 1, and for FIRE 2 what the car carries
+   * (two on the junk cars) – or what the cheat gives them, which is four on the keyboard.
+   */
   private slots(p: Player): number {
-    return this.kind === 'sec' ? secSlots(p.carIdx) : 1;
+    return this.kind === 'sec' ? this.app.secSlotsOf(p.pid, p.carIdx) : 1;
   }
 
-  /** The player's chosen weapons in the order they tapped them. */
+  /** The player's chosen weapons in the order they tapped them (the first is always filled). */
   private picks(p: Player): number[] {
     if (this.kind === 'gun') return [p.gunIdx];
-    return p.secIdx2 >= 0 ? [p.secIdx, p.secIdx2] : [p.secIdx];
+    return [p.secIdx, p.secIdx2, p.secIdx3, p.secIdx4].filter((i) => i >= 0);
+  }
+
+  /** Writes the list back into the four fields; -1 means the slot is empty. */
+  private setPicks(p: Player, list: number[]) {
+    p.secIdx = list[0] ?? 0;
+    p.secIdx2 = list[1] ?? -1;
+    p.secIdx3 = list[2] ?? -1;
+    p.secIdx4 = list[3] ?? -1;
+  }
+
+  /** What each slot is called in this player's hands: keys on the keyboard, button halves on a phone. */
+  private slotLabels(p: Player, slots: number): string[] {
+    if (p.pid === KBD) return ['E', 'R', 'T', 'F'].slice(0, slots);
+    return slots > 2 ? ['1st', '2nd', '3rd', '4th'].slice(0, slots) : ['LEFT HALF', 'RIGHT HALF'];
   }
 
   /** Index of the given player's selected weapon (the one shown on the model). */
@@ -79,20 +95,18 @@ export class WeaponSelectScreen implements Screen {
    */
   private toggle(p: Player, i: number) {
     if (this.kind === 'gun') { p.gunIdx = i; return; }
-    if (this.slots(p) < 2) { p.secIdx = i; p.secIdx2 = -1; return; }
+    const slots = this.slots(p);
+    if (slots < 2) { this.setPicks(p, [i]); return; }
     const cur = this.picks(p);
     const at = cur.indexOf(i);
+    // tapping one that is already in: it comes out, and at least one weapon is always left behind
     if (at >= 0) {
-      // removing: the other one stays (and if there was only one, it is left alone)
       const rest = cur.filter((x) => x !== i);
-      p.secIdx = rest[0] ?? i;
-      p.secIdx2 = -1;
+      this.setPicks(p, rest.length ? rest : [i]);
       return;
     }
-    if (cur.length < 2) { p.secIdx2 = cur.length === 1 ? i : -1; if (cur.length === 0) p.secIdx = i; return; }
-    // both taken: the oldest one makes room for the new one
-    p.secIdx = cur[1];
-    p.secIdx2 = i;
+    // there is room: it goes on the end. Full: the oldest makes way, so tapping on never fails
+    this.setPicks(p, cur.length < slots ? [...cur, i] : [...cur.slice(1), i]);
   }
 
   /** Can the player confirm? With two slots only once both weapons are chosen. */
@@ -117,8 +131,10 @@ export class WeaponSelectScreen implements Screen {
         <div class="cs-plate">
           <div class="cs-car"></div>
           <div class="ws-slots" hidden>
-            <div class="ws-slot" data-s="0"><em>LEFT HALF</em><b>—</b></div>
-            <div class="ws-slot" data-s="1"><em>RIGHT HALF</em><b>—</b></div>
+            <div class="ws-slot" data-s="0"><em></em><b>—</b></div>
+            <div class="ws-slot" data-s="1"><em></em><b>—</b></div>
+            <div class="ws-slot" data-s="2"><em></em><b>—</b></div>
+            <div class="ws-slot" data-s="3"><em></em><b>—</b></div>
           </div>
           <div class="ws-strip" hidden></div>
           <div class="cs-name"></div>
@@ -148,17 +164,22 @@ export class WeaponSelectScreen implements Screen {
       const q = (s: string) => panel.el.querySelector(s) as HTMLElement;
       const two = slots > 1;
       panel.el.classList.toggle('two', two);
-      q('.cs-car').textContent = two ? 'TWO FIRE 2 WEAPONS' : this.step.name(sel[0]);
+      q('.cs-car').textContent = two ? `${slots} FIRE 2 WEAPONS` : this.step.name(sel[0]);
       // On the junk cars you can see what sits in the left and in the right half of the FIRE 2 button,
       // and the whole catalogue with the cursor below it – so the choice reads at a glance.
       q('.ws-slots').hidden = !two;
       q('.ws-strip').hidden = !two;
       if (two) {
+        const labels = this.slotLabels(p, slots);
         panel.el.querySelectorAll<HTMLElement>('.ws-slot').forEach((box, k) => {
+          box.hidden = k >= slots;
+          if (k >= slots) return;
           const pick = sel[k];
+          (box.querySelector('em') as HTMLElement).textContent = labels[k] ?? '';
           (box.querySelector('b') as HTMLElement).textContent = pick === undefined ? '— empty —' : this.step.name(pick);
           box.classList.toggle('empty', pick === undefined);
         });
+        panel.el.classList.toggle('four', slots > 2);
         const strip = q('.ws-strip');
         const cur = this.app.local(p) ? this.cursor : -1;
         const want = `${sel.join('+')}|${cur}`;
@@ -167,7 +188,7 @@ export class WeaponSelectScreen implements Screen {
           strip.innerHTML = SECONDARIES.map((it, k) => {
             const at = sel.indexOf(k);
             const cls = ['ws-chip', at >= 0 ? 'on' : '', k === cur ? 'cur' : ''].filter(Boolean).join(' ');
-            const mark = at >= 0 ? `<i>${at === 0 ? 'L' : 'R'}</i>` : '';
+            const mark = at >= 0 ? `<i>${labels[at] ? labels[at][0] : at + 1}</i>` : '';
             return `<span class="${cls}">${mark}${it.name}</span>`;
           }).join('');
         }
@@ -185,8 +206,9 @@ export class WeaponSelectScreen implements Screen {
     if (!all) this.startT = -1;
     const waiting = players.filter((p) => !p.ready).map((p) => p.name);
     const btn = this.kind === 'gun' ? 'FIRE 1' : 'FIRE 2';
-    const anyTwo = players.some((p) => this.slots(p) > 1);
-    $('ws-title').textContent = anyTwo ? 'PICK TWO WEAPONS · FIRE 2' : this.step.title;
+    const most = Math.max(1, ...players.map((p) => this.slots(p)));
+    const words = ['', 'ONE', 'TWO', 'THREE', 'FOUR'][most] ?? String(most);
+    $('ws-title').textContent = most > 1 ? `PICK ${words} WEAPONS · FIRE 2` : this.step.title;
     $('ws-hint').textContent = all
       ? 'EVERYONE CONFIRMED!'
       : `CONFIRM YOUR WEAPON (THE ${btn} BUTTON) · WAITING FOR: ${waiting.join(', ')}`;
@@ -200,10 +222,17 @@ export class WeaponSelectScreen implements Screen {
   /** With two slots the second weapon has to be filled in on entry, so the player is not left with nothing. */
   private fillSlots(p: Player) {
     if (this.kind !== 'sec') return;
-    if (this.slots(p) < 2) { p.secIdx2 = -1; return; }
-    if (p.secIdx2 < 0 || p.secIdx2 === p.secIdx) {
-      p.secIdx2 = (p.secIdx + 1) % SECONDARIES.length;
+    const slots = this.slots(p);
+    // whatever is already picked stays; the empty slots are filled with the next weapons in the
+    // catalogue, each one different, so nobody ever drops into a race with an empty slot
+    const list: number[] = [];
+    for (const i of this.picks(p)) if (list.length < slots && !list.includes(i)) list.push(i);
+    if (!list.length) list.push(p.secIdx >= 0 ? p.secIdx : 0);
+    for (let step = 1; list.length < slots && step <= SECONDARIES.length; step++) {
+      const i = (list[0] + step) % SECONDARIES.length;
+      if (!list.includes(i)) list.push(i);
     }
+    this.setPicks(p, list);
   }
 
   /** Sends the player the catalogue with previews. */

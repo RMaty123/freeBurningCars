@@ -21,11 +21,18 @@ export interface CarInput {
   secondary: boolean;
   /** the second FIRE 2 slot – only cars with `secSlots: 2` have it */
   secondary2: boolean;
+  /** the 3rd FIRE 2 slot (T) – the keyboard cheat only, so it is optional everywhere else */
+  secondary3?: boolean;
+  /** the 4th FIRE 2 slot (F) – the keyboard cheat only */
+  secondary4?: boolean;
   /** the DRIFT button – the tail steps out and the car turns faster */
   drift: boolean;
 }
 
 export type PickupKind = 'repair' | 'rocket' | 'nitro';
+
+/** Which FIRE 2 slot a press belongs to: 0 = E, 1 = R, and 2 = T / 3 = F from the keyboard cheat. */
+export type SecSlot = 0 | 1 | 2 | 3;
 
 export interface Car {
   id: number;
@@ -100,6 +107,16 @@ export interface Car {
   sec2: SecStats | null;
   secAmmo2: number;
   secCd2: number;
+  /**
+   * FIRE 2 slots beyond the first two (the 3rd on T, the 4th on F). Only the keyboard cheat fills these,
+   * so on every other car the three arrays are empty. They are deliberately kept out of the first two
+   * slots: those two are what the phone, the bots, the HUD and the snapshot have always known.
+   */
+  secX: SecStats[];
+  secXAmmo: number[];
+  secXCd: number[];
+  /** cheat: FIRE 2 never runs out of ammo for this car */
+  infAmmo: boolean;
   /** the primary weapon (FIRE 1) */
   gun: GunStats;
   /** laser charge (s) – 0 for the other weapons */
@@ -304,6 +321,10 @@ export interface CarEntry {
   sec: SecStats;
   /** the second secondary weapon (cars with two slots only) */
   sec2?: SecStats | null;
+  /** the 3rd and 4th FIRE 2 weapons – the keyboard cheat only */
+  secX?: SecStats[];
+  /** cheat: FIRE 2 ammo is never used up */
+  infAmmo?: boolean;
   /** cheat: the braking assist – the car scrubs off speed before a corner by itself (per player) */
   assist?: boolean;
   human: boolean;
@@ -511,7 +532,12 @@ export class Sim {
         vx: 0, vz: 0, speed: 0, slip: 0, steer: 0, yawRate: 0, accel: 0,
         ti, lat: off, lap: -1, rank: k + 1, wrongWay: 0,
         hp: e.stats.hp, boost: 0, guard: 0, wall: 0, cloak: 0, c4: -1, nitro: 0, nitroOn: false, drifting: false,
-        sec: e.sec, secAmmo: e.sec.ammo, sec2: e.sec2 ?? null, secAmmo2: e.sec2?.ammo ?? 0, secCd2: 0, gun: e.gun, assist: !!e.assist, assistK: 0, assistLift: 0, charge: 0, firePrev: false,
+        sec: e.sec, secAmmo: e.infAmmo ? e.sec.maxAmmo : e.sec.ammo, sec2: e.sec2 ?? null,
+        secAmmo2: e.sec2 ? (e.infAmmo ? e.sec2.maxAmmo : e.sec2.ammo) : 0, secCd2: 0, gun: e.gun, assist: !!e.assist, assistK: 0, assistLift: 0, charge: 0, firePrev: false,
+        // the extra slots, and the endless-ammo cheat: with it on every magazine starts full, and
+        // because nothing is ever taken out of it the counter simply stands still at that number
+        secX: e.secX ? [...e.secX] : [], secXAmmo: (e.secX ?? []).map((g) => (e.infAmmo ? g.maxAmmo : g.ammo)),
+        secXCd: (e.secX ?? []).map(() => 0), infAmmo: !!e.infAmmo,
         jam: 0, jamT: 0, jamEvery: 0.5, jamDir: 1, beam: 0, beamT: 0, beamLen: [], beamHitAt: [],
         fireCd: 0, secCd: 0, gunSide: 1,
         dead: false, deadT: 0, invuln: 0, hitFlash: 0, lastHitBy: -1, lastHitT: -99, wallT: 0,
@@ -697,6 +723,7 @@ export class Sim {
     const tr = this.track;
     const st = c.stats;
     c.fireCd -= dt; c.secCd -= dt; c.secCd2 -= dt;
+    for (let i = 0; i < c.secXCd.length; i++) c.secXCd[i] -= dt;
     c.invuln = Math.max(0, c.invuln - dt);
     c.hitFlash = Math.max(0, c.hitFlash - dt);
     c.wallT = Math.max(0, c.wallT - dt);
@@ -839,6 +866,9 @@ export class Sim {
       else if (inp.fire && c.fireCd <= 0) this.fireGun(c);
       if (inp.secondary) this.pressSecondary(c, c.sec, 0);
       if (inp.secondary2 && c.sec2) this.pressSecondary(c, c.sec2, 1);
+      // the extra slots: only a keyboard with the cheat on ever sends these
+      if (inp.secondary3 && c.secX[0]) this.pressSecondary(c, c.secX[0], 2);
+      if (inp.secondary4 && c.secX[1]) this.pressSecondary(c, c.secX[1], 3);
     } else if (c.gun.kind !== 'bullet') {
       c.charge = 0;
     }
@@ -1511,23 +1541,44 @@ export class Sim {
    * magazine and an effect that is already running. The C4 is the one that needs two presses – and the
    * second one, the one that sets it off, costs no charge, because the charge is already in the ground.
    */
-  private pressSecondary(c: Car, g: SecStats, slot: 0 | 1) {
-    if ((slot === 0 ? c.secCd : c.secCd2) > 0) return;
+  private pressSecondary(c: Car, g: SecStats, slot: SecSlot) {
+    if (this.secCdOf(c, slot) > 0) return;
     if (g.id === 'c4' && c.c4 >= 0) { this.blowC4(c, slot); return; }
-    const ammo = slot === 0 ? c.secAmmo : c.secAmmo2;
-    if (ammo <= 0 || !this.secUseful(c, g)) return;
+    if (this.secAmmoOf(c, slot) <= 0 || !this.secUseful(c, g)) return;
     this.fireSecondary(c, slot);
   }
 
+  /*
+   * The four FIRE 2 slots in one place. Slots 0 and 1 are the two every car has always had, and that is
+   * why they keep their own fields: the phone, the bots, the HUD and the snapshot all read them by name.
+   * Slots 2 and 3 come from the keyboard cheat and live in the arrays. Nothing else needs to know which
+   * is which – the firing code just asks for a slot.
+   */
+  private secGunOf(c: Car, slot: SecSlot): SecStats | null {
+    return slot === 0 ? c.sec : slot === 1 ? c.sec2 : c.secX[slot - 2] ?? null;
+  }
+  private secAmmoOf(c: Car, slot: SecSlot): number {
+    return slot === 0 ? c.secAmmo : slot === 1 ? c.secAmmo2 : c.secXAmmo[slot - 2] ?? 0;
+  }
+  private secAmmoSet(c: Car, slot: SecSlot, v: number) {
+    if (slot === 0) c.secAmmo = v; else if (slot === 1) c.secAmmo2 = v; else c.secXAmmo[slot - 2] = v;
+  }
+  private secCdOf(c: Car, slot: SecSlot): number {
+    return slot === 0 ? c.secCd : slot === 1 ? c.secCd2 : c.secXCd[slot - 2] ?? 0;
+  }
+  private secCdSet(c: Car, slot: SecSlot, v: number) {
+    if (slot === 0) c.secCd = v; else if (slot === 1) c.secCd2 = v; else c.secXCd[slot - 2] = v;
+  }
+
   /** The second press: what this car planted goes up, and takes a quarter of the map with it. */
-  private blowC4(c: Car, slot: 0 | 1) {
+  private blowC4(c: Car, slot: SecSlot) {
     const i = this.drops.findIndex((d) => d.id === c.c4);
     c.c4 = -1;
     if (i < 0) return;
     const m = this.drops[i];
     this.drops.splice(i, 1);
     const g = m.def;
-    if (slot === 0) c.secCd = g.cd; else c.secCd2 = g.cd;
+    this.secCdSet(c, slot, g.cd);
     this.events.push({ t: 'nuke', x: m.x, y: m.gy, z: m.z, r: g.radius, car: c.id });
     // a blast this size throws cars rather than nudges them, and its falloff is gentler, so that
     // the far edge of it is still something nobody walks away from
@@ -1543,9 +1594,11 @@ export class Sim {
     }
   }
 
-  private fireSecondary(c: Car, slot: 0 | 1) {
-    const g = slot === 0 ? c.sec : c.sec2!;
-    if (slot === 0) { c.secAmmo--; c.secCd = g.cd; } else { c.secAmmo2--; c.secCd2 = g.cd; }
+  private fireSecondary(c: Car, slot: SecSlot) {
+    const g = this.secGunOf(c, slot)!;
+    // with the endless-ammo cheat nothing comes out of the magazine; the rate of fire still holds
+    if (!c.infAmmo) this.secAmmoSet(c, slot, this.secAmmoOf(c, slot) - 1);
+    this.secCdSet(c, slot, g.cd);
     const fx = Math.sin(c.h), fz = Math.cos(c.h);
     if (g.self) {
       // repair and nitro fire nothing – they do the same thing as a crate on the track
@@ -2063,6 +2116,7 @@ export class Sim {
           // an ammo crate refills both secondary weapons the player is running
           c.secAmmo = Math.min(c.sec.maxAmmo, c.secAmmo + c.sec.pickup);
           if (c.sec2) c.secAmmo2 = Math.min(c.sec2.maxAmmo, c.secAmmo2 + c.sec2.pickup);
+          for (let k = 0; k < c.secX.length; k++) c.secXAmmo[k] = Math.min(c.secX[k].maxAmmo, c.secXAmmo[k] + c.secX[k].pickup);
         }
         p.cooldown = 7;
         this.events.push({ t: 'pickup', car: c.id, kind: p.kind, x: p.x, z: p.z, y: p.y });

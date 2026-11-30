@@ -280,6 +280,9 @@ export interface MirrorPlayer {
   gunIdx: number;
   secIdx: number;
   secIdx2: number;
+  /** the 3rd and 4th FIRE 2 picks (the keyboard cheat), -1 when unused */
+  secIdx3: number;
+  secIdx4: number;
   assist: boolean;
   ready: boolean;
   connected: boolean;
@@ -299,4 +302,7 @@ export interface MirrorScene {
   bots: number;
   tilt: boolean;
   cheats: boolean;
+  /** the two extra cheats, so the mirror's own menu and picker read the same as the main screen */
+  infAmmo: boolean;
+  twoSecs: boolean;
 }

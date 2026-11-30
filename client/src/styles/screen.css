@@ -125,6 +125,13 @@ kbd {
 .opt b { font-family: var(--display); font-weight: 400; font-style: italic; font-size: clamp(18px, 3.5vh, 38px); letter-spacing: 0.03em; line-height: 1.1; }
 .opt small { color: var(--dim); font-size: clamp(9px, 1.35vh, 14px); line-height: 1.35; }
 .opt small i { color: #fff; font-style: normal; font-weight: 700; }
+/* the two extra cheats under CHEATS: one small line, and only there while cheats are on, so the
+   menu keeps its shape the rest of the time (the big italic .opt b is deliberately overridden here) */
+.opt-sub { display: flex; flex-wrap: wrap; gap: 0.2em 1.6em; margin-top: 0.45vh; font-size: clamp(9px, 1.35vh, 14px); color: var(--dim); }
+.opt-sub span { font-size: inherit; color: inherit; letter-spacing: 0.02em; }
+.opt-sub b { font-family: inherit; font-size: inherit; font-style: normal; font-weight: 700; letter-spacing: 0.1em; color: #ff7a44; margin-left: 0.45em; }
+.opt-sub b.on { color: #7cffa8; }
+.opt-sub i { color: #fff; font-style: normal; }
 .hint.next { margin-top: 1.6vh; }
 .start-hint {
   margin-top: auto; text-align: center; font-family: var(--display); font-style: italic; font-size: clamp(14px, 2.4vh, 27px); letter-spacing: 0.04em;
@@ -293,6 +300,17 @@ kbd {
 /* cars with two FIRE 2 weapons have a second counter right above the first */
 .v-weapon.two { bottom: calc(var(--u) * 22); }
 .v-weapon.two.noammo { opacity: 0.4; }
+/* the 3rd and 4th counters (the keyboard cheat) stack above them – and with that many on screen all
+   four are drawn smaller and tighter, so the corner of the window does not fill up with them */
+.v-weapon.three { bottom: calc(var(--u) * 30.5); }
+.v-weapon.four { bottom: calc(var(--u) * 39); }
+.v-weapon.three.noammo, .v-weapon.four.noammo { opacity: 0.4; }
+.view.manysec .v-weapon canvas { width: calc(var(--u) * 4.6); height: calc(var(--u) * 4.6); }
+.view.manysec .v-weapon b { font-size: calc(var(--u) * 4.2); }
+.view.manysec .v-weapon { padding: calc(var(--u) * 0.5) calc(var(--u) * 1.2) calc(var(--u) * 0.5) calc(var(--u) * 0.7); gap: calc(var(--u) * 0.8); }
+.view.manysec .v-weapon.two { bottom: calc(var(--u) * 19.6); }
+.view.manysec .v-weapon.three { bottom: calc(var(--u) * 25.7); }
+.view.manysec .v-weapon.four { bottom: calc(var(--u) * 31.8); }
 .v-msg { position: absolute; left: 0; right: 0; top: 24%; text-align: center; font-style: italic; font-size: calc(var(--u) * 11); letter-spacing: 0.03em; opacity: 0; transform: scale(0.7) skewX(-6deg); transition: opacity 0.25s, transform 0.25s; color: #fff; -webkit-text-stroke: calc(var(--u) * 0.3) rgba(0, 0, 0, 0.75); paint-order: stroke fill; }
 .v-msg.show { opacity: 1; transform: scale(1) skewX(-6deg); }
 .v-msg.good { color: #9dff6a; }
@@ -379,6 +397,10 @@ kbd {
 .ws-slot b { display: block; font-size: calc(var(--u) * 2.4); letter-spacing: 0.04em; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ws-slot.empty { border-style: dashed; border-color: #5a6068; }
 .ws-slot.empty b { color: #6f757d; }
+/* four slots (the keyboard with the two-weapon cheat) go two by two, so the names still fit */
+.cs-panel.four .ws-slots { flex-wrap: wrap; }
+.cs-panel.four .ws-slot { flex: 1 1 42%; padding: calc(var(--u) * 0.45) calc(var(--u) * 0.6); }
+.cs-panel.four .ws-slot b { font-size: calc(var(--u) * 2); }
 /* the strip with the whole catalogue: the chosen ones light up, the cursor has a frame */
 .ws-strip { display: flex; flex-wrap: wrap; justify-content: center; gap: calc(var(--u) * 0.5); margin-bottom: calc(var(--u) * 1); }
 .ws-chip {

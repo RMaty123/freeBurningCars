@@ -14,6 +14,8 @@ interface Panel {
   hp: HTMLElement; nitro: HTMLElement; laser: HTMLElement; laserBar: HTMLElement; ammo: HTMLElement; icon: HTMLCanvasElement;
   /** the second FIRE 2 weapon – shown only on cars that have it */
   sec2: HTMLElement; ammo2: HTMLElement; icon2: HTMLCanvasElement; lastSec2: string;
+  /** the 3rd and 4th FIRE 2 counters – only the keyboard cheat ever shows these */
+  secX: { box: HTMLElement; ammo: HTMLElement; icon: HTMLCanvasElement; last: string; shown: number }[];
   msg: HTMLElement; warn: HTMLElement; dmg: HTMLElement; flash: HTMLElement; flashT: number;
   /** the player's own radar (open ground only – every window has one) */
   radar: HTMLCanvasElement | null; rctx: CanvasRenderingContext2D | null;
@@ -91,6 +93,8 @@ export class Hud {
         </div>
         <div class="v-weapon"><canvas width="64" height="64"></canvas><b>×0</b></div>
         <div class="v-weapon two" hidden><canvas width="64" height="64"></canvas><b>×0</b></div>
+        <div class="v-weapon three" hidden><canvas width="64" height="64"></canvas><b>×0</b></div>
+        <div class="v-weapon four" hidden><canvas width="64" height="64"></canvas><b>×0</b></div>
         ${open ? '<canvas class="v-radar" width="200" height="200"></canvas>' : ''}
         <div class="v-msg"></div>
         <div class="v-warn">◀ WRONG WAY ▶</div>
@@ -107,6 +111,12 @@ export class Hud {
         ammo: q('.v-weapon b'), icon: q('.v-weapon canvas') as HTMLCanvasElement,
         sec2: q('.v-weapon.two'), ammo2: q('.v-weapon.two b'),
         icon2: q('.v-weapon.two canvas') as HTMLCanvasElement,
+        secX: ['three', 'four'].map((cls) => ({
+          box: q('.v-weapon.' + cls),
+          ammo: q(`.v-weapon.${cls} b`),
+          icon: q(`.v-weapon.${cls} canvas`) as HTMLCanvasElement,
+          last: '', shown: -1,
+        })),
         msg: q('.v-msg'), warn: q('.v-warn'), dmg: q('.v-dmg'), flash: q('.v-flash'), flashT: 0,
         radar, rctx: radar ? radar.getContext('2d') : null,
         lastSec2: '',
@@ -211,6 +221,29 @@ export class Hud {
         }
         p.sec2.classList.toggle('noammo', c.secAmmo2 === 0 && !planted2);
       }
+      // the extra FIRE 2 slots (T and F, the cheat only): the same counter, just smaller and stacked above
+      for (let k = 0; k < p.secX.length; k++) {
+        const box = p.secX[k];
+        const g = c.secX[k];
+        box.box.hidden = !g;
+        if (!g) continue;
+        const ammo = c.secXAmmo[k] ?? 0;
+        const set = g.id === 'c4' && c.c4 >= 0;
+        const show = set ? -1 - ammo : ammo;
+        if (show !== box.shown) {
+          box.shown = show;
+          box.ammo.textContent = set ? (ammo > 0 ? 'SET ×' + ammo : 'SET') : '×' + ammo;
+        }
+        if (box.last !== g.id) {
+          box.last = g.id;
+          const ctx = box.icon.getContext('2d')!;
+          ctx.clearRect(0, 0, 64, 64);
+          drawPickupIcon(ctx, g.id, 32, 32, 22, SEC_COLORS[g.id]);
+        }
+        box.box.classList.toggle('noammo', ammo === 0 && !set);
+      }
+      // with three or four counters on top of each other they are drawn smaller, so the window stays readable
+      p.el.classList.toggle('manysec', c.secX.length > 0);
       p.el.classList.toggle('noammo', c.secAmmo === 0 && !planted);
       p.warn.classList.toggle('on', c.wrongWay > 1);
       // a red flash on damage

@@ -10,7 +10,7 @@
  * App switches between them and looks after what they share (the background simulation, sounds, toasts).
  */
 import { AI_NAMES } from '../game/cars';
-import { CAR_TYPES, carColor } from '../game/content/cars';
+import { CAR_TYPES, carColor, secSlots } from '../game/content/cars';
 import { GUNS } from '../game/content/guns';
 import { SECONDARIES } from '../game/content/secondaries';
 import { TRACKS } from '../game/content/tracks';
@@ -104,7 +104,40 @@ export class App {
   readonly hud = new Hud();
   readonly audio = new GameAudio();
   readonly session: Session;
-  readonly settings = { trackIdx: 0, laps: 3, diff: 1, bots: TOTAL_CARS - 1, tilt: false, cheats: false, kbdName: loadName() };
+  readonly settings = {
+    trackIdx: 0, laps: 3, diff: 1, bots: TOTAL_CARS - 1, tilt: false, cheats: false,
+    /** cheat: FIRE 2 never runs out of ammo (only has any effect while `cheats` is on) */
+    infAmmo: false,
+    /** cheat: every car carries two FIRE 2 weapons – and the keyboard four, because only it has the keys */
+    twoSecs: false,
+    kbdName: loadName(),
+  };
+
+  /** Are the extra cheats live? Both of them hang off CHEATS, so switching that off switches them off. */
+  get cheatAmmo(): boolean { return this.settings.cheats && this.settings.infAmmo; }
+  get cheatSecs(): boolean { return this.settings.cheats && this.settings.twoSecs; }
+
+  /**
+   * How many FIRE 2 slots a player really has. Normally what the car carries (`secSlots` in its stats).
+   * With the two-weapon cheat on everybody gets at least two – and whoever plays on the keyboard gets
+   * four, because the 3rd and 4th slot sit on T and F and a phone has no keys to give them.
+   */
+  secSlotsOf(pid: string, carIdx: number): number {
+    const own = secSlots(carIdx);
+    if (!this.cheatSecs) return own;
+    return this.onKeyboard(pid) ? 4 : Math.max(2, own);
+  }
+
+  /**
+   * Is this player playing on a computer? That is the keyboard player on this screen, anyone who has
+   * switched their page into PC mode – and, on a mirror, the mirror itself, because that is this
+   * computer's own player. A phone is not, which is why it stops at two FIRE 2 weapons.
+   */
+  onKeyboard(pid: string): boolean {
+    if (pid === KBD) return true;
+    if (this.link) return pid === this.link.pid;
+    return !!this.mirrorHost?.isPC(pid);
+  }
   /** the running simulation (a race, or the AI demo behind the menu) */
   sim: Sim | null = null;
   phase: Phase = 'lobby';
@@ -146,6 +179,7 @@ export class App {
       bots: () => this.settings.bots,
       tilt: () => this.settings.tilt,
       cheats: () => this.settings.cheats,
+      secSlotsOf: (p) => this.secSlotsOf(p.pid, p.carIdx),
       open: () => !!TRACKS[this.settings.trackIdx]?.open,
       menu: () => this.current?.menu?.(),
       onRoom: (info) => { this.applyRoom(info); this.mirrorHost?.room(); },

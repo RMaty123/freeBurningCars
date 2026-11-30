@@ -3,7 +3,7 @@
  * enter() builds the race from the current settings (track, laps, players and their cars) and after the results it returns to the track picker.
  */
 import { PLAYER_COLORS, hexCss } from '../../game/cars';
-import { CAR_TYPES, carColor, secSlots } from '../../game/content/cars';
+import { CAR_TYPES, carColor } from '../../game/content/cars';
 import { gunAt } from '../../game/content/guns';
 import { secAt } from '../../game/content/secondaries';
 import { TRACKS } from '../../game/content/tracks';
@@ -40,8 +40,14 @@ export class RaceScreen implements Screen {
     const entries: CarEntry[] = humans.map((p) => ({
       name: p.name, color: carColor(p.carIdx), tagColor: PLAYER_COLORS[p.slot],
       typeIdx: p.carIdx, stats: CAR_TYPES[p.carIdx], gun: gunAt(p.gunIdx), sec: secAt(p.secIdx),
-      // only cars with room for it get the second FIRE 2 slot
-      sec2: secSlots(p.carIdx) > 1 && p.secIdx2 >= 0 ? secAt(p.secIdx2) : null,
+      // how many FIRE 2 slots this player really has: the car's own, or what the cheat gives them
+      sec2: app.secSlotsOf(p.pid, p.carIdx) > 1 && p.secIdx2 >= 0 ? secAt(p.secIdx2) : null,
+      // the 3rd (T) and 4th (F) slot – the keyboard with the two-weapon cheat on, nobody else
+      secX: [p.secIdx3, p.secIdx4]
+        .slice(0, Math.max(0, app.secSlotsOf(p.pid, p.carIdx) - 2))
+        .filter((i) => i >= 0)
+        .map((i) => secAt(i)),
+      infAmmo: app.cheatAmmo,
       assist: p.assist && app.settings.cheats, human: true, pid: p.pid,
       // phone tilt gives smooth values, the keyboard only ever -1/0/1
       analog: app.settings.tilt && p.pid !== KBD,
@@ -212,9 +218,13 @@ export class RaceScreen implements Screen {
       b: k('ArrowDown', 'KeyS') ? 1 : 0,
       // Q and W are the main ones (the left hand rests on Q W A S D), SPACE and SHIFT stay as the alternative
       f: k('KeyQ', 'Space'),
-      r: k('KeyE', 'KeyF'),
-      // only cars with two weapons have the second FIRE 2 slot – for the others the key does nothing
+      // F used to be a second key for the first slot; with four slots it is the fourth one's own key
+      r: k('KeyE'),
+      // the 2nd slot is on cars that carry two weapons, the 3rd and 4th only with the cheat on –
+      // on every other car these keys simply do nothing
       r2: k('KeyR'),
+      r3: k('KeyT'),
+      r4: k('KeyF'),
       d: k('KeyW', 'ShiftLeft', 'ShiftRight'),
     };
   }
@@ -237,6 +247,8 @@ export class RaceScreen implements Screen {
       car.input.fire = !!i.f;
       car.input.secondary = !!i.r;
       car.input.secondary2 = !!i.r2;
+      car.input.secondary3 = !!i.r3;
+      car.input.secondary4 = !!i.r4;
       car.input.drift = !!i.d;
     }
   }

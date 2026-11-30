@@ -17,6 +17,10 @@ export interface InputState {
   r: boolean;
   /** the second half of the FIRE 2 button – cars with two slots only */
   r2: boolean;
+  /** the 3rd FIRE 2 slot (T) – only the keyboard with the cheat on has it */
+  r3?: boolean;
+  /** the 4th FIRE 2 slot (F) – only the keyboard with the cheat on has it */
+  r4?: boolean;
   /** drift */
   d: boolean;
 }
@@ -27,12 +31,13 @@ export const EMPTY_INPUT: InputState = { s: 0, b: 0, f: false, r: false, r2: fal
  * The input is sent over the network as a single integer, not as an object – that saves most of the packet
  * (from ~60 bytes to ~14) and the JSON work on both sides. Bit layout:
  *   bit 0 = FIRE 1, bit 1 = FIRE 2, bit 2 = drift, bits 3-6 = brake 0-10,
- *   bits 7–14 = steering 0–200, bit 15 = the second half of FIRE 2.
+ *   bits 7–14 = steering 0–200, bit 15 = the second half of FIRE 2,
+ *   bit 16 = the 3rd FIRE 2 slot, bit 17 = the 4th (the keyboard cheat only – no phone sends these).
  */
 export function packInput(i: InputState): number {
   const s = Math.round((Math.max(-1, Math.min(1, i.s)) + 1) * 100);   // 0…200
   const b = Math.round(Math.max(0, Math.min(1, i.b)) * 10);           // 0…10
-  return (i.r2 ? 32768 : 0) | (s << 7) | (b << 3) | (i.d ? 4 : 0) | (i.r ? 2 : 0) | (i.f ? 1 : 0);
+  return (i.r4 ? 131072 : 0) | (i.r3 ? 65536 : 0) | (i.r2 ? 32768 : 0) | (s << 7) | (b << 3) | (i.d ? 4 : 0) | (i.r ? 2 : 0) | (i.f ? 1 : 0);
 }
 
 export function unpackInput(n: number): InputState {
@@ -42,6 +47,8 @@ export function unpackInput(n: number): InputState {
     d: (n & 4) !== 0,
     r: (n & 2) !== 0,
     r2: (n & 32768) !== 0,
+    r3: (n & 65536) !== 0,
+    r4: (n & 131072) !== 0,
     f: (n & 1) !== 0,
   };
 }

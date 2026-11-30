@@ -29,6 +29,9 @@ export interface Player {
   secIdx: number;
   /** the second FIRE 2 weapon (cars with two slots only), otherwise -1 */
   secIdx2: number;
+  /** the 3rd and 4th FIRE 2 weapons – only the keyboard with the two-weapon cheat on, otherwise -1 */
+  secIdx3: number;
+  secIdx4: number;
   /** braking assist (cheat) – every player switches it on themselves, off by default */
   assist: boolean;
   /** the choice (car or weapon) is confirmed */
@@ -48,6 +51,8 @@ export interface SessionHooks {
   /** control type: is the steering done by tilting the phone? */
   tilt(): boolean;
   cheats(): boolean;
+  /** how many FIRE 2 slots this player really has (the car's own, or more with the cheat on) */
+  secSlotsOf(p: Player): number;
   /** are we on the test ground (free drive)? */
   open(): boolean;
   /** caption for the menu on the controller (only in phases with a menu) */
@@ -160,7 +165,7 @@ export class Session {
   }
 
   private makePlayer(pid: string, name: string, slot: number): Player {
-    return { pid, name, slot, carIdx: slot % CAR_TYPES.length, gunIdx: DEFAULT_GUN, secIdx: DEFAULT_SEC, secIdx2: -1, assist: false, ready: false, connected: true, input: { ...EMPTY_INPUT }, points: 0, waiting: false, lastBuzz: 0 };
+    return { pid, name, slot, carIdx: slot % CAR_TYPES.length, gunIdx: DEFAULT_GUN, secIdx: DEFAULT_SEC, secIdx2: -1, secIdx3: -1, secIdx4: -1, assist: false, ready: false, connected: true, input: { ...EMPTY_INPUT }, points: 0, waiting: false, lastBuzz: 0 };
   }
 
   // ------------------------------------------------------------ queries
@@ -232,7 +237,8 @@ export class Session {
       seen.add(m.pid);
       const p = this.players.get(m.pid) ?? this.makePlayer(m.pid, m.name, m.slot);
       p.name = m.name; p.slot = m.slot; p.carIdx = m.carIdx; p.gunIdx = m.gunIdx;
-      p.secIdx = m.secIdx; p.secIdx2 = m.secIdx2; p.assist = m.assist; p.ready = m.ready;
+      p.secIdx = m.secIdx; p.secIdx2 = m.secIdx2; p.secIdx3 = m.secIdx3; p.secIdx4 = m.secIdx4;
+      p.assist = m.assist; p.ready = m.ready;
       p.connected = m.connected; p.points = m.points; p.waiting = m.waiting;
       this.players.set(m.pid, p);
     }
@@ -260,7 +266,7 @@ export class Session {
       gunIdx: p.gunIdx,
       secIdx: p.secIdx,
       secIdx2: p.secIdx2,
-      secSlots: CAR_TYPES[p.carIdx]?.secSlots ?? 1,
+      secSlots: this.hooks.secSlotsOf(p),
       ready: p.ready,
       master: this.isMaster(p),
       waiting,

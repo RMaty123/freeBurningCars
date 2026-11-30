@@ -116,6 +116,8 @@ export class MirrorClient {
     app.settings.bots = s.bots;
     app.settings.tilt = s.tilt;
     app.settings.cheats = s.cheats;
+    app.settings.infAmmo = s.infAmmo;
+    app.settings.twoSecs = s.twoSecs;
     app.phase = s.phase;
     const racing = s.phase === 'countdown' || s.phase === 'race' || s.phase === 'results';
     // back out of a race: the snapshots stop and the local menu backdrop takes over again
@@ -308,7 +310,9 @@ export class MirrorClient {
     i.s = (k('ArrowRight', 'KeyD') ? 1 : 0) - (k('ArrowLeft', 'KeyA') ? 1 : 0);
     i.b = k('ArrowDown', 'KeyS') ? 1 : 0;
     i.f = k('KeyQ', 'Space');
-    i.r = k('KeyE', 'KeyF');
+    i.r = k('KeyE');
+    i.r3 = k('KeyT');
+    i.r4 = k('KeyF');
     i.r2 = k('KeyR');
     i.d = k('KeyW', 'ShiftLeft', 'ShiftRight');
     const n = packInput(i);
@@ -342,8 +346,10 @@ export class MirrorClient {
       case 'cars': this.pick(code, CAR_TYPES.length, this.me()?.carIdx ?? 0, false); break;
       case 'guns': this.pick(code, GUNS.length, this.me()?.gunIdx ?? 0, false); break;
       case 'secs': {
-        const two = secSlots(this.me()?.carIdx ?? 0) > 1;
-        this.pick(code, SECONDARIES.length, two ? this.cursor : this.me()?.secIdx ?? 0, two);
+        // the mirror is a keyboard too, so with the cheat on it picks the same four slots
+        const me = this.me();
+        const two = (me ? this.app.secSlotsOf(me.pid, me.carIdx) : 1) > 1;
+        this.pick(code, SECONDARIES.length, two ? this.cursor : me?.secIdx ?? 0, two);
         break;
       }
       case 'countdown':
