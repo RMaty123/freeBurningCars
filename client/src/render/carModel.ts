@@ -520,7 +520,7 @@ export function buildCar(shape: CarShape, color: number, gun?: GunStats, sec?: S
       gunGeo.push(box(cage * 2.3, cage * 2.2, 0.32, gx, gy, z0));                    // the housing with the gearbox
       gunGeo.push(box(cage * 1.15, 0.025, 0.22, gx, gy + cage * 1.3, z0));           // madlo navrchu
       darkGeo.push(box(0.1, 0.12, 0.14, gx, gy - cage * 1.55, z0 - 0.02));           // the mount into the bonnet
-      darkGeo.push(cyl(cage * 0.55, 0.08, gx, gy, z0 - 0.19, 'z', 8));               // motorek vzadu
+      darkGeo.push(cyl(cage * 0.55, 0.08, gx, gy, z0 - 0.19, 'z', 8));               // the little motor at the back
       chromeGeo.push(cyl(cage * 0.95, 0.13, gx, gy, zF - 0.05, 'z', 12));            // kryt rotoru
       for (const t of [0.12, 0.52, 0.92]) gunGeo.push(cyl(cage, 0.035, gx, gy, zF + len * t, 'z', 12)); // the bundle collars
       // the barrel bundle is a separate group so it can be spun while firing

@@ -39,7 +39,7 @@ export class GameAudio {
     return this.muted;
   }
 
-  // ---------------------------------------------------------------- motory
+  // ---------------------------------------------------------------- engines
   setEngines(carIds: number[]) {
     if (!this.ctx) return;
     for (const [id, e] of this.engines) {

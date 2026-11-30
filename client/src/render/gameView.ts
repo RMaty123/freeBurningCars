@@ -300,7 +300,7 @@ export class GameView {
       this.carGroup.add(v.root);
       this.cars.push({ v, tag, headlight, blob, wrecked: false, roll: 0, pitch: 0, smokeAcc: 0, tireAcc: 0, fireAcc: 0, dustAcc: 0, gunSpin: 0 });
     }
-    // bedny
+    // crates
     this.pickupGroup.clear();
     this.pickupMeshes.clear();
     for (const p of sim.pickups) {
@@ -670,13 +670,13 @@ export class GameView {
         cv.v.laser.color.setHex(c.gun.color).multiplyScalar(c.gun.kind === 'emp' ? pulse : 0.3 + 0.7 * k);
       }
       if (c.beam <= 0 || c.dead) return;
-      const fade = Math.min(1, c.beam * 3);                     // na konci dohasne
+      const fade = Math.min(1, c.beam * 3);                     // it fades out at the end
       const fx2 = Math.sin(c.h), fz2 = Math.cos(c.h);
       cv.v.body.updateWorldMatrix(true, false);
       c.beamLen.forEach((raw, k) => {
         const m = this.beam(i * 2 + k);
         const len = Math.max(0.8, raw);
-        const r = (0.15 + Math.sin(t * 48 + i + k) * 0.015) * fade; // lehce pulzuje
+        const r = (0.15 + Math.sin(t * 48 + i + k) * 0.015) * fade; // it pulses a little
         // the start of the beam is exactly at the muzzle
         const mz = cv.v.muzzles[Math.min(k, cv.v.muzzles.length - 1)];
         const o = mz ? cv.v.body.localToWorld(this.tmpVec.copy(mz)) : this.tmpVec.set(c.x + fx2 * 1.6, c.y + cv.v.shoulder, c.z + fz2 * 1.6);
@@ -762,7 +762,7 @@ export class GameView {
       d.rotation.z += h.id;                        // so the claws are not all the same
       d.updateMatrix();
       this.hookHeads.setMatrixAt(nh, d.matrix);
-      // lano
+      // the rope
       const rope = this.rope(nh);
       rope.visible = true;
       rope.position.set(ox + dx / 2, oy + dy / 2, oz + dz / 2);
@@ -830,7 +830,7 @@ export class GameView {
       }
     });
 
-    // bedny
+    // crates
     for (const p of sim.pickups) {
       const g = this.pickupMeshes.get(p.id);
       if (!g) continue;

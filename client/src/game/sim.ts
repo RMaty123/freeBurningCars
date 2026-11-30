@@ -30,9 +30,9 @@ export type PickupKind = 'repair' | 'rocket' | 'nitro';
 export interface Car {
   id: number;
   name: string;
-  /** barva laku */
+  /** paint colour */
   color: number;
-  /** barva pro jmenovku a minimapu */
+  /** colour of the name tag and the minimap */
   tagColor: number;
   typeIdx: number;
   stats: CarStats;
@@ -53,7 +53,7 @@ export interface Car {
   vy: number;
   /** is the car flying? (a drop off a ramp, the lip of a hill) */
   air: boolean;
-  /** jak dlouho je ve vzduchu (s) – pro efekt dopadu */
+  /** how long it has been in the air (s) – for the landing effect */
   airT: number;
   /** longitudinal slope under the car (m/m); positive = uphill */
   grade: number;

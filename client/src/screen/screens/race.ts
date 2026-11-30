@@ -20,12 +20,17 @@ const RESULTS_TIME = 30;
 export class RaceScreen implements Screen {
   private resultsT = 0;
   private hudSendT = 0;
+  /** is the results table already built? (PC mode may learn the race is over from two directions) */
+  private resultsShown = false;
 
   constructor(private app: App) {}
 
   // ------------------------------------------------------------ start / end
   enter() {
     const { app } = this;
+    // PC mode: the race is not ours to build – the mirror has already put the same simulation in place
+    this.resultsShown = false;
+    if (app.mirror) { app.phase = 'countdown'; $('results').hidden = true; return; }
     const humans = app.session.active();
     if (!humans.length) { queueMicrotask(() => app.show('lobby')); return; }
 
@@ -55,6 +60,8 @@ export class RaceScreen implements Screen {
     app.audio.setEngines(ids);
     app.phase = 'countdown';
     $('results').hidden = true;
+    // controllers running on a computer want the whole world, not just their HUD numbers
+    app.mirrorHost?.start(sim, ids);
   }
 
   exit() {
@@ -65,12 +72,14 @@ export class RaceScreen implements Screen {
     app.hud.show(false);
     app.audio.setEngines([]);
     app.session.prune();
+    app.mirrorHost?.stop();
   }
 
   private finish() {
     const { app } = this;
     const sim = app.sim;
     if (!sim) return;
+    this.resultsShown = true;
     app.phase = 'results';
     this.resultsT = RESULTS_TIME;
     app.audio.setEngines([]);
@@ -79,22 +88,36 @@ export class RaceScreen implements Screen {
     sim.attract = true;
     sim.phase = 'racing';
 
+    // PC mode: the totals are the main screen's and arrive with the scene – adding them here would double them
+    if (!app.mirror) {
+      for (const c of sim.cars) {
+        const p = c.pid ? app.session.players.get(c.pid) : undefined;
+        if (p) p.points += (POINTS[c.place - 1] ?? 0) + c.kills;
+      }
+    }
+    this.table();
+    $('results').hidden = false;
+    app.audio.finish();
+    app.session.pushStates();
+  }
+
+  /** The rows of the table. Drawn again in PC mode, once the totals arrive from the main screen. */
+  private table() {
+    const { app } = this;
+    const sim = app.sim;
+    if (!sim) return;
     const rows = [...sim.cars].sort((a, b) => a.place - b.place);
     let html = '';
     rows.forEach((c, i) => {
       const pts = (POINTS[c.place - 1] ?? 0) + c.kills;
       const p = c.pid ? app.session.players.get(c.pid) : undefined;
-      if (p) p.points += pts;
       const best = c.bestLap ? c.bestLap.toFixed(2).replace('.', ',') + ' s' : '—';
       html += `<tr class="${c.pid ? 'human' : ''}" style="--pc:${hexCss(c.tagColor)};animation-delay:${i * 0.08}s">
         <td>${c.place}.</td><td class="name">${esc(c.name)}${c.pid ? '' : '<small>AI</small>'}</td><td>${c.stats.name}</td>
-        <td>${best}</td><td>${c.kills}×</td><td>+${pts}${p ? `<small>celkem ${p.points}</small>` : ''}</td></tr>`;
+        <td>${best}</td><td>${c.kills}×</td><td>+${pts}${p ? `<small>total ${p.points}</small>` : ''}</td></tr>`;
     });
     $('results-body').innerHTML = html;
     $('results-track').textContent = `${sim.track.def.name} · ${sim.laps} ${sim.laps === 1 ? 'lap' : 'laps'}`;
-    $('results').hidden = false;
-    app.audio.finish();
-    app.session.pushStates();
   }
 
   /** After the results: the next track in order and back to the picker. */
@@ -109,7 +132,10 @@ export class RaceScreen implements Screen {
   }
 
   // ------------------------------------------------------------ Screen
-  refresh() { /* nothing to redraw during a race */ }
+  refresh() {
+    // PC mode: the points totals belong to the main screen, so the table is redrawn when they arrive
+    if (this.app.mirror && this.resultsShown && this.app.phase === 'results') this.table();
+  }
 
   command(p: Player, m: CtrlMsg) {
     const sim = this.app.sim;
@@ -216,11 +242,14 @@ export class RaceScreen implements Screen {
     const { app } = this;
     const sim = app.sim;
     if (!sim) return;
+    // PC mode: the end of the race is the main screen's call, and we hear it in the snapshot
+    if (app.mirror && sim.phase === 'over' && !this.resultsShown) this.finish();
     if (app.phase === 'results') {
       this.resultsT -= dt;
       const m = app.session.master();
-      $('results-hint').textContent = !m || m.pid === KBD ? `ENTER = continue (${Math.ceil(this.resultsT)})` : `${m.name}: press CONTINUE (${Math.ceil(this.resultsT)})`;
-      if (this.resultsT <= 0) this.next();
+      $('results-hint').textContent = !m || app.local(m) ? `ENTER = continue (${Math.ceil(this.resultsT)})` : `${m.name}: press CONTINUE (${Math.ceil(this.resultsT)})`;
+      // PC mode: moving on is the main screen's call, we only wait for it to say so
+      if (this.resultsT <= 0 && !app.mirror) this.next();
       return;
     }
     app.hud.update(sim, dt);
@@ -291,7 +320,7 @@ export class RaceScreen implements Screen {
           break;
         case 'pickup':
           if (s.cars[e.car].pid) {
-            const label = { repair: '+ OPRAVA', rocket: '+ RAKETY', nitro: 'BOOST ×1,7' }[e.kind];
+            const label = { repair: '+ REPAIR', rocket: '+ ROCKETS', nitro: 'BOOST ×1.7' }[e.kind];
             hud.message(e.car, label, e.kind === 'nitro' ? 'gold small' : 'good small', 1.1);
           }
           break;

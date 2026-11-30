@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="cs">
+<html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
@@ -24,6 +24,7 @@
     </label>
     <button id="join" class="big">JOIN</button>
     <p id="join-err" class="err"></p>
+    <p class="pc-hint">On a computer? Press <kbd>P</kbd> for PC mode – the same picture as the main screen, driven by the keyboard.</p>
   </section>
 
   <!-- 2) lobby: picking a car -->
@@ -51,7 +52,7 @@
     </div>
     <div class="mn-row">
       <div class="btn arrow-l" id="mn-left"><b>◀</b></div>
-      <div class="btn sel" id="mn-select"><span><b>VYBRAT</b></span></div>
+      <div class="btn sel" id="mn-select"><span><b>SELECT</b></span></div>
       <div class="btn arrow-r" id="mn-right"><b>▶</b></div>
     </div>
   </section>
@@ -63,7 +64,7 @@
       <div class="cs-box cs-who"><b id="cs-player">PLAYER</b><em id="cs-what">PICK YOUR CAR</em></div>
       <div class="cs-box cs-pick">
         <span id="cs-carname">—</span>
-        <button id="cs-confirm">POTVRDIT</button>
+        <button id="cs-confirm">CONFIRM</button>
         <button id="cs-change" hidden>CHANGE</button>
       </div>
     </div>
@@ -78,7 +79,7 @@
       <div class="tb-pos"><b id="p-pos">1</b><small id="p-total">/6</small></div>
       <div class="tb-lap">LAP <b id="p-lap">1/3</b></div>
       <div class="tb-ping" id="p-ping" hidden>— ms</div>
-      <button class="tb-assist" id="p-assist" hidden>BRZDY <b id="p-assist-val">VYP</b></button>
+      <button class="tb-assist" id="p-assist" hidden>ASSIST <b id="p-assist-val">OFF</b></button>
       <div class="tb-bars">
         <div class="tbar hp"><i id="p-hp"></i></div>
         <div class="tbar nitro"><i id="p-nitro" style="transform:scaleX(0)"></i></div>
@@ -90,7 +91,7 @@
       <div class="btn drift" id="b-drift"><span><b>DRIFT</b></span></div>
       <!-- FIRE 2: on cars with two weapons the button splits into a left and a right half -->
       <div class="btn fire2" id="b-sec">
-        <span><b>FIRE 2</b><small id="sec-ammo">rakety ×2</small></span>
+        <span><b>FIRE 2</b><small id="sec-ammo">rockets ×2</small></span>
         <span class="half a" id="sec-a"><b>FIRE 2</b><small id="sec-ammo-a">—</small></span>
         <span class="half b" id="sec-b"><b>FIRE 2</b><small id="sec-ammo-b">—</small></span>
       </div>
@@ -98,12 +99,12 @@
       <div class="btn brake" id="b-brake"><span><b>BRAKE</b></span></div>
       <div class="btn arrow-r" id="b-right"><b>RIGHT</b></div>
       <!-- test ground: the engine switch in the middle of the pad (in both layouts) -->
-      <button class="padbtn" id="b-engine" hidden><small>MOTOR</small><b>STOP</b></button>
+      <button class="padbtn" id="b-engine" hidden><small>ENGINE</small><b>STOP</b></button>
       <!-- the middle when steering by tilt: name, tilt gauge and levelling the zero -->
       <div class="tiltbar" id="tiltbar">
           <b id="t-name">PLAYER</b>
         <div class="gauge"><i id="t-bubble"></i></div>
-        <button class="tilt-ui" id="t-zero">SROVNAT</button>
+        <button class="tilt-ui" id="t-zero">LEVEL</button>
         <small class="tilt-ui" id="t-note"></small>
       </div>
     </div>
@@ -113,7 +114,7 @@
   <!-- 4) results -->
   <section id="s-results" class="screen">
     <h2>RACE OVER</h2>
-    <p class="sub">mrkni na obrazovku</p>
+    <p class="sub">look at the screen</p>
     <button id="continue" class="big">CONTINUE</button>
     <p id="r-wait" class="wait">Waiting for the first player…</p>
   </section>
@@ -125,8 +126,9 @@
       <h2>MENU</h2>
       <button id="m-resume" class="big">RESUME</button>
       <button id="m-fs" class="mbtn">EXIT FULL SCREEN</button>
+      <button id="m-pc" class="mbtn">PC MODE (P)</button>
       <button id="m-leave" class="mbtn danger">LEAVE THE GAME</button>
-      <p class="hint">The Back button / gesture opens this menu too. If you leave during a race, the AI finishes it for you.</p>
+      <p class="hint">The Back button / gesture opens this menu too. If you leave during a race, the AI finishes it for you. PC mode turns this computer into a second screen – on a phone it is of no use.</p>
     </div>
   </div>
 

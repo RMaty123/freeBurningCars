@@ -337,6 +337,8 @@ kbd {
 #results td:last-child { border-radius: 0 1vh 1vh 0; border-right: 1px solid var(--line); font-family: var(--display); font-size: 1.3em; color: var(--fire2); }
 #results tr.human td { background: rgba(40, 42, 56, 0.9); }
 #results td.name { font-weight: 800; }
+/* the running total goes under the points for the race, so the two numbers do not run together */
+#results td small { display: block; margin-top: 0.3em; color: var(--dim); font-size: 0.5em; letter-spacing: 0.12em; }
 #results td small { color: var(--dim); font-weight: 400; font-size: 0.65em; margin-left: 0.6em; }
 #results tr { animation: rowIn 0.4s ease-out backwards; }
 @keyframes rowIn { from { opacity: 0; transform: translateX(-3vw); } }

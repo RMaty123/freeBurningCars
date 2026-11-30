@@ -245,7 +245,7 @@ export class LobbyScreen implements Screen {
     const sh = $('start-hint');
     if (!sorted.length) { sh.textContent = 'Waiting for players…'; sh.classList.remove('ready'); }
     else {
-      sh.textContent = m?.pid === KBD ? 'ENTER = TRACK PICKER' : `${m?.name ?? 'Player 1'}: press PICK A TRACK`;
+      sh.textContent = app.local(m) ? 'ENTER = TRACK PICKER' : `${m?.name ?? 'Player 1'}: press PICK A TRACK`;
       sh.classList.add('ready');
     }
   }

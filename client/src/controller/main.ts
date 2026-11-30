@@ -37,7 +37,7 @@ let phase: Phase = 'lobby';
 let isMaster = false;
 let retryTimer = 0;
 
-// ------------------------------------------------------------------ obrazovky
+// ------------------------------------------------------------------ screens
 type ScreenId = 's-join' | 's-lobby' | 's-menu' | 's-cars' | 's-pad' | 's-results';
 function show(id: ScreenId) {
   for (const s of document.querySelectorAll('.screen')) s.classList.toggle('active', s.id === id);
@@ -154,6 +154,26 @@ function leave() {
   $('join-err').textContent = 'You left the game. You can join again with the button below.';
 }
 
+// ------------------------------------------------------------------ PC mode (the P key)
+/**
+ * A controller opened on a computer has a keyboard and a big screen, so it does not have to make do
+ * with six buttons: P swaps this page for the screen page in mirror mode (see screen/mirrorClient.ts).
+ * It is the same picture as the main computer, driven by the keyboard – the identity (pid, name) is
+ * kept in localStorage, so the player keeps their slot when switching between the two.
+ */
+function goPcMode() {
+  const name = (nameEl.value.trim() || 'PLAYER').toUpperCase().slice(0, 12);
+  store('fbc-name', name);
+  location.href = '/?pc=1' + (room ? `&room=${room}` : '');
+}
+window.addEventListener('keydown', (e) => {
+  if (e.code !== 'KeyP' || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+  // while typing a name the letter belongs to the field
+  if ((e.target as HTMLElement | null)?.tagName === 'INPUT') return;
+  e.preventDefault();
+  goPcMode();
+});
+
 $('menu-btn').addEventListener('click', openMenu);
 $('m-resume').addEventListener('click', closeMenu);
 $('m-fs').addEventListener('click', () => {
@@ -161,6 +181,7 @@ $('m-fs').addEventListener('click', () => {
   else { autoFs = true; goFullscreen(); }
   closeMenu();
 });
+$('m-pc').addEventListener('click', goPcMode);
 $('m-leave').addEventListener('click', leave);
 
 $('join').addEventListener('click', () => {
@@ -210,7 +231,7 @@ socket.on('host:msg', (m: HostMsg) => {
     setTiltMode(m.tilt);
     // braking assist: offered only with cheats on, and every player switches it on for themselves
     $('p-assist').hidden = !m.cheats;
-    $('p-assist-val').textContent = m.assist ? 'ZAP' : 'VYP';
+    $('p-assist-val').textContent = m.assist ? 'ON' : 'OFF';
     $('p-assist').classList.toggle('on', m.assist);
     if (!m.cheats && !m.open) { $('b-engine').hidden = true; if (!engineOn) setEngine(true); } // without cheats off the test ground the engine always runs
     $('t-name').textContent = m.name;
@@ -419,7 +440,7 @@ tap('cs-back', () => send({ type: 'back' }));
 
 // ------------------------------------------------------------------ tilt steering (gyroscope)
 /*
- * Jak to funguje:
+ * How it works:
  *  1) sensor   – 'deviceorientation' gives beta/gamma; from the screen rotation (screen.orientation.angle)
  *                we pick the angle by which the phone is rotated around the viewing axis (like a wheel).
  *  2) zero     – on switching on (and with the LEVEL button or at the start of a race) we remember how the player

@@ -3,6 +3,7 @@
  * The server only forwards them, so this file is the only "contract" between the two sides.
  */
 import type { SecKind } from '../game/secondary';
+import type { MirrorScene, MirrorSetup, MirrorSnap } from './mirror';
 
 /** The controller state – sent on every change. The throttle is held by the game itself, the player only steers, brakes and shoots. */
 export interface InputState {
@@ -10,7 +11,7 @@ export interface InputState {
   s: number;
   /** brake / reverse 0…1 */
   b: number;
-  /** FIRE 1 – kulomet */
+  /** FIRE 1 – the gun */
   f: boolean;
   /** FIRE 2 – the secondary weapon (rockets / mines) */
   r: boolean;
@@ -25,7 +26,7 @@ export const EMPTY_INPUT: InputState = { s: 0, b: 0, f: false, r: false, r2: fal
 /**
  * The input is sent over the network as a single integer, not as an object – that saves most of the packet
  * (from ~60 bytes to ~14) and the JSON work on both sides. Bit layout:
- *   bit 0 = FIRE 1, bit 1 = FIRE 2, bit 2 = drift, bity 3–6 = brzda 0–10,
+ *   bit 0 = FIRE 1, bit 1 = FIRE 2, bit 2 = drift, bits 3-6 = brake 0-10,
  *   bits 7–14 = steering 0–200, bit 15 = the second half of FIRE 2.
  */
 export function packInput(i: InputState): number {
@@ -66,13 +67,37 @@ export type CtrlMsg =
   /** latency measurement: the screen sends the same `t` straight back (see 'pong') */
   | { type: 'ping'; t: number }
   /** switching the engine off / starting it (test ground only) */
-  | { type: 'engine'; on: boolean };
+  | { type: 'engine'; on: boolean }
+  /**
+   * PC mode: this controller runs on a computer and wants the same picture as the main screen,
+   * so the screen starts sending it the whole world (see mirror.ts) instead of just the HUD numbers.
+   */
+  | { type: 'pc'; on: boolean };
 
 /** lobby → track → cars → guns (FIRE 1) → secs (FIRE 2) → countdown → race → results → track … */
 export type Phase = 'lobby' | 'track' | 'cars' | 'guns' | 'secs' | 'countdown' | 'race' | 'results';
 
 /** What is being picked – the catalogue on the phone is the same for everything. */
 export type PickKind = 'car' | 'gun' | 'sec';
+
+/** One network card of the computer: the address for the phone and a ready-made QR code. */
+export interface NetOption {
+  ip: string;
+  /** the name of the card, e.g. "Wi-Fi" */
+  iface: string;
+  url: string;
+  qr: string;
+  /** this is the one with the real gateway – it is offered first */
+  primary: boolean;
+  gateway?: string;
+  source?: string;
+}
+
+/** What the server answers the screen with when it creates a room. */
+export interface RoomInfo {
+  room: string;
+  nets: NetOption[];
+}
 
 /** What the controller should show on the menu screen (LEFT / SELECT / RIGHT). */
 export interface MenuInfo {
@@ -160,10 +185,19 @@ export type HostMsg =
       tagline: string;
       /** preview (data URL) */
       img: string;
-      /** ukazatele 1–10 s popiskem, co je co */
+      /** the 1-10 stat bars, each with a label saying what it is */
       ratings: { l: string; v: number }[];
     }
   | { type: 'buzz'; ms: number }
   /** the answer to 'ping' – the phone computes the round-trip latency from it */
   | { type: 'pong'; t: number }
-  | { type: 'kicked'; reason: string };
+  | { type: 'kicked'; reason: string }
+  // ---- PC mode only (see mirror.ts); a phone never asks for these ----
+  /** what the race is made of – the mirror builds the same world from it */
+  | { type: 'setup'; s: MirrorSetup }
+  /** what moves, about twenty times a second */
+  | { type: 'snap'; s: MirrorSnap }
+  /** the phase, the players and the settings, so the menus look the same as on the main screen */
+  | { type: 'scene'; s: MirrorScene }
+  /** the addresses and QR codes of the game, for the same lobby picture */
+  | { type: 'room'; info: RoomInfo };

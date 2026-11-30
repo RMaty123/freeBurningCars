@@ -141,7 +141,7 @@ export function buildGun(shape: GunShape): GunVisual {
     metalGeo.push(box(hw, hh, hl, 0, y, zBody));                                            // the housing
     metalGeo.push(cyl(cage * 0.97, hl * 0.46, 0, y, zF - hl * 0.2, 'z', 16));               // kryt rotoru
     darkGeo.push(box(hw * 1.03, hh * 0.3, hl * 0.42, 0, y + hh * 0.52, zBody - hl * 0.1));  // the fins on top
-    darkGeo.push(cyl(cage * 0.62, 0.14, 0, y, zBody - hl / 2 - 0.05, 'z', 12));             // motorek vzadu
+    darkGeo.push(cyl(cage * 0.62, 0.14, 0, y, zBody - hl / 2 - 0.05, 'z', 12));             // the little motor at the back
     metalGeo.push(cyl(cage * 0.3, 0.1, 0, y, zBody - hl / 2 - 0.15, 'z', 10));              // the shaft
     accentGeo.push(box(hw * 0.42, bh * 0.8, hl * 0.2, 0, y - hh * 0.72, zBody - hl * 0.24)); // the pistol grip with the trigger
     darkGeo.push(box(hw * 0.52, bh * 0.28, hl * 0.17, 0, y - hh * 0.5, zBody - hl * 0.12));  // the trigger guard

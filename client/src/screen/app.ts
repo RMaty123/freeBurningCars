@@ -21,7 +21,9 @@ import { Showroom } from '../render/showroom';
 import type { CtrlMsg, MenuInfo, Phase } from '../shared/protocol';
 import { GameAudio } from './audio';
 import { Hud } from './hud';
-import { Player, RoomInfo, Session } from './session';
+import { MirrorClient } from './mirrorClient';
+import { MirrorHost } from './mirrorHost';
+import { KBD, MirrorOptions, Player, RoomInfo, Session } from './session';
 
 /** how many cars race when the player sets nothing */
 export const TOTAL_CARS = 6;
@@ -49,6 +51,11 @@ export interface Screen {
   key(e: KeyboardEvent): void;
   /** the list of players or the settings changed → redraw */
   refresh(): void;
+  /**
+   * PC mode only: the state came from the main screen, so pull what the screen keeps for itself
+   * (which card is in the middle, where the catalogue cursor stands) back into line with it.
+   */
+  follow?(): void;
   /** every frame, after the simulation step */
   update(dt: number): void;
   /** every frame before the simulation step (e.g. player inputs into cars) */
@@ -87,6 +94,12 @@ export function saveName(name: string) {
 }
 
 export class App {
+  /** PC mode: this page only mirrors another computer's game, it does not run it */
+  readonly mirror: boolean;
+  /** PC mode: the receiving side (null on the main screen) */
+  readonly link: MirrorClient | null = null;
+  /** the main screen: the sending side for the controllers that run on a computer */
+  readonly mirrorHost: MirrorHost | null = null;
   readonly view: GameView;
   readonly hud = new Hud();
   readonly audio = new GameAudio();
@@ -106,15 +119,19 @@ export class App {
   readonly keys = new Set<string>();
 
   private screens = {} as Record<ScreenName, Screen>;
+  /** the screen currently shown (PC mode reaches for it when the state arrives) */
+  current: Screen | null = null;
+  /** its name – PC mode needs to tell whether it is already showing what the main screen shows */
+  screenName: ScreenName | null = null;
   /** the garage for the car and weapon pickers – built on first use and shared by both screens */
   private showroomRef: Showroom | null = null;
-  private current: Screen | null = null;
   private trackCache = new Map<string, Track>();
   private toastTimer = 0;
   private fpsAcc = 0;
   private fpsN = 0;
 
-  constructor(canvas: HTMLCanvasElement) {
+  constructor(canvas: HTMLCanvasElement, mirror?: MirrorOptions) {
+    this.mirror = !!mirror;
     this.view = new GameView(canvas);
     this.session = new Session({
       phase: () => this.phase,
@@ -124,12 +141,26 @@ export class App {
       cheats: () => this.settings.cheats,
       open: () => !!TRACKS[this.settings.trackIdx]?.open,
       menu: () => this.current?.menu?.(),
-      onRoom: (info) => { this.roomInfo = info; for (const s of Object.values(this.screens)) s.onRoom?.(info); },
+      onRoom: (info) => { this.applyRoom(info); this.mirrorHost?.room(); },
       onJoin: (p, isNew) => { if (isNew) this.audio.ui(); this.current?.playerJoined?.(p, isNew); },
-      onLeave: (p) => this.current?.playerLeft?.(p) ?? false,
-      onCommand: (p, m) => this.current?.command(p, m),
+      onLeave: (p) => { this.mirrorHost?.drop(p.pid); return this.current?.playerLeft?.(p) ?? false; },
+      onCommand: (p, m) => {
+        // "I am a controller on a computer" is not a game command – it switches the mirror stream on
+        if (m.type === 'pc') { this.mirrorHost?.set(p.pid, m.on); return; }
+        this.current?.command(p, m);
+      },
       onChange: () => this.current?.refresh(),
-    });
+      onPush: () => this.mirrorHost?.scene(),
+      onHostMsg: (m) => this.link?.message(m),
+    }, mirror);
+    if (mirror) this.link = new MirrorClient(this, mirror.pid);
+    else this.mirrorHost = new MirrorHost(this);
+  }
+
+  /** The addresses and QR codes of the game (the lobby draws them; PC mode gets them from the main screen). */
+  applyRoom(info: RoomInfo) {
+    this.roomInfo = info;
+    for (const s of Object.values(this.screens)) s.onRoom?.(info);
   }
 
   register(name: ScreenName, screen: Screen) {
@@ -140,6 +171,7 @@ export class App {
   show(name: ScreenName) {
     this.current?.exit();
     this.current = this.screens[name];
+    this.screenName = name;
     this.current.enter();
     this.session.changed();
   }
@@ -153,7 +185,18 @@ export class App {
     return this.phase === 'countdown' || this.phase === 'race' || this.phase === 'results';
   }
 
+  /**
+   * Is this the player sitting at this computer? On the main screen that is the keyboard player,
+   * in PC mode the player this mirror belongs to – either way, the one the hints are written for.
+   */
+  local(p: Player | undefined): boolean {
+    if (!p) return false;
+    return this.link ? p.pid === this.link.pid : p.pid === KBD;
+  }
+
   key(e: KeyboardEvent) {
+    // PC mode: a key decides nothing here, it is sent to the screen that owns the game
+    if (this.link) { this.link.key(e); return; }
     this.current?.key(e);
   }
 
@@ -295,15 +338,24 @@ export class App {
   // ------------------------------------------------------------ one frame
   frame(dt: number) {
     const cur = this.current;
+    this.link?.tick();
     cur?.beforeStep?.(dt);
     const sim = this.sim;
     if (sim) {
-      const steps = dt > 0.034 ? 2 : 1;
-      for (let i = 0; i < steps; i++) sim.step(dt / steps);
-      const events = sim.events.splice(0);
+      let events: SimEvent[];
+      // PC mode: a mirrored race is not simulated here, the state is written in from the snapshots.
+      // The backdrop demo behind the menu is ours, so that one is stepped as usual.
+      if (this.link?.owns(sim)) {
+        events = this.link.apply(sim, dt);
+      } else {
+        const steps = dt > 0.034 ? 2 : 1;
+        for (let i = 0; i < steps; i++) sim.step(dt / steps);
+        events = sim.events.splice(0);
+      }
       this.view.handleEvents(sim, events);
       this.sounds(sim, events);
       cur?.events?.(sim, events);
+      this.mirrorHost?.tick(sim, events, dt);
       this.view.update(sim, dt);
     }
     cur?.update(dt);

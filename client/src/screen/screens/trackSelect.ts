@@ -142,8 +142,8 @@ export class TrackSelectScreen implements Screen {
   refresh() {
     const { app } = this;
     const m = app.session.master();
-    const who = !m ? '' : m.pid === KBD ? 'keyboard' : m.name;
-    $('ts-who').innerHTML = m && m.pid !== KBD
+    const who = !m ? '' : app.local(m) ? 'keyboard' : m.name;
+    $('ts-who').innerHTML = m && !app.local(m)
       ? `<b>${esc(who)}</b> is picking`
       : 'You are picking on the keyboard';
     const humans = app.session.active().length;
@@ -152,6 +152,16 @@ export class TrackSelectScreen implements Screen {
     $('ts-info').textContent = `${laps} ${laps === 1 ? 'lap' : 'laps'} · ${humans} ${humans === 1 ? 'player' : 'players'} + ${bots} AI · ${DIFFS[app.settings.diff].name} difficulty`;
     const net = app.roomInfo?.nets[0];
     $('ts-room').textContent = net ? `join at: ${net.url.replace(/^http:\/\//, '').replace(/\/controller.*/, '')}` : '';
+  }
+
+  /** PC mode: which card sits in the middle is the main screen's decision, not ours. */
+  follow() {
+    const { app } = this;
+    if (this.sel === app.settings.trackIdx) return;
+    this.sel = app.settings.trackIdx;
+    this.layout();
+    clearTimeout(this.bgTimer);
+    this.bgTimer = window.setTimeout(() => { if (app.phase === 'track') app.startAttract(this.sel); }, 450);
   }
 
   // ------------------------------------------------------------ Screen
@@ -202,7 +212,7 @@ export class TrackSelectScreen implements Screen {
     else if (e.code === 'Escape' || e.code === 'Backspace') this.back();
   }
 
-  // ------------------------------------------------------------ akce
+  // ------------------------------------------------------------ actions
   private move(dir: number) {
     const { app } = this;
     const n = TRACKS.length;

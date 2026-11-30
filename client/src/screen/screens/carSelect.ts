@@ -93,7 +93,7 @@ export class CarSelectScreen implements Screen {
         Array.from(row.children).forEach((pip, k) => pip.classList.toggle('on', k < n));
       });
       panel.el.classList.toggle('ready', p.ready);
-      q('.cs-status').textContent = p.ready ? '✔ CONFIRMED' : p.pid === KBD ? '←/→ pick · ENTER confirm' : 'picking on the phone…';
+      q('.cs-status').textContent = p.ready ? '✔ CONFIRMED' : this.app.local(p) ? '←/→ pick · ENTER confirm' : 'picking on the phone…';
     });
     const all = this.allReady();
     $('cs-banner').hidden = !all;

@@ -1,7 +1,7 @@
 /**
- * Free Burning Cars – server
+ * Free Burnin'n Cars – server
  * --------------------------
- * Jeden proces, jeden port:
+ * One process, one port:
  *   - Express serves the game (through the Vite middleware in development, from dist/ in production)
  *   - Socket.IO forwards messages between the screen (host) and the phones (controllers)
  *
@@ -69,7 +69,7 @@ async function main() {
     socket.on('host:create', async (data: { room?: string } | undefined, ack?: (r: unknown) => void) => {
       const wanted = String(data?.room ?? '').toUpperCase();
       let r = wanted && rooms.get(wanted);
-      if (r && r.host && r.host.connected && r.host.id !== socket.id) r = undefined; // obsazeno jinou obrazovkou
+      if (r && r.host && r.host.connected && r.host.id !== socket.id) r = undefined; // taken by another screen
       if (!r) {
         const code = wanted && /^[A-Z]{4}$/.test(wanted) && !rooms.has(wanted) ? wanted : newRoomCode();
         r = { code, host: null, players: new Map(), killTimer: null };
@@ -200,7 +200,7 @@ async function main() {
   http.listen(PORT, '0.0.0.0', async () => {
     const primary = await primaryAddress();
     console.log('\n  FREE BURNIN’N CARS  –  server running\n');
-    console.log(`  Obrazovka (na tomhle PC):  http://localhost:${PORT}`);
+    console.log(`  Screen (on this PC):       http://localhost:${PORT}`);
     if (primary) {
       const how = primary.source === 'route' ? `default gateway ${primary.gateway}` : primary.source === 'env' ? 'set in HOST_IP' : primary.source === 'udp' ? 'from the system default route' : 'a guess – I could not find the default gateway';
       console.log(`  Controller (phone):        http://${primary.ip}:${PORT}/controller.html`);

@@ -33,6 +33,12 @@ button { font-family: var(--display); border: 0; color: #fff; cursor: pointer; t
 .big { font-size: 30px; font-style: italic; letter-spacing: 0.06em; padding: 14px 44px; border-radius: 14px; background: linear-gradient(180deg, var(--fire2), var(--fire1)); color: #160900; box-shadow: 0 6px 0 #7a1c00, 0 10px 24px rgba(255, 80, 0, 0.35); width: min(420px, 92%); }
 .big:active { transform: translateY(4px); box-shadow: 0 2px 0 #7a1c00; }
 .err { color: #ff6a5a; min-height: 1.3em; font-size: 14px; text-align: center; }
+/* PC mode: of no use on a phone, so it is only a quiet line for whoever opened this on a computer */
+.pc-hint { max-width: 30em; margin: 2px auto 0; color: #7b8092; font-size: 12.5px; line-height: 1.5; text-align: center; }
+.pc-hint kbd {
+  display: inline-block; padding: 1px 6px; border: 1px solid #343a4c; border-radius: 4px;
+  background: #1a1d28; color: #cfd4e4; font: inherit; font-size: 11.5px;
+}
 .wait { color: var(--dim); font-size: 15px; text-align: center; }
 
 /* ---------- lobby */

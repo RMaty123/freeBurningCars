@@ -139,7 +139,7 @@ export class WeaponSelectScreen implements Screen {
       const sel = this.picks(p);
       const slots = this.slots(p);
       // the model shows what the player has under the cursor (on the phone the last weapon tapped)
-      const show = slots > 1 && p.pid === KBD ? this.cursor : sel[sel.length - 1];
+      const show = slots > 1 && this.app.local(p) ? this.cursor : sel[sel.length - 1];
       if (this.kind === 'gun') this.app.showroom.setGun(i, GUNS[this.idx(p)] ?? GUNS[0]);
       else this.app.showroom.setSec(i, SECONDARIES[show] ?? SECONDARIES[0]);
       const key = `${sel.join('+')}|${slots}|${show}|${p.ready}`;
@@ -160,22 +160,22 @@ export class WeaponSelectScreen implements Screen {
           box.classList.toggle('empty', pick === undefined);
         });
         const strip = q('.ws-strip');
-        const cur = p.pid === KBD ? this.cursor : -1;
+        const cur = this.app.local(p) ? this.cursor : -1;
         const want = `${sel.join('+')}|${cur}`;
         if (strip.dataset.k !== want) {
           strip.dataset.k = want;
           strip.innerHTML = SECONDARIES.map((it, k) => {
             const at = sel.indexOf(k);
             const cls = ['ws-chip', at >= 0 ? 'on' : '', k === cur ? 'cur' : ''].filter(Boolean).join(' ');
-            const mark = at >= 0 ? `<i>${at === 0 ? 'L' : 'P'}</i>` : '';
+            const mark = at >= 0 ? `<i>${at === 0 ? 'L' : 'R'}</i>` : '';
             return `<span class="${cls}">${mark}${it.name}</span>`;
           }).join('');
         }
       }
       panel.el.classList.toggle('ready', p.ready);
       const need = slots - sel.length;
-      q('.cs-status').textContent = p.ready ? '✔ POTVRZENO'
-        : p.pid !== KBD ? (need > 0 ? `pick ${need} more · on the phone` : 'picking on the phone…')
+      q('.cs-status').textContent = p.ready ? '✔ CONFIRMED'
+        : !this.app.local(p) ? (need > 0 ? `pick ${need} more · on the phone` : 'picking on the phone…')
           : two ? '←/→ cursor · SPACE adds / removes · ENTER confirm'
             : '←/→ pick · ENTER confirm';
     });
@@ -240,6 +240,12 @@ export class WeaponSelectScreen implements Screen {
 
   refresh() {
     if (this.app.phase === this.step.phase) this.sync();
+  }
+
+  /** PC mode: the cursor in the catalogue belongs to the mirror's keyboard. */
+  follow() {
+    const link = this.app.link;
+    if (link) this.cursor = link.cursorIdx;
   }
 
   playerJoined(p: Player) {

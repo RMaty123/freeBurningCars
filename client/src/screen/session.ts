@@ -9,6 +9,10 @@ import { DEFAULT_GUN } from '../game/content/guns';
 import { DEFAULT_SEC } from '../game/content/secondaries';
 import { CAR_TYPES } from '../game/content/cars';
 import { CtrlMsg, EMPTY_INPUT, HostMsg, InputState, MenuInfo, Phase, unpackInput } from '../shared/protocol';
+// the addresses and QR codes come straight from the server, so they live with the rest of the contract
+export type { NetOption, RoomInfo } from '../shared/protocol';
+import type { RoomInfo } from '../shared/protocol';
+import type { MirrorPlayer } from '../shared/mirror';
 
 export const MAX_PLAYERS = 4;
 /** pid of the keyboard player on the PC */
@@ -37,24 +41,6 @@ export interface Player {
   lastBuzz: number;
 }
 
-/** One network card of the computer: the address for the phone and a ready-made QR code. */
-export interface NetOption {
-  ip: string;
-  /** the name of the card, e.g. "Wi-Fi" */
-  iface: string;
-  url: string;
-  qr: string;
-  /** this is the one with the real gateway – it is offered first */
-  primary: boolean;
-  gateway?: string;
-  source?: string;
-}
-
-export interface RoomInfo {
-  room: string;
-  nets: NetOption[];
-}
-
 export interface SessionHooks {
   phase(): Phase;
   laps(): number;
@@ -74,6 +60,18 @@ export interface SessionHooks {
   onCommand(p: Player, m: CtrlMsg): void;
   /** the list of players changed → redraw */
   onChange(): void;
+  /** every controller has just been sent its state – PC mode hangs its own stream on this */
+  onPush?(): void;
+  /** a message arrived for a mirror (PC mode) instead of for the screen */
+  onHostMsg?(m: HostMsg): void;
+}
+
+/** PC mode: the screen page runs as a mirror of another computer, so it joins as a controller. */
+export interface MirrorOptions {
+  pid: string;
+  name: string;
+  /** the room from the link; empty = the only game running on the network */
+  room: string;
 }
 
 export class Session {
@@ -81,9 +79,33 @@ export class Session {
   readonly socket: Socket;
   room = '';
 
-  constructor(private hooks: SessionHooks) {
+  /** PC mode: we are not hosting the game, we are only watching somebody else's and driving in it. */
+  readonly mirror: MirrorOptions | null;
+
+  constructor(private hooks: SessionHooks, mirror?: MirrorOptions) {
+    this.mirror = mirror ?? null;
     this.socket = io({ transports: ['websocket', 'polling'] });
     const s = this.socket;
+
+    if (this.mirror) {
+      const me = this.mirror;
+      // a mirror is an ordinary controller for the server – it only asks for the whole picture on top
+      const joinAgain = () => s.emit('ctrl:join', { room: me.room, pid: me.pid, name: me.name },
+        (r: { ok: boolean; room?: string; error?: string }) => {
+          if (!r?.ok) {
+            // the same message a phone would get (the game is full, nothing is running…)
+            hooks.onHostMsg?.({ type: 'kicked', reason: r?.error ?? 'Could not connect to the game.' });
+            return;
+          }
+          this.room = r.room ?? me.room;
+          s.emit('ctrl:msg', { type: 'pc', on: true } satisfies CtrlMsg);
+        });
+      s.on('connect', joinAgain);
+      // the screen reloaded, or came back – ask for the stream again
+      s.on('host:back', joinAgain);
+      s.on('host:msg', (m: HostMsg) => { if (m) hooks.onHostMsg?.(m); });
+      return;
+    }
 
     s.on('connect', () => {
       // after a page reload we want the same room back, so the phones do not have to rejoin
@@ -141,7 +163,7 @@ export class Session {
     return { pid, name, slot, carIdx: slot % CAR_TYPES.length, gunIdx: DEFAULT_GUN, secIdx: DEFAULT_SEC, secIdx2: -1, assist: false, ready: false, connected: true, input: { ...EMPTY_INPUT }, points: 0, waiting: false, lastBuzz: 0 };
   }
 
-  // ------------------------------------------------------------ dotazy
+  // ------------------------------------------------------------ queries
   freeSlot(): number {
     for (let s = 0; s < MAX_PLAYERS; s++) if (![...this.players.values()].some((p) => p.slot === s)) return s;
     return -1;
@@ -200,6 +222,23 @@ export class Session {
     }
   }
 
+  /**
+   * PC mode: the player list is not ours, it comes from the screen that owns the game.
+   * Existing records are updated, so nothing that only lives here (the last input) is thrown away.
+   */
+  applyPlayers(list: MirrorPlayer[]) {
+    const seen = new Set<string>();
+    for (const m of list) {
+      seen.add(m.pid);
+      const p = this.players.get(m.pid) ?? this.makePlayer(m.pid, m.name, m.slot);
+      p.name = m.name; p.slot = m.slot; p.carIdx = m.carIdx; p.gunIdx = m.gunIdx;
+      p.secIdx = m.secIdx; p.secIdx2 = m.secIdx2; p.assist = m.assist; p.ready = m.ready;
+      p.connected = m.connected; p.points = m.points; p.waiting = m.waiting;
+      this.players.set(m.pid, p);
+    }
+    for (const pid of [...this.players.keys()]) if (!seen.has(pid)) this.players.delete(pid);
+  }
+
   /** Redraws the screen and sends every controller the current state. */
   changed() {
     this.hooks.onChange();
@@ -236,26 +275,47 @@ export class Session {
   }
 
   pushStates() {
+    if (this.mirror) return;
     for (const p of this.players.values()) {
       if (p.pid === KBD || !p.connected) continue;
       this.socket.emit('host:to', { pid: p.pid, m: this.stateFor(p) });
     }
+    this.hooks.onPush?.();
+  }
+
+  /**
+   * A message straight to one pid. PC mode uses it: a mirror is not always in the player list
+   * (the game may be full) and it still has to get its stream.
+   */
+  sendTo(pid: string, m: HostMsg) {
+    if (this.mirror) return;
+    this.socket.emit('host:to', { pid, m });
+  }
+
+  /** A command from the mirror's keyboard to the screen that owns the game (PC mode only). */
+  sendCtrl(m: CtrlMsg) {
+    if (this.mirror) this.socket.emit('ctrl:msg', m);
+  }
+
+  /** The mirror's driving input – the same single number a phone sends. */
+  sendInput(n: number) {
+    if (this.mirror) this.socket.volatile.emit('i', n);
   }
 
   /** A reliable message to one controller. */
   send(p: Player, m: HostMsg) {
-    if (p.pid === KBD || !p.connected) return;
+    if (this.mirror || p.pid === KBD || !p.connected) return;
     this.socket.emit('host:to', { pid: p.pid, m });
   }
 
   /** Continuous state during a race (position, health…) – it may well get lost. */
   sendHud(p: Player, m: HostMsg) {
-    if (p.pid === KBD || !p.connected) return;
+    if (this.mirror || p.pid === KBD || !p.connected) return;
     this.socket.volatile.emit('host:to', { pid: p.pid, m });
   }
 
   buzz(p: Player | undefined, ms: number) {
-    if (!p || p.pid === KBD || !p.connected) return;
+    if (this.mirror || !p || p.pid === KBD || !p.connected) return;
     const now = performance.now();
     if (now - p.lastBuzz < 180) return;
     p.lastBuzz = now;

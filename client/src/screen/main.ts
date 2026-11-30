@@ -1,10 +1,13 @@
 /**
- * Free Burning Cars – the screen (PC / TV). The whole game runs here; the phones only send inputs through the server.
+ * Free Burnin'n Cars – the screen (PC / TV). The whole game runs here; the phones only send inputs through the server.
  *
  * This file just wires everything together: it creates the App, registers the screens and starts the main loop.
  *   app.ts        the shared context (graphics, sound, the background simulation, switching screens)
  *   session.ts    players and the connection to the controllers
  *   screens/      lobby → track → cars → FIRE 1 weapon → FIRE 2 weapon → race (+ results) → track …
+ *
+ * The same page also serves PC mode: with ?pc in the address it does not run the game but mirrors
+ * another computer's (see mirrorClient.ts), which is why the picture comes out identical – it is the same code.
  */
 import { keepScreenAwake } from '../shared/wakeLock';
 import { $, App } from './app';
@@ -15,7 +18,28 @@ import { LobbyScreen } from './screens/lobby';
 import { RaceScreen } from './screens/race';
 import { TrackSelectScreen } from './screens/trackSelect';
 
-const app = new App($('game') as HTMLCanvasElement);
+// ------------------------------------------------------------------ PC mode (?pc)
+// A controller that runs on a computer opens this page instead of controller.html. It joins the game
+// under the same identity the phone page uses, so it keeps its slot when switching between the two.
+const params = new URLSearchParams(location.search);
+const pcMode = params.has('pc');
+
+function store(key: string, value?: string): string {
+  try {
+    if (value !== undefined) localStorage.setItem(key, value);
+    return localStorage.getItem(key) ?? '';
+  } catch { return value ?? ''; }
+}
+
+const mirror = pcMode
+  ? {
+      pid: store('fbc-pid') || store('fbc-pid', Math.random().toString(36).slice(2) + Date.now().toString(36)),
+      name: (store('fbc-name').trim() || 'PLAYER').toUpperCase().slice(0, 12),
+      room: (params.get('room') ?? '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4),
+    }
+  : undefined;
+
+const app = new App($('game') as HTMLCanvasElement, mirror);
 // while playing, neither the mouse nor the keyboard moves – so the computer does not blank the screen
 keepScreenAwake();
 const trackSelect = new TrackSelectScreen(app);
@@ -30,6 +54,10 @@ app.register('race', new RaceScreen(app));
 trackSelect.previews = loadPreviews(app, app.settings.trackIdx);
 app.show('lobby');
 $('boot').remove();
+if (pcMode) {
+  document.title = 'Free Burnin’n Cars · PC controller';
+  app.toast('PC MODE · you drive with the keyboard · + = only my window · P = back to the phone controller', 7000);
+}
 
 // ------------------------------------------------------------------ keyboard
 const SCROLL_KEYS = ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Backspace'];

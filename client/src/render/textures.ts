@@ -434,7 +434,7 @@ export function drawPickupIcon(g: CanvasRenderingContext2D, kind: PickupKind | S
 /**
  * The energy wall of the blocker: a vertical grid with bars that can be scrolled.
  * White on black – the colour comes from the material, so the same texture can be used
- * pro libovolnou barvu pole.
+ * for a field of any colour.
  */
 export function barrierTexture(): THREE.CanvasTexture {
   const W = 128, H = 128;

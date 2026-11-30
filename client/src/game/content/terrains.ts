@@ -3,7 +3,7 @@
  * and the renderer can compute from it. The key matches `TrackDef.terrain`.
  *
  * Every terrain says four things:
- *   natural()   jak vysoko je krajina, kdyby tudy nevedla cesta
+ *   natural()   how high the landscape is where no road runs through it
  *   surface()   what surface is where (sand, lava, water…) – the physics follows from it
  *   color()     the mesh colour per vertex
  *   obstacles() solid obstacles you can crash into (generated deterministically,

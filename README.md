@@ -65,6 +65,8 @@ On the computer this runs over `http://localhost:3000`. If the browser cannot do
 
 **Phone (landscape):** on top FIRE 1 (the primary weapon), DRIFT, FIRE 2 (the secondary weapon); below LEFT, BRAKE (hold it to reverse), RIGHT.
 
+**On a computer** the controller is a waste of a keyboard and a monitor, so the **P** key switches it into PC mode – see below.
+
 **Two control types – how you steer.** It is switched **on the PC in the main menu only**, with the `T` key – between *buttons* and *tilt*; there is no setting for it on the phone, the controller just follows what is selected. With tilt you hold the phone in landscape and tilt it like a wheel; the pad turns into four big buttons (FIRE 1 | FIRE 2 on top, DRIFT | BRAKE below) and in the middle there is a spirit level and the **LEVEL** button (it remembers how you are holding the phone right now – everything is measured from that position). Nothing else is configurable: the range and the sense of the steering are fixed.
 
 Tilt reads `deviceorientation`: ±5° around zero is the dead zone, **±46° is full lock** (fixed, not configurable), and in between a power curve with a gentle middle. The output is smoothed by an adaptive filter – it smooths hard at rest, opens up while moving and barely lags – and it is sent rounded to 0.01 straight from the sensor handler, only when it changes. The zero is set when it is switched on and again at the start of every race. Browsers only release the sensors after permission (on an iPhone there is the ENABLE TILT button in the lobby for that) and **only over HTTPS or on localhost** – when the sensor sends nothing within 1.8 s, the controller falls back to buttons by itself and says why.
@@ -74,7 +76,7 @@ Tilt reads `deviceorientation`: ±5° around zero is the dead zone, **±46° is 
 1. **The engine switch works on every map**, not just on the test ground – `X` on the keyboard and the START/STOP button in the middle of the phone.
 2. **They offer the braking assist (BRAKE ASSIST)** – but that one is switched on by **every player for themselves**, not from the main menu.
 
-**The braking assist.** It is each player's own choice and **off by default**. It is switched on **only on the move, right on the driving controller** – there is no setting for it in any menu. With cheats on, a **BRAKE ASSIST OFF / ON** button appears at the top of the pad; a tap toggles it and it glows green when on. On the computer you press `Y` (also only during a race). The car takes it immediately, even mid-corner, so anybody can switch the assist on and off whenever they like during a race – and one player can run with it while the others race clean. The choice carries over to the next race; in the lobby the player then shows `· braking assist`, but it cannot be toggled there.
+**The braking assist.** It is each player's own choice and **off by default**. It is switched on **only on the move, right on the driving controller** – there is no setting for it in any menu. With cheats on, an **ASSIST OFF / ON** button appears at the top of the pad; a tap toggles it and it glows green when on. On the computer you press `Y` (also only during a race). The car takes it immediately, even mid-corner, so anybody can switch the assist on and off whenever they like during a race – and one player can run with it while the others race clean. The choice carries over to the next race; in the lobby the player then shows `· braking assist`, but it cannot be toggled there.
 
 **How the assist thinks.** It is not "the brakes switched on" but three layers, of which the strictest always applies:
 
@@ -122,6 +124,51 @@ That keeps the whole of the controls under the left hand on **Q W A S D** – th
 **In the lobby (keyboard on the PC):** `N` nickname · `L` the number of laps · `B` the number of AI rivals · `O` AI difficulty · `G` graphics quality · `M` sound
 
 The number of AI rivals can be set from 0 (then only the connected players race) up to as many as fit next to the players within eight cars – with the − / + buttons next to **RIVALS (AI)** on the first player's phone, or the `B` key on the PC. When another player joins and there is no room left, the number of AI drops by itself.
+
+### PC mode – a controller on a computer
+
+Whoever joins from a second computer does not have to squint at the TV. On the controller page the **P** key
+switches the whole page into **PC mode**: the window then shows exactly what the main screen shows – the same
+lobby, the same pickers, the same split screen of every player and the same HUD – and you drive with the keyboard.
+
+| Key | What it does in PC mode |
+| --- | --- |
+| **P** | switch between the phone-style controller and PC mode |
+| **+** | blow the picture up to your own window alone; again for the whole split screen |
+| A D S Q W E R, X, Y | drive, exactly as on the main computer |
+| ←/→, ENTER, ESC | the menus (what the LEFT / SELECT / back buttons do on a phone) |
+
+It is the same page as the main screen (`/?pc=1`), which is why it looks identical – it is the same code.
+What is **not** the same is who computes the race. The game is still simulated in exactly one place, on the main
+screen, and PC mode only receives:
+
+| What | How often | What is in it |
+| --- | --- | --- |
+| setup | once per race | the track, the laps and the cars with their weapons, so the mirror builds the same world |
+| snapshot | 20× a second | everything that moves: cars, bullets, mines, balls, rockets, hooks, EMP waves, volcanic bombs and which crates are gone |
+| scene | on every change | the phase, the players and the settings, so the menus match |
+
+The crates are not sent at all: their layout follows from the track alone, so the mirror works out the same one
+by itself. Twenty snapshots a second would be visibly choppy, so the picture is drawn **90 ms behind** the newest
+one and the cars are interpolated between the last two. Tracers and rockets cover a lot of ground between
+snapshots, so those are carried on along their own flight instead.
+
+Measured against the main screen, car by car, on the same race:
+
+| | how far the mirror is behind |
+| --- | --- |
+| standing on the grid | 0.01 m |
+| at 145 km/h | 4.1 m |
+| at 212 km/h | 6.0 m |
+
+Health, position, lap, weapons, ammo, the crates picked up and everything lying on the track came out identical;
+the lag is exactly the 90 ms the picture is drawn behind on purpose.
+
+The keyboard behaves like the buttons on a phone: it sends commands and driving input and then waits for what the
+main screen decides, so nothing can be picked here that the main screen does not know about. Who you are (the
+player and their slot) is kept in the browser, so switching between the phone controller and PC mode keeps your slot.
+
+While no PC-mode controller is connected, none of this is sent – a game played on phones alone costs exactly what it did before.
 
 ### Test Strip
 
@@ -342,7 +389,8 @@ server/net.ts                IP addresses for the QR codes (the card with the de
 client/index.html            the screen (PC / TV)
 client/controller.html       the controller (phone)
 client/public/               the controller's manifest and icons
-client/src/shared/           the message protocol between the screen and the controller
+client/src/shared/protocol.ts  messages between the screen and the controller
+client/src/shared/mirror.ts    PC mode: what the screen sends a controller running on a computer
 client/src/game/             pure game logic with no graphics
     content/tracks.ts        DATA: the list of tracks (new ones are added here)
     content/cars.ts          DATA: the list of cars (new ones are added here)
@@ -361,8 +409,10 @@ client/src/render/           Three.js (the world, car models, particles, texture
     gunModel.ts              procedural models of the FIRE 1 weapons for the menu
     secModel.ts              models of the rocket, the mine and the balls (the menu and what lies on the track)
     showroom.ts              the garage for the car and weapon pickers + the previews for the phone
-client/src/screen/           the screen on the PC
+client/src/screen/           the screen on the PC (with ?pc it is PC mode instead)
     main.ts                  only the wiring: it creates the App, registers the screens, the main loop
+    mirrorHost.ts            PC mode, the sending side: feeds the controllers running on a computer
+    mirrorClient.ts          PC mode, the receiving side: draws the main screen's race here
     app.ts                   the shared context: graphics, sound, the background demo, switching screens
     session.ts               players and the connection to the controllers
     previews.ts              track previews (rendered once, then taken from the browser's storage)
@@ -436,7 +486,7 @@ In the browser console there is an `fbc` object for debugging (`fbc.sim`, `fbc.v
 
 ## Status
 
-Verified: the simulation test (the AI finishes every track), type checking, the game in Chrome (lobby, race, split screen, results) and the controller with emulated touch including disconnecting and reconnecting.
+Verified: the simulation test (the AI finishes every track), type checking, the game in Chrome (lobby, race, split screen, results), the controller with emulated touch including disconnecting and reconnecting, and PC mode against a running main screen (menus, picking with the keyboard, a race, the results table and the + key).
 **Not verified:** a real phone, performance on a specific PC and `npm run build` / `npm run prod`.
 The handling and the difficulty are tuned from the simulation only – the numbers are in `game/content/cars.ts` and at the top of `sim.ts`.
 
