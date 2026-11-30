@@ -25,7 +25,7 @@ interface Panel {
 // every secondary weapon has its own colour, so the HUD icons do not get mixed up
 const SEC_COLORS: Record<string, string> = {
   rocket: '#ffc83c', mine: '#ff2a20', ball: '#f2f5fa', hook: '#49d0ff', repair: '#41d97a', nitro: '#49d0ff',
-  shield: '#7cd2ff', block: '#c77bff',
+  shield: '#7cd2ff', block: '#c77bff', cloak: '#6fe3c4',
 };
 
 export class Hud {
@@ -272,7 +272,8 @@ export class Hud {
   }
 
   private dot(g: CanvasRenderingContext2D, c: Car, x: number, y: number) {
-    if (c.dead) return;
+    // an invisible car is off the minimap too – otherwise the dot would say exactly where it is
+    if (c.dead || c.cloak > 0) return;
     g.beginPath();
     g.arc(x, y, c.human ? 8 : 5.5, 0, Math.PI * 2);
     g.fillStyle = hexCss(c.tagColor);

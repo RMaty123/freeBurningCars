@@ -153,5 +153,7 @@ export class GameAudio {
   barrier(vol: number) { this.tone(vol * 0.2, 0.45, 'sawtooth', 150, 90, 0.01); this.tone(vol * 0.12, 0.3, 'square', 300, 240, 0.05); }
   /** a car leaned into the blocker */
   barrierHit(vol: number) { this.burst(vol * 0.3, 0.12, 'bandpass', 700, 1800, 1.2); this.tone(vol * 0.2, 0.14, 'square', 260, 150); }
+  /** vanishing – a tone that slides away and thins out, the opposite of the shield coming up */
+  cloak(vol: number) { this.tone(vol * 0.2, 0.42, 'sine', 900, 180, 0.01); this.tone(vol * 0.1, 0.5, 'triangle', 450, 120, 0.06); }
   ui() { this.tone(0.12, 0.05, 'square', 600, 600); }
 }

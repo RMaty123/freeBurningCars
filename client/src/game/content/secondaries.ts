@@ -13,13 +13,15 @@
  *   NITRO    3 uses, a crate adds 2 (cap 5) – kicks the car for 3 s
  *   SHIELD   2 uses, a crate adds 1 (cap 3) – 4 s without taking a scratch, but you can't do anything either
  *   BLOCKER  2 uses, a crate adds 1 (cap 3) – for 5 s a wall stands behind you that nobody gets past
+ *   INVISIBLE 2 uses, a crate adds 1 (cap 3) – for 5 s nobody sees you and nothing can lock onto you
  *
- * REPAIR, NITRO, SHIELD and BLOCKER are not weapons: they are used on yourself.
+ * REPAIR, NITRO, SHIELD, BLOCKER and INVISIBLE are not weapons: they are used on yourself.
  * The first two do the same thing as the crates on the track and are deliberately weaker than a crate
  * (which patches 50 %), so that picking crates up still pays off. The other two hurt nobody – what you
  * buy with them is peace: the shield swallows everything thrown at you for a few seconds, the blocker
  * holds your place. That is why they recharge slowly and come in small numbers; otherwise you could
- * drive a whole race in safety.
+ * drive a whole race in safety. Invisibility is the third of that kind and the slowest to recharge:
+ * the shield lets the shots through and swallows them, invisibility means they are never fired at you.
  */
 import type { SecStats } from '../secondary';
 
@@ -89,6 +91,15 @@ export const SECONDARIES: SecStats[] = [
     ammo: 2, maxAmmo: 3, pickup: 1, cd: 9,
     dmg: 0, radius: 0,
     self: true, guard: 4,
+  },
+  {
+    id: 'cloak',
+    name: 'INVISIBLE',
+    tagline: 'You vanish for five seconds. Nobody sees you and nothing can lock onto you.',
+    color: 0x6fe3c4,
+    ammo: 2, maxAmmo: 3, pickup: 1, cd: 11,
+    dmg: 0, radius: 0,
+    self: true, hide: 5,
   },
   {
     id: 'block',

@@ -85,6 +85,8 @@ export interface Car {
   guard: number;
   /** remaining time of the blocker behind the car (s) – nobody overtakes it while it runs */
   wall: number;
+  /** remaining invisibility (s) – while it runs nobody sees the car and nothing can lock onto it */
+  cloak: number;
   /** the boost as 0…1 (for the gauge) */
   nitro: number;
   nitroOn: boolean;
@@ -460,7 +462,7 @@ export class Sim {
         h: Math.atan2(track.tx[ti], track.tz[ti]),
         vx: 0, vz: 0, speed: 0, slip: 0, steer: 0, yawRate: 0, accel: 0,
         ti, lat: off, lap: -1, rank: k + 1, wrongWay: 0,
-        hp: e.stats.hp, boost: 0, guard: 0, wall: 0, nitro: 0, nitroOn: false, drifting: false,
+        hp: e.stats.hp, boost: 0, guard: 0, wall: 0, cloak: 0, nitro: 0, nitroOn: false, drifting: false,
         sec: e.sec, secAmmo: e.sec.ammo, sec2: e.sec2 ?? null, secAmmo2: e.sec2?.ammo ?? 0, secCd2: 0, gun: e.gun, assist: !!e.assist, assistK: 0, assistLift: 0, charge: 0, firePrev: false,
         jam: 0, jamT: 0, jamEvery: 0.5, jamDir: 1, beam: 0, beamT: 0, beamLen: [], beamHitAt: [],
         fireCd: 0, secCd: 0, gunSide: 1,
@@ -699,6 +701,7 @@ export class Sim {
     c.boost = Math.max(0, c.boost - dt);
     c.guard = Math.max(0, c.guard - dt);
     c.wall = Math.max(0, c.wall - dt);
+    c.cloak = Math.max(0, c.cloak - dt);
     c.nitroOn = c.boost > 0;
     c.nitro = c.boost / BOOST_TIME;
     let throttle = clamp(inp.throttle, 0, 1);
@@ -1294,11 +1297,15 @@ export class Sim {
   }
 
   // ------------------------------------------------------------------ weapons
-  /** The nearest rival in a cone ahead of the car (for gentle automatic aiming). */
+  /**
+   * The nearest rival in a cone ahead of the car (for gentle automatic aiming).
+   * An invisible car is not offered at all – everything that aims goes through here, so the gun's
+   * leading, the hook and the rocket's lock all lose it at once.
+   */
   findTarget(c: Car, cone: number, range: number): Car | null {
     let best: Car | null = null, bs = Infinity;
     for (const o of this.cars) {
-      if (o === c || o.dead || o.finished) continue;
+      if (o === c || o.dead || o.finished || o.cloak > 0) continue;
       // no truce with a car a floor above / below
       if (Math.abs(o.y - c.y) > 7) continue;
       const dx = o.x - c.x, dz = o.z - c.z;
@@ -1429,6 +1436,7 @@ export class Sim {
     if (g.id === 'repair') return c.hp < c.stats.hp - 0.5;
     if (g.id === 'nitro') return c.boost <= 0.2;
     if (g.id === 'shield') return c.guard <= 0.2;
+    if (g.id === 'cloak') return c.cloak <= 0.2;
     // the blocker can be switched on at any time – even while one is running (it restarts from five seconds)
     if (g.id === 'block') return true;
     return true;
@@ -1444,8 +1452,9 @@ export class Sim {
       if (g.boost) c.boost = g.boost;
       if (g.guard) c.guard = g.guard;
       if (g.wall) c.wall = g.wall;
-      // the shield and the blocker get their own message, repair and nitro are reported as a crate
-      if (g.guard || g.wall) this.events.push({ t: 'launch', car: c.id, kind: g.id });
+      if (g.hide) c.cloak = g.hide;
+      // the shield, the blocker and invisibility get their own message, repair and nitro are reported as a crate
+      if (g.guard || g.wall || g.hide) this.events.push({ t: 'launch', car: c.id, kind: g.id });
       else this.events.push({ t: 'pickup', car: c.id, kind: g.id === 'repair' ? 'repair' : 'nitro', x: c.x, z: c.z, y: c.y });
       return;
     }
@@ -1537,7 +1546,8 @@ export class Sim {
       const r = this.rockets[i];
       r.speed = Math.min(105, r.speed + 90 * dt);
       const tgt = r.target >= 0 ? this.cars[r.target] : null;
-      if (tgt && !tgt.dead) {
+      // a target that goes invisible shakes the rocket off: it stops steering and flies straight on
+      if (tgt && !tgt.dead && tgt.cloak <= 0) {
         const want = Math.atan2(tgt.x - r.x, tgt.z - r.z);
         r.h += clamp(angDiff(want, r.h), -2.2 * dt, 2.2 * dt);
       }
@@ -1583,6 +1593,7 @@ export class Sim {
         const grab = (g.grab ?? 3.4) ** 2;
         for (const c of this.cars) {
           if (c.id === h.owner || c.dead || c.finished) continue;
+          if (c.cloak > 0) continue;   // it cannot catch what it cannot see – the hook flies straight through
           if (Math.abs(c.y - h.y) > 5) continue;
           if ((c.x - h.x) ** 2 + (c.z - h.z) ** 2 > grab) continue;
           if (c.guard > 0) {
@@ -1600,6 +1611,8 @@ export class Sim {
       } else if (h.state === 'hold') {
         const tgt = this.cars[h.target];
         if (!tgt || tgt.dead || tgt.finished) { h.state = 'back'; continue; }
+        // going invisible slips the rope: there is nothing left for the hook to hold on to
+        if (tgt.cloak > 0) { h.state = 'back'; continue; }
         // a shield that comes up snaps the rope, even if the hook latched on before it
         if (tgt.guard > 0) {
           h.state = 'back';
@@ -1762,8 +1775,7 @@ export class Sim {
     c.invuln = 2.5;
     c.guard = 0;
     c.wall = 0;
-    c.guard = 0;
-    c.wall = 0;
+    c.cloak = 0;
     c.lastHitBy = -1;
     c.sink = 0;
     c.surf = tr.surf[ti];
@@ -1788,6 +1800,9 @@ export class Sim {
     c.dead = false;
     c.engineOff = false; // after being wrecked the car comes back with the engine running
     c.invuln = 2.5;
+    c.guard = 0;
+    c.wall = 0;
+    c.cloak = 0;
     c.lastHitBy = -1;
     c.ai.stuckT = 0;
     c.ti = locate(this.track, c.x, c.z, c.ti, 40);
@@ -1797,7 +1812,7 @@ export class Sim {
     this.events.push({ t: 'respawn', car: c.id });
   }
 
-  // ------------------------------------------------------------------ pickupy
+  // ------------------------------------------------------------------ crates
   private stepPickups(dt: number) {
     for (const p of this.pickups) {
       if (p.cooldown > 0) { p.cooldown -= dt; continue; }

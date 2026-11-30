@@ -110,6 +110,10 @@ export class GameView {
   /** the shield force field (one per car that has it on) */
   private guards: THREE.Group[] = [];
   private guardGeo: THREE.BufferGeometry | null = null;
+  /** invisibility: the ids of the cars that are cloaked right now, and the shimmer each one gets */
+  private cloaked: number[] = [];
+  private cloaks: THREE.Mesh[] = [];
+  private cloakGeo: THREE.BufferGeometry | null = null;
   /** the energy walls of the anti-overtaking blockers */
   private barriers: THREE.Mesh[] = [];
   private barrierTex: THREE.Texture | null = null;
@@ -416,6 +420,24 @@ export class GameView {
     this.scene.add(g);
     this.guards[i] = g;
     return g;
+  }
+
+  /**
+   * The shimmer of invisibility `i`: a bare wire shell. It is shown only in the window of the car
+   * that is cloaked – the others must see nothing at all, otherwise the glow would give it away.
+   */
+  private cloakShell(i: number): THREE.Mesh {
+    let m = this.cloaks[i];
+    if (m) return m;
+    this.cloakGeo ??= new THREE.IcosahedronGeometry(1, 1);
+    m = new THREE.Mesh(this.cloakGeo, new THREE.MeshBasicMaterial({
+      color: 0x6fe3c4, transparent: true, opacity: 0.22, depthWrite: false, wireframe: true,
+      blending: THREE.AdditiveBlending, toneMapped: false, fog: false,
+    }));
+    m.frustumCulled = false;
+    this.scene.add(m);
+    this.cloaks[i] = m;
+    return m;
   }
 
   /** Blocker wall `i`: a vertical surface across the track with a scrolling grid. */
@@ -776,9 +798,24 @@ export class GameView {
     // shields around the cars and the blockers behind them
     this.guards.forEach((g) => (g.visible = false));
     this.barriers.forEach((m) => (m.visible = false));
+    this.cloaks.forEach((m) => (m.visible = false));
+    this.cloaked.length = 0;
     let ng = 0, nw = 0;
     for (const c of sim.cars) {
       if (c.dead) continue;
+      if (c.cloak > 0) {
+        // the shell is only placed here – render() decides whose window it shows up in
+        const sh = c.stats.shape;
+        const m = this.cloakShell(this.cloaked.length);
+        this.cloaked.push(c.id);
+        const r = Math.max(sh.length, sh.width) * 0.5;
+        m.position.set(c.x, c.y + sh.ground + r * 0.4, c.z);
+        m.scale.set(r, r * 0.6, r);
+        m.rotation.y = -t * 0.8;
+        // the last second blinks, the same as the shield does, so you can tell it is running out
+        const dim = c.cloak < 1 && Math.floor(t * 13) % 2 === 0 ? 0.35 : 1;
+        (m.material as THREE.MeshBasicMaterial).opacity = (0.16 + Math.sin(t * 5 + c.id) * 0.06) * dim;
+      }
       if (c.guard > 0) {
         const sh = c.stats.shape;
         const g = this.guard(ng++);
@@ -1030,6 +1067,9 @@ export class GameView {
     rn.clear();
     rn.setScissorTest(true);
     const world = this.world;
+    // invisibility is decided per window, so the state a cloaked car came in with (it blinks while
+    // it is invulnerable) has to be kept aside – otherwise the first window would switch it off for good
+    const cloakWas = this.cloaked.map((id) => this.cars[id]?.v.root.visible ?? false);
     for (const r of this.rigs) {
       const x = Math.round(r.rect.x * W), w = Math.round(r.rect.w * W), h = Math.round(r.rect.h * H);
       const y = H - Math.round(r.rect.y * H) - h; // WebGL has its origin at the bottom left
@@ -1054,8 +1094,22 @@ export class GameView {
       const own = r.carId >= 0 ? this.cars[r.carId] : null;
       const was = own ? own.tag.visible : false;
       if (own) own.tag.visible = false;
+      // invisibility: a cloaked car is drawn only in its own window. Everybody else sees empty road –
+      // and because the whole car goes, so do its name tag, its headlights and its shadow.
+      for (let i = 0; i < this.cloaked.length; i++) {
+        const mine = this.cloaked[i] === r.carId;
+        const cv = this.cars[this.cloaked[i]];
+        if (cv) cv.v.root.visible = mine && cloakWas[i];
+        const sh = this.cloaks[i];
+        if (sh) sh.visible = mine;
+      }
       rn.render(this.scene, cam);
       if (own) own.tag.visible = was;
+    }
+    // put the cloaked cars back, so a window drawn outside this loop (a preview) is not left with holes
+    for (let i = 0; i < this.cloaked.length; i++) {
+      const cv = this.cars[this.cloaked[i]];
+      if (cv) cv.v.root.visible = cloakWas[i];
     }
     rn.setScissorTest(false);
   }

@@ -314,8 +314,8 @@ export class RaceScreen implements Screen {
           }
           break;
         case 'launch':
-          if ((e.kind === 'shield' || e.kind === 'block') && s.cars[e.car].pid) {
-            hud.message(e.car, e.kind === 'shield' ? 'SHIELD' : 'BLOCKER', 'gold small', 1.1);
+          if ((e.kind === 'shield' || e.kind === 'block' || e.kind === 'cloak') && s.cars[e.car].pid) {
+            hud.message(e.car, e.kind === 'shield' ? 'SHIELD' : e.kind === 'block' ? 'BLOCKER' : 'INVISIBLE', 'gold small', 1.1);
           }
           break;
         case 'pickup':

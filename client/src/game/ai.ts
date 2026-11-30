@@ -202,10 +202,10 @@ export function aiThink(sim: Sim, c: Car, dt: number) {
 function aiRoam(sim: Sim, c: Car, dt: number, fx: number, fz: number) {
   const ai = c.ai, inp = c.input;
 
-  // --- koho honit
+  // --- who to hunt
   let prey: Car | null = null, pd = Infinity;
   for (const o of sim.cars) {
-    if (o === c || o.dead) continue;
+    if (o === c || o.dead || o.cloak > 0) continue;   // an invisible car is not hunted – it is not seen
     const d = Math.hypot(o.x - c.x, o.z - c.z);
     // humans are the more tempting target, so there is fun to be had
     const w = d * (o.human ? 0.7 : 1);
@@ -305,6 +305,11 @@ function wantSecondary(sim: Sim, c: Car, g: SecStats, cone: number, range: numbe
     // the shield goes on only when it is taking hits – otherwise it would burn out for nothing
     return c.guard <= 0.2 && (c.hp < c.stats.hp * 0.7 || sim.time - c.lastHitT < 2.5);
   }
+  if (g.id === 'cloak') {
+    // vanishing is worth it when it is being shot at or when somebody is sitting on its bumper
+    if (c.cloak > 0.2) return false;
+    return c.hp < c.stats.hp * 0.75 || sim.time - c.lastHitT < 2.5 || tailgater(sim, c, 30);
+  }
   // the blocker only makes sense when somebody really is pressing from behind and there is somewhere to run
   if (g.id === 'block') return c.wall <= 0.2 && !c.finished && tailgater(sim, c, 26);
   if (g.id === 'mine' || g.id === 'ball') return tailgater(sim, c, 34);
@@ -329,7 +334,8 @@ function secPause(sim: Sim, g: SecStats): number {
 function tailgater(sim: Sim, c: Car, dist: number): boolean {
   const fx = Math.sin(c.h), fz = Math.cos(c.h);
   for (const o of sim.cars) {
-    if (o === c || o.dead || o.finished) continue;
+    // an invisible car is not noticed in the mirror either, so no mines are laid for it
+    if (o === c || o.dead || o.finished || o.cloak > 0) continue;
     const dx = o.x - c.x, dz = o.z - c.z;
     const d = Math.hypot(dx, dz);
     if (d > dist || d < 2) continue;

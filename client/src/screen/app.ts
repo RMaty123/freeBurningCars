@@ -318,6 +318,7 @@ export class App {
           if (e.kind === 'rocket') a.launch(v);
           else if (e.kind === 'shield') a.guard(v);
           else if (e.kind === 'block') a.barrier(v);
+          else if (e.kind === 'cloak') a.cloak(v);
           else a.mine(v);
           break;
         }

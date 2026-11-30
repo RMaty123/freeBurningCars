@@ -260,7 +260,7 @@ The animation is deliberately cheap: two thin rings (one along the ground, the o
 
 Right after the primary weapon comes the **secondary weapon picker** – the same screen, only a different catalogue. Every player picks their own, bots get theirs in rotation.
 
-Every secondary has **its own colour**, so they can be told apart at a glance in the HUD and on the track: the rockets are **yellow** (an olive body with yellow rings and a black tip), the mines **red** (a black body with a red light), the balls **white** (a red-and-white sphere), the hook **blue** (a steel head, a blue winch), the shield **light blue** (a dome above a projector) and the blocker **purple** (two posts with a grid of energy between them). The colour comes from `color` in `content/secondaries.ts` and is used by the HUD icon and by the menu model.
+Every secondary has **its own colour**, so they can be told apart at a glance in the HUD and on the track: the rockets are **yellow** (an olive body with yellow rings and a black tip), the mines **red** (a black body with a red light), the balls **white** (a red-and-white sphere), the hook **blue** (a steel head, a blue winch), the shield **light blue** (a dome above a projector), the blocker **purple** (two posts with a grid of energy between them) and invisibility **mint** (an emitter with a car above it that is halfway gone). The colour comes from `color` in `content/secondaries.ts` and is used by the HUD icon and by the menu model.
 
 | Weapon | How it works | Magazine |
 | --- | --- | --- |
@@ -272,6 +272,7 @@ Every secondary has **its own colour**, so they can be told apart at a glance in
 | **NITRO** | kicks the car for 3 s, whenever you feel like it | 3 uses, a crate adds 2 (cap 5), 4.5 s to recharge |
 | **SHIELD** | wraps the car in a force field for 4 s that swallows every hit. It shoots at nobody | 2 uses, a crate adds 1 (cap 3), 9 s to recharge |
 | **BLOCKER** | raises an energy wall across the track behind the car for 5 s – whoever is behind it does not get past | 2 uses, a crate adds 1 (cap 3), 10 s to recharge |
+| **INVISIBLE** | the car vanishes for 5 s – nobody sees it and nothing can lock onto it | 2 uses, a crate adds 1 (cap 3), 11 s to recharge |
 
 A mine is dropped just behind the rear bumper and **arms for 0.8 s** – whoever laid it can drive over it in peace and **it never goes off under their own wheels**. Once armed it goes off for any other car that gets closer than 2.2 m to its centre. It lies there for 30 seconds and then disappears by itself, so the track does not silt up. A blast (your own or somebody else's) **sets off the other mines in range**, so a laid heap goes off one after another. The delay between drops is 0.22 s, so they can be poured out like beads – and because there are 20 of them, a whole corner can be mined.
 
@@ -338,8 +339,39 @@ Measured (bots driving themselves, the leader in a slower car and with a weaker 
 | a chaser with nitro (95 m/s) | does not get past, does not shoot through the wall |
 | the chaser is already alongside me | gets past – the wall is behind them |
 
+**INVISIBILITY** is the third of the quiet ones, and it works the other way round from the shield: the shield lets the shots come and swallows them, invisibility means they are never fired at all. For five seconds **the car is simply not there** – on everybody else's screen there is empty road where you are, with no car, no name tag, no headlights and no shadow, and **no dot on the minimap** either. In your own window you still see yourself, wrapped in a mint wire shell that blinks in the last second so you know how long you have left.
 
-The AI uses its weapon according to what it got: it sends a rocket at a target ahead, the hook at somebody pulling away (and further than 12 m, so it is worth it), it drops mines and balls only when somebody is sitting on its tail, it saves the repair for when it is below 45 % bodywork, it fires nitro on a straight, it switches the shield on only when it is taking hits (below 70 % bodywork or within 2.5 s of a hit), and it raises the blocker only when somebody really is on its tail (within 26 m). Bots only get attacking weapons in the main slot – a bot that could only repair would bother nobody in a race.
+What follows from not being seen:
+
+| | what invisibility does |
+| --- | --- |
+| the AI's aim | it does not pick you as a target at all, so the machine guns and the laser stop leading onto you |
+| rockets | they do not lock onto you, and one already in the air that had you shakes off the lock and flies straight on |
+| the hook | it flies straight through you. One that had already latched on **lets go** the moment you vanish |
+| mines and balls | the bots stop laying them for you – they do not see anybody in the mirror |
+| being chased | on the open ground nobody hunts you |
+
+Measured on one car chased by a pack of four bots for 25 s with no crates on the track:
+
+| the pack is firing | visible | invisible |
+| --- | --- | --- |
+| VULCAN | −287 hp (96 hits) | −97 hp (19 hits) |
+| BREAKER | −318 hp (21 hits) | −97 hp (14 hits) |
+| PRISM | −691 hp (13 hits) | −241 hp (5 hits) |
+| rockets | 2 of them locked onto me | none locked on |
+| the hook | caught me 6× | caught me 0× |
+| mines | −139 hp | −4 hp |
+
+**What it does not save you from.** Being unseen is not being untouchable, and that is the whole difference from the shield:
+
+* **blind fire and crossfire.** A bot shooting at another bot does not stop firing because you are in the way – that is where the hits that still land come from. The same goes for your own tracers: you can fire while invisible, but the rounds leaving you are seen by everyone.
+* **the EMP wave.** PULSE is a ring, not a shot, so it does not have to see anybody: measured, it jammed the steering for 1.7 s whether invisible or not.
+* **everything lying on the track.** Mines and balls already poured out, and the crates, do not care – driving over one goes off as usual. Balls in particular were −85 hp visible and −75 hp invisible, because they lie across the whole road.
+* **the blocker.** A wall is geometry: a car with invisibility on stayed 4 m behind its owner, exactly like a visible one.
+* **the track itself.** Lava still burns and you can still drown. Invisibility is against being seen, not against the island.
+* **being wrecked.** A wreck is always visible – whoever takes you down sees what they hit.
+
+The AI uses its weapon according to what it got: it sends a rocket at a target ahead, the hook at somebody pulling away (and further than 12 m, so it is worth it), it drops mines and balls only when somebody is sitting on its tail, it saves the repair for when it is below 45 % bodywork, it fires nitro on a straight, it switches the shield on only when it is taking hits (below 70 % bodywork or within 2.5 s of a hit), it raises the blocker only when somebody really is on its tail (within 26 m), and it vanishes when it is being shot at or has somebody on its bumper. Bots only get attacking weapons in the main slot – a bot that could only repair would bother nobody in a race.
 
 ### Two FIRE 2 weapons at once
 
@@ -489,6 +521,8 @@ In the browser console there is an `fbc` object for debugging (`fbc.sim`, `fbc.v
 Verified: the simulation test (the AI finishes every track), type checking, the game in Chrome (lobby, race, split screen, results), the controller with emulated touch including disconnecting and reconnecting, and PC mode against a running main screen (menus, picking with the keyboard, a race, the results table and the + key).
 **Not verified:** a real phone, performance on a specific PC and `npm run build` / `npm run prod`.
 The handling and the difficulty are tuned from the simulation only – the numbers are in `game/content/cars.ts` and at the top of `sim.ts`.
+
+Also verified: invisibility, measured weapon by weapon against a pack of bots (the figures are in the table above) and checked on screen – the car is gone from the other windows and from the minimap, and shows only in its own window with the shimmer.
 
 Ideas for further additions: a career mode and unlocking cars, more weapons, a day/night cycle, music, custom paint over the type's colour.
 

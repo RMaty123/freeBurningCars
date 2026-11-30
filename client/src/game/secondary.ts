@@ -12,11 +12,12 @@
  * `repair` = field repair: patches some bodywork on the spot (same as the health crate),
  * `nitro`  = a can of nitro: kicks the car (same as the nitro crate),
  * `shield` = a force field around the car: swallows every hit for a while,
- * `block`  = an energy wall across the track behind the car: whoever is behind it does not get past.
+ * `block`  = an energy wall across the track behind the car: whoever is behind it does not get past,
+ * `cloak`  = invisibility: for a few seconds nobody sees the car and nothing can lock onto it.
  *
- * The last four shoot at nobody – they are used on yourself. In the data, `self` marks them.
+ * The last five shoot at nobody – they are used on yourself. In the data, `self` marks them.
  */
-export type SecKind = 'rocket' | 'mine' | 'ball' | 'hook' | 'repair' | 'nitro' | 'shield' | 'block';
+export type SecKind = 'rocket' | 'mine' | 'ball' | 'hook' | 'repair' | 'nitro' | 'shield' | 'block' | 'cloak';
 
 export interface SecStats {
   id: SecKind;
@@ -52,6 +53,8 @@ export interface SecStats {
   guard?: number;
   /** `block`: how many seconds the wall that cannot be overtaken stands behind the car */
   wall?: number;
+  /** `cloak`: how many seconds the car stays invisible */
+  hide?: number;
 
   /** `mine` and `ball`: how long the round takes to arm and start reacting (s) */
   arm?: number;

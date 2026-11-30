@@ -70,6 +70,9 @@ export const SHIELD_COLORS = { metal: 0xaeb7c2, dark: 0x14171c, stripe: 0x2f7fa8
 /** The blocker: a dark post with a purple field – purple does not clash with anything else. */
 export const BLOCK_COLORS = { metal: 0x8e93a2, dark: 0x15131c, stripe: 0x7b3fb8 };
 
+/** Invisibility: pale metal and a mint field, so it is not mistaken for the blue shield. */
+export const CLOAK_COLORS = { metal: 0x9fb0ac, dark: 0x13191a, stripe: 0x2f9a85 };
+
 /** The hook is steel with a blue winch – the blue sets it apart from the yellow rocket and the red mine. */
 export const HOOK_COLORS = { metal: 0x9aa6b4, dark: 0x15181c, stripe: 0x2f7fa8 };
 
@@ -261,6 +264,7 @@ export function buildSec(sec: SecStats): SecVisual {
     : sec.id === 'nitro' ? nitroPreviewParts()
     : sec.id === 'shield' ? shieldPreviewParts()
     : sec.id === 'block' ? blockPreviewParts()
+    : sec.id === 'cloak' ? cloakPreviewParts()
     : rocketParts();
   // the mine and the rocket have their own palette, the ball dispenser runs on the shared one
   const pal = sec.id === 'mine' ? MINE_COLORS
@@ -270,6 +274,7 @@ export function buildSec(sec: SecStats): SecVisual {
     : sec.id === 'nitro' ? NITRO_COLORS
     : sec.id === 'shield' ? SHIELD_COLORS
     : sec.id === 'block' ? BLOCK_COLORS
+    : sec.id === 'cloak' ? CLOAK_COLORS
     : PART_COLORS;
   const metal = new THREE.MeshStandardMaterial({ color: pal.metal, metalness: 0.85, roughness: 0.3 });
   const dark = new THREE.MeshStandardMaterial({ color: pal.dark, metalness: 0.5, roughness: 0.6 });
@@ -397,6 +402,38 @@ function shieldPreviewParts(): SecParts {
   dome.deleteAttribute('uv');
   dome.translate(0, top + 0.26, 0);
   out.glow.push(dome);
+  pedestal(out, top);
+  return out;
+}
+
+/**
+ * Invisibility for the menu: an emitter with a car above it that is halfway gone.
+ * The back of it is still solid metal, the front is only a few glowing slices – what is left of a car
+ * that has just vanished.
+ */
+function cloakPreviewParts(): SecParts {
+  const out: SecParts = { metal: [], dark: [], stripe: [], glow: [] };
+  const top = 0.33;
+  // the emitter: the same family as the shield projector, so the two read as a pair
+  out.metal.push(cyl(0.3, 0.1, 0, top + 0.05, 0, 'y', 10));
+  out.dark.push(cyl(0.33, 0.04, 0, top + 0.12, 0, 'y', 10));
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * Math.PI * 2 + 0.5;
+    out.glow.push(cyl(0.04, 0.05, Math.cos(a) * 0.22, top + 0.16, Math.sin(a) * 0.22, 'y', 6));
+  }
+  // slices across a car, from the solid tail to the front that is no longer there
+  const y = top + 0.34;
+  const slices: [number, number, number, 'solid' | 'fade'][] = [
+    [-0.46, 0.5, 0.2, 'solid'], [-0.3, 0.56, 0.26, 'solid'], [-0.12, 0.58, 0.3, 'solid'],
+    [0.08, 0.54, 0.26, 'fade'], [0.26, 0.46, 0.2, 'fade'], [0.44, 0.34, 0.14, 'fade'],
+  ];
+  for (const [z, w, h, kind] of slices) {
+    const g = box(w, h, 0.07, 0, y + h / 2 - 0.06, z);
+    if (kind === 'solid') out.stripe.push(g);
+    else out.glow.push(g);
+  }
+  // the wheels are the last thing to go, so only the rear pair is left
+  for (const sx of [-1, 1]) out.dark.push(cyl(0.12, 0.07, sx * 0.26, y + 0.06, -0.34, 'x', 10));
   pedestal(out, top);
   return out;
 }

@@ -388,6 +388,32 @@ export function drawPickupIcon(g: CanvasRenderingContext2D, kind: PickupKind | S
     g.globalAlpha = 0.45;
     g.fill();
     g.globalAlpha = 1;
+  } else if (kind === 'cloak') {
+    // invisibility: the outline of a car that is only half there – the front half dashed away
+    g.lineWidth = r * 0.2;
+    const w = r * 0.9, h = r * 0.5;
+    const body = (from: number, to: number) => {
+      g.beginPath();
+      g.moveTo(-w + from * 2 * w, h);
+      g.lineTo(-w + to * 2 * w, h);
+      g.stroke();
+    };
+    // the roof and the sills, drawn in pieces so the shape reads as fading out
+    for (const [a, b] of [[0, 0.12], [0.26, 0.42], [0.58, 0.74], [0.88, 1]] as [number, number][]) body(a, b);
+    g.beginPath();
+    g.moveTo(-w, h);
+    g.lineTo(-w * 0.62, -h * 0.2);
+    g.lineTo(-w * 0.1, -h * 0.75);
+    g.lineTo(w * 0.42, -h * 0.6);
+    g.lineTo(w, h * 0.1);
+    g.stroke();
+    g.globalAlpha = 0.3;
+    for (const sx of [-0.52, 0.52]) {
+      g.beginPath();
+      g.arc(sx * w, h * 1.3, r * 0.26, 0, Math.PI * 2);
+      g.stroke();
+    }
+    g.globalAlpha = 1;
   } else if (kind === 'block') {
     // the blocker: three horizontal bars of energy between two posts
     g.lineWidth = r * 0.22;

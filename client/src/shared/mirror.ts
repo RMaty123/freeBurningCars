@@ -75,8 +75,9 @@ export interface MirrorSetup {
  *  16 ti      17 lap     18 rank    19 hp       20 nitro   21 guard  22 wall   23 charge
  *  24 beam    25 beamT   26 fireCd  27 hitFlash 28 invuln  29 deadT  30 kills  31 secAmmo
  *  32 secAmmo2 33 assistK 34 throttle 35 wrongWay 36 place  37 bestLap 38 beamLen0 39 beamLen1
+ *  40 cloak
  */
-export const CAR_N = 40;
+export const CAR_N = 41;
 
 /** Flags of one car, so the booleans do not each take a whole number. */
 const F_AIR = 1, F_DEAD = 2, F_NITRO = 4, F_DRIFT = 8, F_FIN = 16, F_ENGOFF = 32, F_BEAM1 = 64, F_BEAM2 = 128;
@@ -121,7 +122,7 @@ export function packCar(c: Car, out: number[]) {
     c.ti, c.lap, c.rank, q1(c.hp), q(c.nitro), q(c.guard), q(c.wall), q(c.charge),
     q(c.beam), q(c.beamT), q(c.fireCd), q(c.hitFlash), q(c.invuln), q(c.deadT), c.kills, c.secAmmo,
     c.secAmmo2, q(c.assistK), q(c.input.throttle), q(c.wrongWay), c.place, q(c.bestLap),
-    q(c.beamLen[0] ?? 0), q(c.beamLen[1] ?? 0),
+    q(c.beamLen[0] ?? 0), q(c.beamLen[1] ?? 0), q(c.cloak),
   );
 }
 
@@ -161,6 +162,7 @@ export function applyCar(c: Car, a: number[], b: number[], at: number, k: number
   const n = f & F_BEAM2 ? 2 : f & F_BEAM1 ? 1 : 0;
   c.beamLen.length = n;
   for (let i = 0; i < n; i++) c.beamLen[i] = b[at + 38 + i];
+  c.cloak = b[at + 40];
 }
 
 // ------------------------------------------------------------------ the rest of the world
