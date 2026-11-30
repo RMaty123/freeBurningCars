@@ -180,10 +180,13 @@ export class Hud {
         p.laser.style.transform = `scaleX(${k})`;
         p.laser.className = c.beam > 0 ? 'fire' : c.charge >= full ? 'full' : '';
       }
-      // the C4 shows SET while the charge is lying out there: the magazine is empty but the button still does something
+      // the C4 shows SET while the charge is lying out there, plus the spares still waiting in the bag
       const planted = c.sec.id === 'c4' && c.c4 >= 0;
-      const show = planted ? -1 : c.secAmmo;
-      if (show !== sh.ammo) { sh.ammo = show; p.ammo.textContent = planted ? 'SET' : '×' + c.secAmmo; }
+      const show = planted ? -1 - c.secAmmo : c.secAmmo;
+      if (show !== sh.ammo) {
+        sh.ammo = show;
+        p.ammo.textContent = planted ? (c.secAmmo > 0 ? 'SET ×' + c.secAmmo : 'SET') : '×' + c.secAmmo;
+      }
       p.el.classList.toggle('armed', planted);
       if (p.lastSec !== c.sec.id) {
         p.lastSec = c.sec.id;
@@ -194,14 +197,19 @@ export class Hud {
       // the second FIRE 2 slot (junk) – its own icon and counter below the first one
       p.sec2.hidden = !c.sec2;
       if (c.sec2) {
-        if (c.secAmmo2 !== sh.ammo2) { sh.ammo2 = c.secAmmo2; p.ammo2.textContent = '×' + c.secAmmo2; }
+        const planted2 = c.sec2.id === 'c4' && c.c4 >= 0;
+        const show2 = planted2 ? -1 - c.secAmmo2 : c.secAmmo2;
+        if (show2 !== sh.ammo2) {
+          sh.ammo2 = show2;
+          p.ammo2.textContent = planted2 ? (c.secAmmo2 > 0 ? 'SET ×' + c.secAmmo2 : 'SET') : '×' + c.secAmmo2;
+        }
         if (p.lastSec2 !== c.sec2.id) {
           p.lastSec2 = c.sec2.id;
           const g = p.icon2.getContext('2d')!;
           g.clearRect(0, 0, 64, 64);
           drawPickupIcon(g, c.sec2.id, 32, 32, 22, SEC_COLORS[c.sec2.id]);
         }
-        p.sec2.classList.toggle('noammo', c.secAmmo2 === 0);
+        p.sec2.classList.toggle('noammo', c.secAmmo2 === 0 && !planted2);
       }
       p.el.classList.toggle('noammo', c.secAmmo === 0 && !planted);
       p.warn.classList.toggle('on', c.wrongWay > 1);

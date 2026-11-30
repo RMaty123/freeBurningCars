@@ -5,7 +5,7 @@ The game runs in a browser on a PC / TV, **the phones are the controllers** – 
 Its own Node.js server – no AirConsole and no internet needed.
 
 - up to **4 players** in split screen + **0 to 7 AI rivals** as you set them (at most 8 cars on track)
-- **4 primary weapons to choose from** (a minigun, a heavy machine gun, a pair of lasers on the doors, an EMP transmitter) and **4 secondary ones** (homing rockets, mines, balls poured out in eights, a grappling hook), plus repair, nitro, a force shield, an anti-overtaking blocker, invisibility and one C4 charge a race that takes a quarter of the map with it
+- **4 primary weapons to choose from** (a minigun, a heavy machine gun, a pair of lasers on the doors, an EMP transmitter) and **4 secondary ones** (homing rockets, mines, balls poured out in eights, a grappling hook), plus repair, nitro, a force shield, an anti-overtaking blocker, invisibility and a C4 charge that takes a quarter of the map with it
 - **5 tracks**: Sunset Canyon (a desert at sunset), Neon City (a night city), Alpine Rush (forest and mountains), Ghost Runway (an abandoned airport at night) and Test Strip (an eight-lane test oval)
 - **12 cars** that really do drive differently – from a formula car and a hypercar to a truck (up to a 1.6× difference per lap)
 - two-tone paint, four paint finishes, brake discs with coloured calipers – every car looks different
@@ -293,7 +293,7 @@ Every secondary has **its own colour**, so they can be told apart at a glance in
 | **SHIELD** | wraps the car in a force field for 4 s that swallows every hit. It shoots at nobody | 2 uses, a crate adds 1 (cap 3) |
 | **BLOCKER** | raises an energy wall across the track behind the car for 5 s – whoever is behind it does not get past | 2 uses, a crate adds 1 (cap 3) |
 | **INVISIBLE** | the car vanishes for 5 s – nobody sees it and nothing can lock onto it | 2 uses, a crate adds 1 (cap 3) |
-| **C4** | press once to plant it, press again and a quarter of the map goes up | **one** for the whole race, no crate brings it back |
+| **C4** | press once to plant it, press again and a quarter of the map goes up | 1 charge, a crate adds 1 (cap 3) – one armed at a time |
 
 A mine is dropped just behind the rear bumper and **arms for 0.8 s** – whoever laid it can drive over it in peace and **it never goes off under their own wheels**. Once armed it goes off for any other car that gets closer than 2.2 m to its centre. It lies there for 30 seconds and then disappears by itself, so the track does not silt up. A blast (your own or somebody else's) **sets off the other mines in range**, so a laid heap goes off one after another. The delay between drops is 0.22 s, so they can be poured out like beads – and because there are 20 of them, a whole corner can be mined.
 
@@ -406,9 +406,9 @@ Measured on one car chased by a pack of four bots for 25 s with no crates on the
 * **the track itself.** Lava still burns and you can still drown. Invisibility is against being seen, not against the island.
 * **being wrecked.** A wreck is always visible – whoever takes you down sees what they hit.
 
-**THE C4** is the one weapon you get **once a race**. No crate refills it, both FIRE 2 slots cannot stack it, and the whole of it comes down to picking a moment. The first press drops the charge behind the car and leaves it there: nothing drives it off, nothing times it out, and **no other explosion sets it off** – somebody else's rocket landing on it will not waste your one chance. The second press is the one that matters.
+**THE C4** is the one weapon that works in two presses. You start the race with one charge and **every ammo crate adds another, up to three in the bag** – but **only one is ever armed at a time**: the first press drops the charge behind the car, the second sets it off, and only then does the next one come out of the bag. So a full bag means three blasts one after another, never three at once. A planted charge stays exactly where it was put: nothing drives it off, nothing times it out, and **no other explosion sets it off** – somebody else's rocket landing on it will not waste the charge. The second press is the one that matters.
 
-While it is lying there, only you can see it: a column of light and a slowly turning marker stand over it in **your window and nobody else's**, the same way invisibility works in reverse. Your weapon box swaps its ammo count for a pulsing **SET**. Then you drive on and wait.
+While it is lying there, only you can see it: a column of light and a slowly turning marker stand over it in **your window and nobody else's**, the same way invisibility works in reverse. Your weapon box swaps its ammo count for a pulsing **SET**, and when there are spares left in the bag it reads **SET ×2** – the same on the phone, so the button never looks dead while a charge is waiting out there. Then you drive on and wait.
 
 | | |
 | --- | --- |
@@ -442,7 +442,7 @@ So everything inside the radius goes, and one step outside it nothing does. **In
 
 On top of that: **every window whites out**, hardest for whoever was closest; the camera is thrown about for everyone within nearly twice the radius, not just those caught in it; and the sound is not a bigger bang but a longer one – the crack, then a wall of low noise rolling over you, then the ground still grumbling three seconds later.
 
-The AI uses its weapon according to what it got: it sends a rocket at a target ahead, the hook at somebody pulling away (and further than 12 m, so it is worth it), it drops mines and balls only when somebody is sitting on its tail, it saves the repair for when it is below 45 % bodywork, it fires nitro on a straight, it switches the shield on only when it is taking hits (below 70 % bodywork or within 2.5 s of a hit), it raises the blocker only when somebody really is on its tail (within 26 m), it vanishes when it is being shot at or has somebody on its bumper, and it plants the C4 when somebody is close behind and then waits – it only presses the second time once a rival is within half the blast and it is itself more than three quarters of it away, because a bot blowing itself up is not clever. Bots only get attacking weapons in the main slot – a bot that could only repair would bother nobody in a race.
+The AI uses its weapon according to what it got: it sends a rocket at a target ahead, the hook at somebody pulling away (and further than 12 m, so it is worth it), it drops mines and balls only when somebody is sitting on its tail, it saves the repair for when it is below 45 % bodywork, it fires nitro on a straight, it switches the shield on only when it is taking hits (below 70 % bodywork or within 2.5 s of a hit), it raises the blocker only when somebody really is on its tail (within 26 m), it vanishes when it is being shot at or has somebody on its bumper, and it plants the C4 when somebody is close behind and then waits – it only presses the second time once a rival is within half the blast and it is itself more than three quarters of it away, because a bot blowing itself up is not clever, and with a spare in the bag it plants the next one the same way. Bots only get attacking weapons in the main slot – a bot that could only repair would bother nobody in a race.
 
 ### Two FIRE 2 weapons at once
 

@@ -269,15 +269,20 @@ socket.on('host:msg', (m: HostMsg) => {
     // FIRE 2: with one weapon the whole button, with two it splits (first on the left, second on the right)
     secSplit = m.sec2 !== undefined;
     $('b-sec').classList.toggle('split', secSplit);
+    // a planted C4 reads SET instead of a round count: the magazine may be empty, but the press still
+    // has something to do – and any spares from the crates are shown next to it
+    const count = (n: number, set: boolean) => (set ? (n > 0 ? ' SET ×' + n : ' SET') : ' ×' + n);
+    const setA = m.sec === 'c4' && !!m.set;
+    const setB = m.sec2 === 'c4' && !!m.set;
     if (secSplit) {
-      $('sec-ammo-a').textContent = SEC_LABEL[m.sec] + ' ×' + m.ammo;
-      $('sec-ammo-b').textContent = SEC_LABEL[m.sec2!] + ' ×' + (m.ammo2 ?? 0);
-      $('sec-a').classList.toggle('empty', m.ammo === 0);
-      $('sec-b').classList.toggle('empty', (m.ammo2 ?? 0) === 0);
+      $('sec-ammo-a').textContent = SEC_LABEL[m.sec] + count(m.ammo, setA);
+      $('sec-ammo-b').textContent = SEC_LABEL[m.sec2!] + count(m.ammo2 ?? 0, setB);
+      $('sec-a').classList.toggle('empty', m.ammo === 0 && !setA);
+      $('sec-b').classList.toggle('empty', (m.ammo2 ?? 0) === 0 && !setB);
       $('b-sec').classList.remove('empty');
     } else {
-      $('sec-ammo').textContent = SEC_LABEL[m.sec] + ' ×' + m.ammo;
-      $('b-sec').classList.toggle('empty', m.ammo === 0);
+      $('sec-ammo').textContent = SEC_LABEL[m.sec] + count(m.ammo, setA);
+      $('b-sec').classList.toggle('empty', m.ammo === 0 && !setA);
     }
     const chg = $('fire-chg');
     const lvl = m.beam > 0 ? m.beam : m.charge;

@@ -168,6 +168,8 @@ export type HostMsg =
       /** the second FIRE 2 weapon, when the car has one – the button then splits into two halves */
       sec2?: SecKind;
       ammo2?: number;
+      /** a C4 charge is planted and waiting – the next press sets it off, so the button is not dead */
+      set?: boolean;
       dead: boolean;
       finished: boolean;
       /** laser charge 0…1 (0 for the other weapons) */

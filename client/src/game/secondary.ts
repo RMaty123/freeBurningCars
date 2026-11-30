@@ -14,7 +14,8 @@
  * `shield` = a force field around the car: swallows every hit for a while,
  * `block`  = an energy wall across the track behind the car: whoever is behind it does not get past,
  * `cloak`  = invisibility: for a few seconds nobody sees the car and nothing can lock onto it,
- * `c4`     = one charge for the whole race: the first press plants it, the second takes out a quarter of the map.
+ * `c4`     = a demolition charge: the first press plants it, the second takes out a quarter of the map;
+ *            only one lies armed at a time, the spares wait in the bag.
  *
  * Five of them shoot at nobody – they are used on yourself. In the data, `self` marks them.
  */

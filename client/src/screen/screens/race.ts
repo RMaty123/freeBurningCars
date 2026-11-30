@@ -272,7 +272,7 @@ export class RaceScreen implements Screen {
           kills: sim.track.def.open ? car.kills : undefined,
           engine: !car.engineOff, engineSw: this.engineSwitch(), braking: car.assistK > 0.05,
           hp: Math.max(0, car.hp / car.stats.hp), nitro: car.nitro, sec: car.sec.id, ammo: car.secAmmo,
-          sec2: car.sec2?.id, ammo2: car.sec2 ? car.secAmmo2 : undefined,
+          sec2: car.sec2?.id, ammo2: car.sec2 ? car.secAmmo2 : undefined, set: car.c4 >= 0 || undefined,
           dead: car.dead, finished: car.finished,
           charge: car.gun.chargeMax ? car.charge / car.gun.chargeMax : 0,
           beam: car.beamT > 0 ? car.beam / car.beamT : 0,

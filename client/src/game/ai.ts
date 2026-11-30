@@ -350,7 +350,7 @@ function secPause(sim: Sim, g: SecStats): number {
   if (g.id === 'rocket') return 3 + sim.rnd() * 5;
   if (g.id === 'hook') return 2.5 + sim.rnd() * 3.5;
   if (g.self) return (g.guard ?? g.wall ?? g.hide ?? g.boost ?? 2) + 3 + sim.rnd() * 3;
-  // the C4 checks often: it is planted once and from then on it is only waiting for the right moment
+  // the C4 checks often: once it is planted it is only waiting for the right moment to set it off
   if (g.id === 'c4') return 0.4;
   return 1.2 + sim.rnd() * 2.4;
 }
