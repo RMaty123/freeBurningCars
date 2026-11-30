@@ -86,9 +86,9 @@ export const CAR_N = 32;
  * The part that hardly ever changes – the lap, the position, the ammo. It travels in its own block
  * and only when something in it has actually moved, which is a few times a lap instead of twenty
  * times a second.
- *   0 lap  1 rank  2 place  3 kills  4 secAmmo  5 secAmmo2  6 bestLap
+ *   0 lap  1 rank  2 place  3 kills  4 secAmmo  5 secAmmo2  6 bestLap  7 c4
  */
-export const CAR_S = 7;
+export const CAR_S = 8;
 
 /** Flags of one car, so the booleans do not each take a whole number. */
 const F_AIR = 1, F_DEAD = 2, F_NITRO = 4, F_DRIFT = 8, F_FIN = 16, F_ENGOFF = 32, F_BEAM1 = 64, F_BEAM2 = 128;
@@ -115,7 +115,7 @@ export interface MirrorSnap {
   // dropped, and with them the state that was never repeated.)
   /** cars, CAR_S numbers each – the lap, the position, the ammo */
   s?: number[];
-  /** mines and balls: x, y, z, gy, roll, yaw, arm, fuse, id, 0 = mine / 1 = ball */
+  /** what is lying on the track: x, y, z, gy, roll, yaw, arm, fuse, id, 0 = mine / 1 = ball / 2 = C4 */
   d?: number[];
   /** volcanic bombs: x, y, z, gy, eta */
   m?: number[];
@@ -144,12 +144,12 @@ export function packCar(c: Car, out: number[]) {
 }
 
 export function packCarSlow(c: Car, out: number[]) {
-  out.push(c.lap, c.rank, c.place, c.kills, c.secAmmo, c.secAmmo2, q(c.bestLap));
+  out.push(c.lap, c.rank, c.place, c.kills, c.secAmmo, c.secAmmo2, q(c.bestLap), c.c4);
 }
 
 export function applyCarSlow(c: Car, b: number[], at: number) {
   c.lap = b[at]; c.rank = b[at + 1]; c.place = b[at + 2]; c.kills = b[at + 3];
-  c.secAmmo = b[at + 4]; c.secAmmo2 = b[at + 5]; c.bestLap = b[at + 6];
+  c.secAmmo = b[at + 4]; c.secAmmo2 = b[at + 5]; c.bestLap = b[at + 6]; c.c4 = b[at + 7];
 }
 
 /** The shortest way round a circle – a car turning past north must not spin the long way about. */
@@ -212,7 +212,8 @@ export function packDrops(list: Drop[], max: number): number[] {
   const out: number[] = [];
   for (let i = 0; i < list.length && i < max; i++) {
     const d = list[i];
-    out.push(q(d.x), q(d.y), q(d.z), q(d.gy), q(d.roll), q(d.yaw), q(d.arm), q(d.fuse), d.id, d.def.id === 'ball' ? 1 : 0);
+    out.push(q(d.x), q(d.y), q(d.z), q(d.gy), q(d.roll), q(d.yaw), q(d.arm), q(d.fuse), d.id,
+      d.def.id === 'ball' ? 1 : d.def.id === 'c4' ? 2 : 0);
   }
   return out;
 }
@@ -244,11 +245,12 @@ export function packBombs(list: Bomb[], max: number): number[] {
   return out;
 }
 
-/** The mine and the ball differ only in their numbers, and those live in the weapon list. */
-export const DROP_DEFS = {
-  mine: SECONDARIES.find((s) => s.id === 'mine')!,
-  ball: SECONDARIES.find((s) => s.id === 'ball')!,
-};
+/** What is lying on the track differs only in its numbers, and those live in the weapon list. */
+export const DROP_DEFS = [
+  SECONDARIES.find((s) => s.id === 'mine')!,
+  SECONDARIES.find((s) => s.id === 'ball')!,
+  SECONDARIES.find((s) => s.id === 'c4')!,
+];
 
 // ------------------------------------------------------------------ everything around the race
 

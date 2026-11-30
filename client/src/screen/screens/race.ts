@@ -320,7 +320,24 @@ export class RaceScreen implements Screen {
           if ((e.kind === 'shield' || e.kind === 'block' || e.kind === 'cloak') && s.cars[e.car].pid) {
             hud.message(e.car, e.kind === 'shield' ? 'SHIELD' : e.kind === 'block' ? 'BLOCKER' : 'INVISIBLE', 'gold small', 1.1);
           }
+          if (e.kind === 'c4' && s.cars[e.car].pid) {
+            hud.message(e.car, 'C4 PLANTED · PRESS AGAIN', 'gold small', 2.2);
+            app.session.buzz(app.session.players.get(s.cars[e.car].pid!), 40);
+          }
           break;
+        case 'nuke': {
+          // every window gets the white-out, hardest for whoever was closest to it
+          for (const c of s.cars) {
+            if (!c.pid) continue;
+            const k = 1 - Math.min(1, Math.hypot(c.x - e.x, c.z - e.z) / (e.r * 1.5));
+            if (k > 0) hud.flash(c.id, 0.25 + k * 0.75);
+          }
+          if (s.cars[e.car].pid) {
+            hud.message(e.car, 'FIRE IN THE HOLE', 'gold', 2.2);
+            app.session.buzz(app.session.players.get(s.cars[e.car].pid!), 220);
+          }
+          break;
+        }
         case 'pickup':
           if (s.cars[e.car].pid) {
             const label = { repair: '+ REPAIR', rocket: '+ ROCKETS', nitro: 'BOOST ×1.7' }[e.kind];

@@ -10,9 +10,9 @@ import { MAX_DROPS, type Car, type PickupKind, type Sim, type SimEvent } from '.
 import type { Track } from '../game/track';
 import { SURFACES, type SurfaceId } from '../game/terrain';
 import { buildCar, CarVisual, disposeCar, setWrecked } from './carModel';
-import { ballParts, BALL_COLORS, BALL_R, HOOK_COLORS, hookHeadParts, mergeParts, MINE_COLORS, mineParts, ROCKET_COLORS } from './secModel';
+import { ballParts, BALL_COLORS, BALL_R, C4_COLORS, c4Parts, HOOK_COLORS, hookHeadParts, mergeParts, MINE_COLORS, mineParts, ROCKET_COLORS } from './secModel';
 import { Effects, pointScale } from './effects';
-import { barrierTexture, headlightTexture, nameTagTexture, PICKUP_HEX, pickupTexture, blobTexture } from './textures';
+import { barrierTexture, headlightTexture, nameTagTexture, PICKUP_HEX, pickupTexture, scorchTexture, blobTexture } from './textures';
 import { buildWorld, World } from './world';
 
 export interface ViewRect { x: number; y: number; w: number; h: number; carId: number; }
@@ -27,6 +27,12 @@ interface CarView {
   smokeAcc: number; tireAcc: number; fireAcc: number; dustAcc: number;
   /** revs of the minigun barrel bundle (rad/s) – it spins up while firing and then winds down */
   gunSpin: number;
+}
+
+/** A C4 blast in progress: the meshes and how far through it is. */
+interface Blast {
+  ball: THREE.Mesh; ring: THREE.Mesh; wall: THREE.Mesh; scorch: THREE.Mesh;
+  t: number; r: number; x: number; y: number; z: number;
 }
 
 interface Rig {
@@ -96,6 +102,12 @@ export class GameView {
   private mineLight: THREE.InstancedMesh | null = null;
   /** balls: the shell and the red stripes */
   private balls: THREE.InstancedMesh[] = [];
+  /** planted C4 charges – at most one per car, so a handful */
+  private c4s: THREE.InstancedMesh[] = [];
+  private c4Light: THREE.InstancedMesh | null = null;
+  /** the marker above your own charge: nobody else's window shows it */
+  private c4Marks: { g: THREE.Group; owner: number }[] = [];
+  private c4MarkN = 0;
   /** expanding EMP waves: a ring at car height and another along the ground (one pair per wave) */
   private waves: THREE.Mesh[] = [];
   private waveRings: THREE.Mesh[] = [];
@@ -110,6 +122,10 @@ export class GameView {
   /** the shield force field (one per car that has it on) */
   private guards: THREE.Group[] = [];
   private guardGeo: THREE.BufferGeometry | null = null;
+  /** C4 blasts in progress: the parts of them too big to be made of particles */
+  private blasts: Blast[] = [];
+  private nukeGeo: { ball: THREE.BufferGeometry; ring: THREE.BufferGeometry; wall: THREE.BufferGeometry; disc: THREE.BufferGeometry } | null = null;
+  private scorchTex: THREE.Texture | null = null;
   /** invisibility: the ids of the cars that are cloaked right now, and the shimmer each one gets */
   private cloaked: number[] = [];
   private cloaks: THREE.Mesh[] = [];
@@ -178,6 +194,22 @@ export class GameView {
       if (mat === lightMat) this.mineLight = im;
       this.mines.push(im);
     }
+    // the C4: there are never more than eight of them, one per car
+    const cp = c4Parts();
+    const c4Mats: [THREE.BufferGeometry[], THREE.Material][] = [
+      [cp.metal, new THREE.MeshStandardMaterial({ color: C4_COLORS.metal, metalness: 0.75, roughness: 0.4 })],
+      [cp.dark, new THREE.MeshStandardMaterial({ color: C4_COLORS.dark, metalness: 0.4, roughness: 0.7 })],
+      [cp.stripe, new THREE.MeshStandardMaterial({ color: C4_COLORS.stripe, metalness: 0.05, roughness: 0.85 })],
+      [cp.glow, new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false })],
+    ];
+    for (const [parts, mat] of c4Mats) {
+      const geo = mergeParts(parts);
+      if (!geo) continue;
+      const im = new THREE.InstancedMesh(geo, mat, 8);
+      im.castShadow = !(mat instanceof THREE.MeshBasicMaterial);
+      if (mat instanceof THREE.MeshBasicMaterial) this.c4Light = im;
+      this.c4s.push(im);
+    }
     // balls: there are many of them and they are small, so no shadows – otherwise they would needlessly cost a frame
     const bp = ballParts();
     const ballMats: [THREE.BufferGeometry[], THREE.Material][] = [
@@ -207,7 +239,7 @@ export class GameView {
     const hookGeo = mergeParts(hookHeadParts())!;
     this.hookHeads = new THREE.InstancedMesh(hookGeo, new THREE.MeshStandardMaterial({ color: HOOK_COLORS.metal, metalness: 0.85, roughness: 0.3 }), MAX_HOOKS);
     this.hookHeads.castShadow = true;
-    for (const m of [this.bullets, this.rockets, ...this.mines, ...this.balls, this.hookHeads, this.bombRocks, this.bombMarks]) {
+    for (const m of [this.bullets, this.rockets, ...this.mines, ...this.balls, ...this.c4s, this.hookHeads, this.bombRocks, this.bombMarks]) {
       m.count = 0;
       m.frustumCulled = false;
       this.scene.add(m);
@@ -283,6 +315,10 @@ export class GameView {
     for (const c of this.cars) { this.carGroup.remove(c.v.root); disposeCar(c.v); (c.tag.material as THREE.SpriteMaterial).map?.dispose(); c.tag.material.dispose(); }
     this.cars = [];
     this.effects.clear();
+    for (const b of this.blasts) {
+      for (const o of [b.ball, b.ring, b.wall, b.scorch]) { this.scene.remove(o); (o.material as THREE.Material).dispose(); }
+    }
+    this.blasts.length = 0;
     const night = !!this.world?.theme.night;
     for (const c of sim.cars) {
       const v = buildCar(c.stats.shape, c.color, c.gun, c.sec);
@@ -430,6 +466,149 @@ export class GameView {
   }
 
   /**
+   * The beacon over a planted charge: a column of light, a ring on the ground and a slowly turning
+   * marker above it. Only the car that planted it ever sees this – render() decides that per window –
+   * because a charge everybody could see would never catch anybody.
+   */
+  private c4Mark(i: number): { g: THREE.Group; owner: number } {
+    let mk = this.c4Marks[i];
+    if (mk) return mk;
+    const mat = (o: number) => new THREE.MeshBasicMaterial({
+      color: C4_COLORS.glow, transparent: true, opacity: o, depthWrite: false,
+      blending: THREE.AdditiveBlending, toneMapped: false, fog: false, side: THREE.DoubleSide,
+    });
+    const g = new THREE.Group();
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 9, 8, 1, true), mat(0.26));
+    col.position.y = 4.6;
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.78, 1.05, 30).rotateX(-Math.PI / 2), mat(0.5));
+    ring.position.y = 0.25;
+    const top = new THREE.Mesh(new THREE.OctahedronGeometry(0.5), mat(0.85));
+    top.position.y = 9.5;
+    for (const o of [col, ring, top]) { o.frustumCulled = false; o.renderOrder = 12; }
+    g.add(col, ring, top);
+    g.visible = false;
+    this.scene.add(g);
+    mk = { g, owner: -1 };
+    this.c4Marks[i] = mk;
+    return mk;
+  }
+
+  /** Places a beacon over every planted charge; whose window each belongs in is settled in render(). */
+  private markC4(sim: Sim, t: number) {
+    let n = 0;
+    for (const m of sim.drops) {
+      if (m.def.id !== 'c4' || n >= 8) continue;
+      const mk = this.c4Mark(n);
+      mk.owner = m.owner;
+      mk.g.position.set(m.x, m.gy, m.z);
+      const beat = 0.5 + 0.5 * Math.sin(t * 3.4 + m.id);
+      const [col, ring, top] = mk.g.children as THREE.Mesh[];
+      (col.material as THREE.MeshBasicMaterial).opacity = 0.14 + 0.16 * beat;
+      const rs = 1 + beat * 0.5;
+      ring.scale.set(rs, 1, rs);
+      (ring.material as THREE.MeshBasicMaterial).opacity = 0.55 * (1 - beat * 0.6);
+      top.rotation.set(t * 0.9, t * 1.3, 0);
+      top.position.y = 9.5 + Math.sin(t * 2.2 + m.id) * 0.35;
+      n++;
+    }
+    for (let i = n; i < this.c4Marks.length; i++) this.c4Marks[i].g.visible = false;
+    this.c4MarkN = n;
+  }
+
+  /**
+   * A C4 blast. The particles do the fire and the smoke; these four meshes do what particles cannot:
+   *   ball    the fireball itself – a sphere that swells and burns down from white to dark red
+   *   ring    the shock front along the ground, racing out to the full radius
+   *   wall    the same front seen from the side: a low wall of lit dust running outward with it
+   *   scorch  what is left when it is all over, and it stays
+   */
+  private addBlast(x: number, y: number, z: number, r: number) {
+    this.nukeGeo ??= {
+      ball: new THREE.IcosahedronGeometry(1, 3),
+      ring: new THREE.RingGeometry(0.82, 1, 72).rotateX(-Math.PI / 2),
+      wall: new THREE.CylinderGeometry(1, 1, 1, 72, 1, true),
+      disc: new THREE.CircleGeometry(1, 56).rotateX(-Math.PI / 2),
+    };
+    this.scorchTex ??= scorchTexture();
+    const g = this.nukeGeo;
+    const lit = (geo: THREE.BufferGeometry, color: number, side: THREE.Side = THREE.FrontSide) => {
+      const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
+        color, transparent: true, opacity: 1, depthWrite: false, side,
+        blending: THREE.AdditiveBlending, toneMapped: false, fog: false,
+      }));
+      m.frustumCulled = false;
+      m.renderOrder = 12;
+      this.scene.add(m);
+      return m;
+    };
+    const ball = lit(g.ball, 0xffffff);
+    const ring = lit(g.ring, 0xffc070, THREE.DoubleSide);
+    const wall = lit(g.wall, 0xff8a3c, THREE.DoubleSide);
+    const scorch = new THREE.Mesh(g.disc, new THREE.MeshBasicMaterial({
+      map: this.scorchTex, transparent: true, opacity: 0, depthWrite: false,
+      polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, fog: true,
+    }));
+    scorch.frustumCulled = false;
+    scorch.renderOrder = 3;
+    scorch.position.set(x, y + 0.12, z);
+    scorch.scale.setScalar(r * 0.34);
+    this.scene.add(scorch);
+    this.blasts.push({ ball, ring, wall, scorch, t: 0, r, x, y, z });
+  }
+
+  /** One frame of every blast still running. */
+  private stepBlasts(dt: number) {
+    for (let i = this.blasts.length - 1; i >= 0; i--) {
+      const b = this.blasts[i];
+      b.t += dt;
+      const t = b.t, r = b.r, u = r / 130;
+
+      // the fireball: almost instant, then it burns down and drifts up as it goes dark
+      const ballLife = 1.6;
+      if (t < ballLife) {
+        const k = t / ballLife;
+        const rad = r * 0.3 * (1 - Math.exp(-t * 8)) * (1 + k * 0.5);
+        b.ball.visible = true;
+        b.ball.position.set(b.x, b.y + 8 * u + k * 34 * u, b.z);
+        b.ball.scale.setScalar(Math.max(0.01, rad));
+        const m = b.ball.material as THREE.MeshBasicMaterial;
+        // white → yellow → orange → a dull red that the smoke swallows
+        m.color.setRGB(1, Math.max(0.07, 1 - k * 1.5), Math.max(0.02, 1 - k * 3.4));
+        m.opacity = t < 0.08 ? 1 : Math.max(0, 1 - ((t - 0.08) / (ballLife - 0.08)) ** 1.4);
+      } else b.ball.visible = false;
+
+      // the shock front, along the ground and standing up from it – both reach the full radius
+      const waveLife = 1.15;
+      if (t < waveLife) {
+        const k = t / waveLife;
+        const rad = Math.max(0.01, r * k ** 0.62);
+        const fade = (1 - k) ** 1.5;
+        b.ring.visible = true;
+        b.ring.position.set(b.x, b.y + 0.5, b.z);
+        b.ring.scale.set(rad, 1, rad);
+        (b.ring.material as THREE.MeshBasicMaterial).opacity = 0.85 * fade;
+        b.wall.visible = true;
+        const h = (3 + k * 26) * u;
+        b.wall.position.set(b.x, b.y + h / 2, b.z);
+        b.wall.scale.set(rad, h, rad);
+        (b.wall.material as THREE.MeshBasicMaterial).opacity = 0.3 * fade;
+      } else { b.ring.visible = false; b.wall.visible = false; }
+
+      // the scorch comes up quickly and then sits there for half a minute
+      const sm = b.scorch.material as THREE.MeshBasicMaterial;
+      sm.opacity = t < 0.5 ? (t / 0.5) * 0.85 : 0.85 * Math.max(0, 1 - (t - 0.5) / 34);
+
+      if (t > 35) {
+        for (const o of [b.ball, b.ring, b.wall, b.scorch]) {
+          this.scene.remove(o);
+          (o.material as THREE.Material).dispose();
+        }
+        this.blasts.splice(i, 1);
+      }
+    }
+  }
+
+  /**
    * The shimmer of invisibility `i`: a bare wire shell. It is shown only in the window of the car
    * that is cloaked – the others must see nothing at all, otherwise the glow would give it away.
    */
@@ -515,6 +694,19 @@ export class GameView {
           this.shakeCar(e.a, Math.min(0.8, e.force * 0.05));
           this.shakeCar(e.b, Math.min(0.8, e.force * 0.05));
           break;
+        case 'nuke': {
+          // The C4. Everybody feels this one: the ground wave carries far beyond what it can reach,
+          // so even a car on the other side of the map gets a shove of the camera.
+          this.addBlast(e.x, e.y, e.z, e.r);
+          fx.nuke(e.x, e.y, e.z, e.r);
+          for (const r of this.rigs) {
+            if (r.carId < 0) continue;
+            const c = sim.cars[r.carId];
+            const k = Math.max(0, 1 - Math.hypot(c.x - e.x, c.z - e.z) / (e.r * 1.8));
+            if (k > 0) r.shake = Math.max(r.shake, 0.3 + 2 * k * k);
+          }
+          break;
+        }
         case 'boom':
           fx.explosion(e.x, e.z, e.size, e.y ?? 0);
           for (const r of this.rigs) {
@@ -545,6 +737,7 @@ export class GameView {
     this.time += dt;
     const fx = this.effects;
     const t = this.time;
+    this.stepBlasts(dt);
 
     sim.cars.forEach((c, i) => {
       const cv = this.cars[i];
@@ -738,7 +931,22 @@ export class GameView {
     // mines and balls lie in one list, but each is drawn with its own set of meshes
     n = 0;
     let nb = 0;
+    let nc = 0;
     for (const m of sim.drops) {
+      if (m.def.id === 'c4') {
+        if (nc >= 8) continue;
+        d.position.set(m.x, m.gy, m.z);
+        d.rotation.set(0, m.yaw, 0);
+        // it settles into place in the first moment after being planted
+        d.scale.setScalar(m.arm > 0 ? 0.8 + 0.2 * (1 - m.arm / (m.def.arm ?? 0.3)) : 1);
+        d.updateMatrix();
+        for (const im of this.c4s) im.setMatrixAt(nc, d.matrix);
+        // the light blinks slowly, the way something live and waiting does
+        const bl = 0.3 + 0.7 * (0.5 + 0.5 * Math.sin(t * 4.5 + m.id));
+        this.c4Light?.setColorAt(nc, this.tmpColor.setHex(C4_COLORS.glow).multiplyScalar(0.3 + 1.1 * bl));
+        nc++;
+        continue;
+      }
       if (m.def.id === 'ball') {
         if (nb >= MAX_DROPS) continue;
         d.position.set(m.x, m.gy + m.y + BALL_R, m.z);
@@ -767,6 +975,12 @@ export class GameView {
     }
     const hadBalls = this.balls[0]?.count ?? 0;
     if (nb || hadBalls) for (const im of this.balls) { im.count = nb; im.instanceMatrix.needsUpdate = true; }
+    const hadC4 = this.c4s[0]?.count ?? 0;
+    if (nc || hadC4) {
+      for (const im of this.c4s) { im.count = nc; im.instanceMatrix.needsUpdate = true; }
+      if (this.c4Light?.instanceColor) this.c4Light.instanceColor.needsUpdate = true;
+    }
+    this.markC4(sim, t);
 
     // hooks: the head in the air and the taut rope from the launcher on the bonnet
     this.ropes.forEach((m) => (m.visible = false));
@@ -1110,9 +1324,12 @@ export class GameView {
         const sh = this.cloaks[i];
         if (sh) sh.visible = mine;
       }
+      // the beacon over a planted charge belongs to whoever planted it, and to nobody else
+      for (let i = 0; i < this.c4MarkN; i++) this.c4Marks[i].g.visible = this.c4Marks[i].owner === r.carId;
       rn.render(this.scene, cam);
       if (own) own.tag.visible = was;
     }
+    for (let i = 0; i < this.c4MarkN; i++) this.c4Marks[i].g.visible = false;
     // put the cloaked cars back, so a window drawn outside this loop (a preview) is not left with holes
     for (let i = 0; i < this.cloaked.length; i++) {
       const cv = this.cars[this.cloaked[i]];

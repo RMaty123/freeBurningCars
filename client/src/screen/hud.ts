@@ -14,7 +14,7 @@ interface Panel {
   hp: HTMLElement; nitro: HTMLElement; laser: HTMLElement; laserBar: HTMLElement; ammo: HTMLElement; icon: HTMLCanvasElement;
   /** the second FIRE 2 weapon – shown only on cars that have it */
   sec2: HTMLElement; ammo2: HTMLElement; icon2: HTMLCanvasElement; lastSec2: string;
-  msg: HTMLElement; warn: HTMLElement; dmg: HTMLElement;
+  msg: HTMLElement; warn: HTMLElement; dmg: HTMLElement; flash: HTMLElement; flashT: number;
   /** the player's own radar (open ground only – every window has one) */
   radar: HTMLCanvasElement | null; rctx: CanvasRenderingContext2D | null;
   msgT: number; lastSec: string; lastHp: number;
@@ -25,7 +25,7 @@ interface Panel {
 // every secondary weapon has its own colour, so the HUD icons do not get mixed up
 const SEC_COLORS: Record<string, string> = {
   rocket: '#ffc83c', mine: '#ff2a20', ball: '#f2f5fa', hook: '#49d0ff', repair: '#41d97a', nitro: '#49d0ff',
-  shield: '#7cd2ff', block: '#c77bff', cloak: '#6fe3c4',
+  shield: '#7cd2ff', block: '#c77bff', cloak: '#6fe3c4', c4: '#ff5a2b',
 };
 
 export class Hud {
@@ -94,7 +94,8 @@ export class Hud {
         ${open ? '<canvas class="v-radar" width="200" height="200"></canvas>' : ''}
         <div class="v-msg"></div>
         <div class="v-warn">◀ WRONG WAY ▶</div>
-        <div class="v-dmg"></div>`;
+        <div class="v-dmg"></div>
+        <div class="v-flash"></div>`;
       this.root.appendChild(el);
       const q = (s: string) => el.querySelector(s) as HTMLElement;
       q('.v-name').textContent = c.name;
@@ -106,7 +107,7 @@ export class Hud {
         ammo: q('.v-weapon b'), icon: q('.v-weapon canvas') as HTMLCanvasElement,
         sec2: q('.v-weapon.two'), ammo2: q('.v-weapon.two b'),
         icon2: q('.v-weapon.two canvas') as HTMLCanvasElement,
-        msg: q('.v-msg'), warn: q('.v-warn'), dmg: q('.v-dmg'),
+        msg: q('.v-msg'), warn: q('.v-warn'), dmg: q('.v-dmg'), flash: q('.v-flash'), flashT: 0,
         radar, rctx: radar ? radar.getContext('2d') : null,
         lastSec2: '',
         shown: { pos: -1, lap: -1, speed: -1, ammo: -1, ammo2: -1, hp: -1, nitro: -1 },
@@ -124,6 +125,12 @@ export class Hud {
     const S = this.mini.width, pad = 16;
     const scale = Math.min((S - pad * 2) / (maxX - minX), (S - pad * 2) / (maxZ - minZ));
     this.miniBounds = { minX, minZ, scale, ox: (S - (maxX - minX) * scale) / 2, oz: (S - (maxZ - minZ) * scale) / 2 };
+  }
+
+  /** A C4 went off in sight: white out this player's window, hardest for whoever was closest. */
+  flash(carId: number, k: number) {
+    const p = this.panels.find((x) => x.carId === carId);
+    if (p) p.flashT = Math.max(p.flashT, Math.min(1, k));
   }
 
   message(carId: number, text: string, cls = '', dur = 1.8) {
@@ -173,7 +180,11 @@ export class Hud {
         p.laser.style.transform = `scaleX(${k})`;
         p.laser.className = c.beam > 0 ? 'fire' : c.charge >= full ? 'full' : '';
       }
-      if (c.secAmmo !== sh.ammo) { sh.ammo = c.secAmmo; p.ammo.textContent = '×' + c.secAmmo; }
+      // the C4 shows SET while the charge is lying out there: the magazine is empty but the button still does something
+      const planted = c.sec.id === 'c4' && c.c4 >= 0;
+      const show = planted ? -1 : c.secAmmo;
+      if (show !== sh.ammo) { sh.ammo = show; p.ammo.textContent = planted ? 'SET' : '×' + c.secAmmo; }
+      p.el.classList.toggle('armed', planted);
       if (p.lastSec !== c.sec.id) {
         p.lastSec = c.sec.id;
         const g = p.icon.getContext('2d')!;
@@ -192,12 +203,17 @@ export class Hud {
         }
         p.sec2.classList.toggle('noammo', c.secAmmo2 === 0);
       }
-      p.el.classList.toggle('noammo', c.secAmmo === 0);
+      p.el.classList.toggle('noammo', c.secAmmo === 0 && !planted);
       p.warn.classList.toggle('on', c.wrongWay > 1);
       // a red flash on damage
       if (c.hp < p.lastHp - 0.5) { p.dmg.style.transition = 'none'; p.dmg.style.opacity = String(Math.min(0.85, 0.25 + (p.lastHp - c.hp) * 0.03)); }
       else if (p.dmg.style.opacity !== '0') { p.dmg.style.transition = 'opacity .5s'; p.dmg.style.opacity = '0'; }
       p.lastHp = c.hp;
+      // the white-out of a C4 going off nearby
+      if (p.flashT > 0) {
+        p.flashT = Math.max(0, p.flashT - dt * 1.9);
+        p.flash.style.opacity = String(p.flashT ** 1.6);
+      }
       p.el.classList.toggle('dead', c.dead);
       if (p.msgT > 0) { p.msgT -= dt; if (p.msgT <= 0) p.msg.className = 'v-msg'; }
     }

@@ -339,6 +339,14 @@ export class App {
         case 'shot': a.shot(this.volAt(e.x, e.z)); break;
         case 'hit': a.hit(this.volAt(e.x, e.z)); break;
         case 'boom': a.boom(this.volAt(e.x, e.z), e.size); break;
+        case 'nuke': {
+          // the usual falloff would turn a quarter of the map going up into a pop two streets away,
+          // so this one is measured against the blast's own radius and never drops below a rumble
+          let d = Infinity;
+          for (const c of s.cars) if (c.pid) d = Math.min(d, Math.hypot(c.x - e.x, c.z - e.z));
+          a.nuke(Number.isFinite(d) ? Math.max(0.3, 1 / (1 + (d / (e.r * 0.75)) ** 2)) : 0.3);
+          break;
+        }
         case 'crash': a.crash(this.volAt(e.x, e.z) * Math.min(1, e.force / 14)); break;
         case 'wall': a.crash(this.volAt(e.x, e.z) * Math.min(1, e.force / 16)); break;
         case 'pickup': a.pickup(this.volAt(e.x, e.z)); break;

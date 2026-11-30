@@ -180,12 +180,12 @@ export function aiThink(sim: Sim, c: Car, dt: number) {
       fire = ai.burstT > 0;
     }
     ai.secT -= dt;
-    if (c.secAmmo > 0 && ai.secT <= 0 && wantSecondary(sim, c, c.sec, 0.22, 90)) {
+    if (hasSec(c, c.sec, c.secAmmo) && ai.secT <= 0 && wantSecondary(sim, c, c.sec, 0.22, 90)) {
       sec = true;
       ai.secT = secPause(sim, c.sec);
     }
     ai.secT2 -= dt;
-    if (c.sec2 && c.secAmmo2 > 0 && ai.secT2 <= 0 && wantSecondary(sim, c, c.sec2, 0.22, 90)) {
+    if (c.sec2 && hasSec(c, c.sec2, c.secAmmo2) && ai.secT2 <= 0 && wantSecondary(sim, c, c.sec2, 0.22, 90)) {
       sec2 = true;
       ai.secT2 = secPause(sim, c.sec2);
     }
@@ -273,12 +273,12 @@ function aiRoam(sim: Sim, c: Car, dt: number, fx: number, fz: number) {
       fire = ai.burstT > 0;
     }
     ai.secT -= dt;
-    if (c.secAmmo > 0 && ai.secT <= 0 && wantSecondary(sim, c, c.sec, 0.24, 110)) {
+    if (hasSec(c, c.sec, c.secAmmo) && ai.secT <= 0 && wantSecondary(sim, c, c.sec, 0.24, 110)) {
       sec = true;
       ai.secT = secPause(sim, c.sec);
     }
     ai.secT2 -= dt;
-    if (c.sec2 && c.secAmmo2 > 0 && ai.secT2 <= 0 && wantSecondary(sim, c, c.sec2, 0.24, 110)) {
+    if (c.sec2 && hasSec(c, c.sec2, c.secAmmo2) && ai.secT2 <= 0 && wantSecondary(sim, c, c.sec2, 0.24, 110)) {
       sec2 = true;
       ai.secT2 = secPause(sim, c.sec2);
     }
@@ -293,6 +293,11 @@ function aiRoam(sim: Sim, c: Car, dt: number, fx: number, fz: number) {
  * (and far enough that reeling in is worth it), a mine and balls the other way round at whoever
  * sits on the rear bumper – otherwise it would just scatter them into thin air.
  */
+/** Is there anything to press for? An empty magazine still leaves a planted C4 to set off. */
+function hasSec(c: Car, g: SecStats, ammo: number): boolean {
+  return ammo > 0 || (g.id === 'c4' && c.c4 >= 0);
+}
+
 function wantSecondary(sim: Sim, c: Car, g: SecStats, cone: number, range: number): boolean {
   // repair and nitro are not fired at people: repair when things are bad, nitro on a straight
   if (g.id === 'repair') return c.hp < c.stats.hp * 0.45;
@@ -304,6 +309,20 @@ function wantSecondary(sim: Sim, c: Car, g: SecStats, cone: number, range: numbe
   if (g.id === 'shield') {
     // the shield goes on only when it is taking hits – otherwise it would burn out for nothing
     return c.guard <= 0.2 && (c.hp < c.stats.hp * 0.7 || sim.time - c.lastHitT < 2.5);
+  }
+  if (g.id === 'c4') {
+    const r = g.radius;
+    // nothing planted yet: put it down when somebody is close behind, they will be on it in a moment
+    if (c.c4 < 0) return tailgater(sim, c, 60);
+    const m = sim.drops.find((d) => d.id === c.c4);
+    if (!m) return false;
+    // never while we are still inside our own blast – a bot blowing itself up is not clever
+    if (Math.hypot(c.x - m.x, c.z - m.z) < r * 0.75) return false;
+    for (const o of sim.cars) {
+      if (o === c || o.dead || o.finished) continue;
+      if (Math.hypot(o.x - m.x, o.z - m.z) < r * 0.5) return true;
+    }
+    return false;
   }
   if (g.id === 'cloak') {
     // vanishing is worth it when it is being shot at or when somebody is sitting on its bumper
@@ -331,6 +350,8 @@ function secPause(sim: Sim, g: SecStats): number {
   if (g.id === 'rocket') return 3 + sim.rnd() * 5;
   if (g.id === 'hook') return 2.5 + sim.rnd() * 3.5;
   if (g.self) return (g.guard ?? g.wall ?? g.hide ?? g.boost ?? 2) + 3 + sim.rnd() * 3;
+  // the C4 checks often: it is planted once and from then on it is only waiting for the right moment
+  if (g.id === 'c4') return 0.4;
   return 1.2 + sim.rnd() * 2.4;
 }
 

@@ -76,9 +76,9 @@ export class GameAudio {
   }
 
   // ---------------------------------------------------------------- one-shot sounds
-  private burst(vol: number, dur: number, type: BiquadFilterType, f0: number, f1: number, q = 1) {
+  private burst(vol: number, dur: number, type: BiquadFilterType, f0: number, f1: number, q = 1, delay = 0) {
     if (!this.ready || vol < 0.004) return;
-    const ctx = this.ctx!, t = ctx.currentTime;
+    const ctx = this.ctx!, t = ctx.currentTime + delay;
     const src = ctx.createBufferSource();
     src.buffer = this.noise;
     src.loop = true;
@@ -153,6 +153,19 @@ export class GameAudio {
   barrier(vol: number) { this.tone(vol * 0.2, 0.45, 'sawtooth', 150, 90, 0.01); this.tone(vol * 0.12, 0.3, 'square', 300, 240, 0.05); }
   /** a car leaned into the blocker */
   barrierHit(vol: number) { this.burst(vol * 0.3, 0.12, 'bandpass', 700, 1800, 1.2); this.tone(vol * 0.2, 0.14, 'square', 260, 150); }
+  /**
+   * The C4. Not a bigger bang but a longer one: the crack of the charge, then a wall of low noise
+   * rolling over you, then the ground still grumbling a couple of seconds later.
+   */
+  nuke(vol: number) {
+    this.burst(vol * 1.0, 0.12, 'highpass', 2600, 900, 0.6);        // the crack itself
+    this.burst(vol * 1.0, 1.9, 'lowpass', 1800, 40, 0.9);           // the blast rolling out
+    this.tone(vol * 0.95, 1.7, 'sine', 90, 18);                     // the body of it
+    this.tone(vol * 0.7, 2.6, 'sine', 46, 12, 0.08);                // the part you feel rather than hear
+    this.burst(vol * 0.55, 2.8, 'lowpass', 320, 55, 0.5, 0.22);     // the rumble coming back off everything
+    this.tone(vol * 0.3, 3.4, 'triangle', 30, 10, 0.5);             // and the ground still settling
+  }
+
   /** vanishing – a tone that slides away and thins out, the opposite of the shield coming up */
   cloak(vol: number) { this.tone(vol * 0.2, 0.42, 'sine', 900, 180, 0.01); this.tone(vol * 0.1, 0.5, 'triangle', 450, 120, 0.06); }
   ui() { this.tone(0.12, 0.05, 'square', 600, 600); }

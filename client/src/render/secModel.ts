@@ -101,6 +101,31 @@ export function hookHeadParts(): THREE.BufferGeometry[] {
 /** Mine radius (m) – the model and the shadow are built from it. */
 export const MINE_R = 0.6;
 
+/** The C4: half the length of the brick, and its colours – dirty putty, black tape, a red light. */
+export const C4_R = 0.5;
+export const C4_COLORS = { metal: 0x8d939c, dark: 0x101216, stripe: 0xcdb682, glow: 0xff3a12 };
+
+/**
+ * The C4 at game scale: two bricks of putty taped together, a detonator box on top with a stub
+ * antenna and a light. The centre is on the axis, the bottom at y = 0 – the same as the mine.
+ */
+export function c4Parts(): SecParts {
+  const p: SecParts = { metal: [], dark: [], stripe: [], glow: [] };
+  p.stripe.push(box(0.9, 0.17, 0.48, 0, 0.085, 0));              // the lower brick
+  p.stripe.push(box(0.84, 0.15, 0.44, 0, 0.245, 0));             // and the one taped on top of it
+  p.dark.push(box(0.14, 0.37, 0.5, -0.24, 0.17, 0));             // the tape holding them together
+  p.dark.push(box(0.14, 0.37, 0.5, 0.24, 0.17, 0));
+  p.metal.push(box(0.32, 0.17, 0.28, 0.05, 0.4, 0));             // the detonator box
+  p.dark.push(box(0.34, 0.04, 0.3, 0.05, 0.49, 0));              // its lid
+  p.dark.push(cyl(0.014, 0.44, 0.19, 0.69, 0.08, 'y', 6));       // the antenna
+  p.metal.push(cyl(0.022, 0.05, 0.19, 0.49, 0.08, 'y', 6));      // its base
+  p.glow.push(cyl(0.05, 0.04, -0.07, 0.51, -0.04, 'y', 10));     // the light that says it is live
+  // the wires from the detonator down into the putty
+  p.dark.push(cyl(0.012, 0.16, -0.07, 0.4, 0.1, 'y', 5));
+  p.dark.push(cyl(0.012, 0.16, 0.0, 0.4, -0.1, 'y', 5));
+  return p;
+}
+
 /** The ball: the radius (it has to match BALL_R in sim.ts, the rolling is computed from it) and the colours. */
 export const BALL_R = 0.17;
 export const BALL_COLORS = { shell: 0xf4f6fa, band: 0xe01f16 };
@@ -127,7 +152,7 @@ export function ballParts(): { shell: THREE.BufferGeometry[]; band: THREE.Buffer
 export function mineParts(): SecParts {
   const p: SecParts = { metal: [], dark: [], stripe: [], glow: [] };
   const R = MINE_R;
-  p.dark.push(hex(R * 0.97, 0.07, 0.035));                       // podstava
+  p.dark.push(hex(R * 0.97, 0.07, 0.035));                       // the base
   p.stripe.push(hex(R, 0.06, 0.095));                            // a black stripe around the rim
   p.metal.push(hex(R * 0.96, 0.13, 0.19, R * 0.86));             // the grey lid (tapering towards the top)
   p.dark.push(hex(R * 0.55, 0.03, 0.262));                       // the shoulder under the boss
@@ -151,11 +176,11 @@ function rocketParts(): SecParts {
   const p: SecParts = { metal: [], dark: [], stripe: [], glow: [] };
   const y = 0.46, L = 1.0, r = 0.13, z0 = -0.06;
   const zN = z0 + L / 2, zR = z0 - L / 2;                         // the nose and the tail of the body
-  p.metal.push(cyl(r, L, 0, y, z0, 'z', 14));                     // trup
+  p.metal.push(cyl(r, L, 0, y, z0, 'z', 14));                     // the body
   p.dark.push(cyl(0.012, 0.36, 0, y, zN + 0.18, 'z', 14, r));     // the black tip
   p.stripe.push(cyl(r * 1.04, 0.09, 0, y, zN - 0.12, 'z', 14));   // the yellow warning rings
   p.stripe.push(cyl(r * 1.04, 0.09, 0, y, zR + 0.26, 'z', 14));
-  p.dark.push(cyl(r * 0.94, 0.11, 0, y, zR - 0.03, 'z', 14));     // tryska
+  p.dark.push(cyl(r * 0.94, 0.11, 0, y, zR - 0.03, 'z', 14));     // the nozzle
   p.glow.push(cyl(r * 0.62, 0.05, 0, y, zR - 0.1, 'z', 12));      // the glowing nozzle
   for (let i = 0; i < 4; i++) {
     const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
@@ -265,6 +290,7 @@ export function buildSec(sec: SecStats): SecVisual {
     : sec.id === 'shield' ? shieldPreviewParts()
     : sec.id === 'block' ? blockPreviewParts()
     : sec.id === 'cloak' ? cloakPreviewParts()
+    : sec.id === 'c4' ? c4PreviewParts()
     : rocketParts();
   // the mine and the rocket have their own palette, the ball dispenser runs on the shared one
   const pal = sec.id === 'mine' ? MINE_COLORS
@@ -275,6 +301,7 @@ export function buildSec(sec: SecStats): SecVisual {
     : sec.id === 'shield' ? SHIELD_COLORS
     : sec.id === 'block' ? BLOCK_COLORS
     : sec.id === 'cloak' ? CLOAK_COLORS
+    : sec.id === 'c4' ? C4_COLORS
     : PART_COLORS;
   const metal = new THREE.MeshStandardMaterial({ color: pal.metal, metalness: 0.85, roughness: 0.3 });
   const dark = new THREE.MeshStandardMaterial({ color: pal.dark, metalness: 0.5, roughness: 0.6 });
@@ -434,6 +461,32 @@ function cloakPreviewParts(): SecParts {
   }
   // the wheels are the last thing to go, so only the rear pair is left
   for (const sx of [-1, 1]) out.dark.push(cyl(0.12, 0.07, sx * 0.26, y + 0.06, -0.34, 'x', 10));
+  pedestal(out, top);
+  return out;
+}
+
+/**
+ * The C4 for the menu: the charge itself, scaled up so it reads on a tile, with the plunger-style
+ * detonator standing next to it. One charge, two presses – that is the whole weapon.
+ */
+function c4PreviewParts(): SecParts {
+  const out: SecParts = { metal: [], dark: [], stripe: [], glow: [] };
+  const top = 0.33;
+  // the charge, lying across the plinth at a slight angle
+  const s = 1.15;
+  const put = (src: SecParts) => {
+    const m = new THREE.Matrix4().compose(
+      new THREE.Vector3(-0.16, top, 0), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0.42, 0)), new THREE.Vector3(s, s, s));
+    for (const k of ['metal', 'dark', 'stripe', 'glow'] as const) for (const g of src[k]) out[k].push(g.clone().applyMatrix4(m));
+  };
+  put(c4Parts());
+  // the detonator box beside it, with the plunger up and ready
+  const bx = 0.42, by = top;
+  out.metal.push(box(0.34, 0.26, 0.3, bx, by + 0.13, 0));
+  out.dark.push(box(0.36, 0.04, 0.32, bx, by + 0.28, 0));
+  out.metal.push(cyl(0.025, 0.2, bx, by + 0.38, 0, 'y', 8));      // the plunger rod
+  out.stripe.push(cyl(0.11, 0.05, bx, by + 0.5, 0, 'y', 12));     // the handle on top of it
+  out.glow.push(cyl(0.035, 0.03, bx - 0.11, by + 0.29, 0.08, 'y', 8));
   pedestal(out, top);
   return out;
 }

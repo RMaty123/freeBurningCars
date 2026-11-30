@@ -388,6 +388,28 @@ export function drawPickupIcon(g: CanvasRenderingContext2D, kind: PickupKind | S
     g.globalAlpha = 0.45;
     g.fill();
     g.globalAlpha = 1;
+  } else if (kind === 'c4') {
+    // a brick with a detonator and the signal going to it
+    g.lineWidth = r * 0.19;
+    g.strokeRect(-r * 0.92, -r * 0.1, r * 1.3, r * 0.82);
+    g.beginPath();
+    g.moveTo(-r * 0.5, -r * 0.1);
+    g.lineTo(-r * 0.5, r * 0.72);
+    g.moveTo(-r * 0.02, -r * 0.1);
+    g.lineTo(-r * 0.02, r * 0.72);
+    g.stroke();
+    // the aerial and the waves coming in to it
+    g.beginPath();
+    g.moveTo(r * 0.2, -r * 0.1);
+    g.lineTo(r * 0.44, -r * 0.78);
+    g.stroke();
+    for (let i = 1; i <= 3; i++) {
+      g.globalAlpha = 1 - i * 0.22;
+      g.beginPath();
+      g.arc(r * 0.44, -r * 0.78, i * r * 0.24, -Math.PI * 0.95, -Math.PI * 0.05);
+      g.stroke();
+    }
+    g.globalAlpha = 1;
   } else if (kind === 'cloak') {
     // invisibility: the outline of a car that is only half there – the front half dashed away
     g.lineWidth = r * 0.2;
@@ -462,6 +484,42 @@ export function drawPickupIcon(g: CanvasRenderingContext2D, kind: PickupKind | S
  * White on black – the colour comes from the material, so the same texture can be used
  * for a field of any colour.
  */
+/**
+ * The scorch the C4 leaves behind: black in the middle, ragged at the rim so it does not read as a
+ * drawn circle. It lies on the ground for a long while after the smoke has gone.
+ */
+export function scorchTexture(): THREE.CanvasTexture {
+  const S = 256;
+  const [c, g] = canvas(S, S);
+  g.clearRect(0, 0, S, S);
+  const grd = g.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
+  grd.addColorStop(0, 'rgba(8,6,6,0.95)');
+  grd.addColorStop(0.45, 'rgba(14,10,9,0.82)');
+  grd.addColorStop(0.78, 'rgba(26,18,14,0.45)');
+  grd.addColorStop(1, 'rgba(30,20,15,0)');
+  g.fillStyle = grd;
+  g.fillRect(0, 0, S, S);
+  // a torn edge and a few darker patches, so no two blasts look stamped from the same die
+  g.globalCompositeOperation = 'destination-out';
+  for (let i = 0; i < 90; i++) {
+    const a = Math.random() * Math.PI * 2, r = S * (0.34 + Math.random() * 0.17);
+    g.beginPath();
+    g.arc(S / 2 + Math.cos(a) * r, S / 2 + Math.sin(a) * r, S * (0.02 + Math.random() * 0.06), 0, Math.PI * 2);
+    g.fill();
+  }
+  g.globalCompositeOperation = 'source-over';
+  g.fillStyle = 'rgba(0,0,0,0.5)';
+  for (let i = 0; i < 26; i++) {
+    const a = Math.random() * Math.PI * 2, r = S * Math.random() * 0.3;
+    g.beginPath();
+    g.arc(S / 2 + Math.cos(a) * r, S / 2 + Math.sin(a) * r, S * (0.02 + Math.random() * 0.05), 0, Math.PI * 2);
+    g.fill();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
 export function barrierTexture(): THREE.CanvasTexture {
   const W = 128, H = 128;
   const [c, g] = canvas(W, H);

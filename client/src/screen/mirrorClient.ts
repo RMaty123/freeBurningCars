@@ -234,13 +234,13 @@ export class MirrorClient {
   private drops(sim: Sim, d: number[]) {
     const s = { d };
     const n = (s.d.length / 10) | 0;
-    const list = this.fit(sim.drops, n, () => ({ x: 0, z: 0, y: 0, gy: 0, vx: 0, vz: 0, vy: 0, roll: 0, yaw: 0, owner: 0, arm: 0, life: 1, fuse: 0, def: DROP_DEFS.mine, id: 0 }));
+    const list = this.fit(sim.drops, n, () => ({ x: 0, z: 0, y: 0, gy: 0, vx: 0, vz: 0, vy: 0, roll: 0, yaw: 0, owner: 0, arm: 0, life: 1, fuse: 0, def: DROP_DEFS[0], id: 0 }));
     for (let i = 0; i < n; i++) {
       const o = i * 10, d = list[i];
       d.x = s.d[o]; d.y = s.d[o + 1]; d.z = s.d[o + 2]; d.gy = s.d[o + 3];
       d.roll = s.d[o + 4]; d.yaw = s.d[o + 5]; d.arm = s.d[o + 6]; d.fuse = s.d[o + 7];
       d.id = s.d[o + 8];
-      d.def = s.d[o + 9] ? DROP_DEFS.ball : DROP_DEFS.mine;
+      d.def = DROP_DEFS[s.d[o + 9]] ?? DROP_DEFS[0];
     }
   }
 

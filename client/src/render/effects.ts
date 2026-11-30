@@ -71,6 +71,8 @@ interface P {
   r1: number; g1: number; b1: number;
   a: number;
   drag: number; grav: number;
+  /** how long to wait before this one comes to life (s) – a big explosion happens in stages */
+  delay: number;
 }
 
 class Pool {
@@ -80,7 +82,7 @@ class Pool {
   private next = 0;
   constructor(private cap: number, additive: boolean) {
     this.pos = new Float32Array(cap * 3); this.col = new Float32Array(cap * 4); this.size = new Float32Array(cap);
-    for (let i = 0; i < cap; i++) this.ps.push({ life: 0, max: 1, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, s0: 1, s1: 1, r: 1, g: 1, b: 1, r1: 1, g1: 1, b1: 1, a: 1, drag: 0, grav: 0 });
+    for (let i = 0; i < cap; i++) this.ps.push({ life: 0, max: 1, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, s0: 1, s1: 1, r: 1, g: 1, b: 1, r1: 1, g1: 1, b1: 1, a: 1, drag: 0, grav: 0, delay: 0 });
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage));
     g.setAttribute('aColor', new THREE.BufferAttribute(this.col, 4).setUsage(THREE.DynamicDrawUsage));
@@ -92,7 +94,7 @@ class Pool {
   spawn(): P {
     const p = this.ps[this.next];
     this.next = (this.next + 1) % this.cap;
-    p.drag = 0; p.grav = 0; p.a = 1;
+    p.drag = 0; p.grav = 0; p.a = 1; p.delay = 0;
     return p;
   }
   update(dt: number) {
@@ -100,6 +102,8 @@ class Pool {
     for (let i = 0; i < ps.length; i++) {
       const p = ps[i];
       if (p.life <= 0) { size[i] = 0; continue; }
+      // waiting to be born: it is already in the pool but is not drawn and does not move yet
+      if (p.delay > 0) { p.delay -= dt; size[i] = 0; continue; }
       p.life -= dt;
       const k = 1 - Math.max(0, p.life) / p.max; // 0 → 1
       if (p.drag) { const d = Math.exp(-p.drag * dt); p.vx *= d; p.vy *= d; p.vz *= d; }
@@ -124,8 +128,9 @@ const R = Math.random;
 const rr = (a: number, b: number) => a + R() * (b - a);
 
 export class Effects {
-  private glow = new Pool(1400, true);
-  private smoke = new Pool(900, false);
+  // the pools have to hold a C4 blast whole: it alone is around six hundred particles
+  private glow = new Pool(2200, true);
+  private smoke = new Pool(1700, false);
   group = new THREE.Group();
   /** the colour of the smoke/dust by setting */
   dust = new THREE.Color(0.6, 0.55, 0.5);
@@ -188,6 +193,119 @@ export class Effects {
       this.puff(x + rr(-1, 1), y + rr(0.5, 2), z + rr(-1, 1), Math.cos(a) * sp, rr(2.5, 7), Math.sin(a) * sp, rr(3, 6) * size, rr(1.2, 2.6), rr(0.05, 0.22), 0.75);
     }
     this.sparks(x, y, z, Math.round(34 * size), 24 * size);
+  }
+
+  /**
+   * The C4. This is not a bigger explosion, it is a different one, and it is built in stages:
+   *
+   *   0.00  the core goes white – two flashes, one small and blinding, one the size of the blast
+   *   0.00  the fireball: fire thrown out and up, fast enough to leave the flash behind
+   *   0.00  the ground wave: rings of dust racing out one after another, so it reads as a front
+   *   0.05  debris: embers flying far, with gravity, falling back down over the next two seconds
+   *   0.10  the stem: a column of smoke rising out of the middle
+   *   0.60  the cap: the head of the mushroom, spawned where the stem has got to and rolling outward
+   *
+   * `r` is the blast radius in metres; everything is measured against it, so the same code would do
+   * for a charge half the size.
+   */
+  nuke(x: number, y: number, z: number, r: number) {
+    const u = r / 130;                       // 1 at full size – everything scales from here
+
+    // --- the core, white hot, and the glare around it
+    this.flash(x, y + 6 * u, z, 26 * u, 7, 6.6, 6.0, 0.2);
+    this.flash(x, y + 10 * u, z, 70 * u, 4.0, 1.9, 0.5, 0.5);
+    this.flash(x, y + 14 * u, z, 130 * u, 1.6, 0.5, 0.12, 0.9);
+
+    // --- the fireball: fire that outruns the flash
+    for (let i = 0; i < 150; i++) {
+      const a = R() * Math.PI * 2, e = R() * R() * 1.3;
+      const sp = rr(18, 85) * u;
+      const p = this.glow.spawn();
+      p.life = p.max = rr(0.7, 1.9);
+      p.delay = R() * 0.08;
+      p.x = x + rr(-3, 3) * u; p.y = y + rr(0, 8) * u; p.z = z + rr(-3, 3) * u;
+      p.vx = Math.cos(a) * Math.cos(e) * sp; p.vy = Math.sin(e) * sp + rr(6, 26) * u; p.vz = Math.sin(a) * Math.cos(e) * sp;
+      p.s0 = rr(6, 16) * u; p.s1 = rr(26, 52) * u;
+      p.r = 3.6; p.g = 1.7; p.b = 0.4; p.r1 = 0.55; p.g1 = 0.09; p.b1 = 0.02;
+      p.drag = 1.4; p.a = 0.95;
+    }
+
+    // --- the ground wave: six rings let go one after another, which reads as one front racing out
+    for (let ring = 0; ring < 6; ring++) {
+      const n = 22 + ring * 4;
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2 + R() * 0.2;
+        const p = this.smoke.spawn();
+        p.life = p.max = rr(2.6, 5.2);
+        p.delay = ring * 0.055;
+        p.x = x + Math.cos(a) * ring * 5 * u; p.y = y + rr(0.4, 3) * u; p.z = z + Math.sin(a) * ring * 5 * u;
+        const sp = rr(95, 135) * u;
+        p.vx = Math.cos(a) * sp; p.vz = Math.sin(a) * sp; p.vy = rr(1, 7) * u;
+        p.s0 = rr(6, 12) * u; p.s1 = rr(36, 64) * u;
+        const sh = rr(0.07, 0.2);
+        p.r = p.g = p.b = sh; p.r1 = p.g1 = p.b1 = sh * 0.7;
+        p.drag = 1.0; p.a = 0.8;
+      }
+    }
+
+    // --- debris: embers thrown clear, falling back over the next couple of seconds
+    for (let i = 0; i < 130; i++) {
+      const a = R() * Math.PI * 2, e = rr(0.1, 1.35);
+      const sp = rr(40, 125) * u;
+      const p = this.glow.spawn();
+      p.life = p.max = rr(1.2, 3.0);
+      p.delay = R() * 0.1;
+      p.x = x; p.y = y + 2 * u; p.z = z;
+      p.vx = Math.cos(a) * Math.cos(e) * sp; p.vy = Math.sin(e) * sp; p.vz = Math.sin(a) * Math.cos(e) * sp;
+      p.s0 = rr(0.5, 1.5) * u; p.s1 = rr(0.1, 0.4) * u;
+      p.r = 3.4; p.g = 1.9; p.b = 0.5; p.r1 = 1.6; p.g1 = 0.3; p.b1 = 0.04;
+      p.grav = 22; p.drag = 0.25;
+    }
+
+    // --- the stem: the column out of the middle, still burning low down
+    for (let i = 0; i < 120; i++) {
+      const a = R() * Math.PI * 2, rad = R() * R() * 16 * u;
+      const p = this.smoke.spawn();
+      p.life = p.max = rr(5, 9);
+      p.delay = 0.08 + R() * 0.9;
+      p.x = x + Math.cos(a) * rad; p.y = y + rr(1, 10) * u; p.z = z + Math.sin(a) * rad;
+      p.vx = Math.cos(a) * rr(1, 7) * u; p.vz = Math.sin(a) * rr(1, 7) * u; p.vy = rr(14, 24) * u;
+      p.s0 = rr(7, 14) * u; p.s1 = rr(30, 54) * u;
+      const sh = rr(0.05, 0.16);
+      p.r = p.g = p.b = sh; p.r1 = p.g1 = p.b1 = sh * 0.75;
+      p.drag = 0.55; p.a = 0.92;
+    }
+    // fire riding up the bottom of the stem, so the column glows from inside for the first second
+    for (let i = 0; i < 40; i++) {
+      const a = R() * Math.PI * 2, rad = R() * 9 * u;
+      const p = this.glow.spawn();
+      p.life = p.max = rr(0.8, 1.8);
+      p.delay = 0.1 + R() * 0.5;
+      p.x = x + Math.cos(a) * rad; p.y = y + rr(2, 14) * u; p.z = z + Math.sin(a) * rad;
+      p.vx = Math.cos(a) * rr(0, 4) * u; p.vz = Math.sin(a) * rr(0, 4) * u; p.vy = rr(14, 26) * u;
+      p.s0 = rr(8, 16) * u; p.s1 = rr(18, 34) * u;
+      p.r = 3.0; p.g = 1.2; p.b = 0.25; p.r1 = 0.4; p.g1 = 0.06; p.b1 = 0.01;
+      p.drag = 0.8; p.a = 0.8;
+    }
+
+    // --- the cap: spawned where the stem has climbed to by then, and rolling outward from there
+    for (let i = 0; i < 170; i++) {
+      const a = R() * Math.PI * 2;
+      const d = 0.5 + R() * 0.95;                       // when it appears decides how high it starts
+      const p = this.smoke.spawn();
+      p.life = p.max = rr(6, 11);
+      p.delay = d;
+      // the cap is kept low on purpose: seen from a car, a column a hundred metres up is off the top
+      // of the screen, and a mushroom nobody can see is no mushroom at all
+      const h = (16 + d * 16 + rr(-3, 6)) * u;
+      const rad = rr(2, 16) * u;
+      p.x = x + Math.cos(a) * rad; p.y = y + h; p.z = z + Math.sin(a) * rad;
+      p.vx = Math.cos(a) * rr(14, 36) * u; p.vz = Math.sin(a) * rr(14, 36) * u; p.vy = rr(2, 9) * u;
+      p.s0 = rr(11, 21) * u; p.s1 = rr(38, 72) * u;
+      const sh = rr(0.06, 0.2);
+      p.r = p.g = p.b = sh; p.r1 = p.g1 = p.b1 = sh * 0.8;
+      p.drag = 0.85; p.a = 0.9;
+    }
   }
 
   muzzle(x: number, y: number, z: number, dx: number, dz: number) {

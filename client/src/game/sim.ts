@@ -87,6 +87,8 @@ export interface Car {
   wall: number;
   /** remaining invisibility (s) – while it runs nobody sees the car and nothing can lock onto it */
   cloak: number;
+  /** the id of the C4 charge this car has planted, -1 = none planted */
+  c4: number;
   /** the boost as 0…1 (for the gauge) */
   nitro: number;
   nitroOn: boolean;
@@ -227,6 +229,8 @@ export type SimEvent =
   | { t: 'land'; car: number; x: number; z: number; y: number; force: number }
   | { t: 'crash'; a: number; b: number; x: number; z: number; force: number; y?: number }
   | { t: 'boom'; x: number; z: number; size: number; y?: number }
+  /** the C4 went off – its own event, because it is less an explosion than an event in the race */
+  | { t: 'nuke'; x: number; y: number; z: number; r: number; car: number }
   | { t: 'launch'; car: number; kind: SecKind }
   | { t: 'hooked'; car: number; x: number; z: number; y?: number }
   | { t: 'wave'; car: number; x: number; z: number; y?: number }
@@ -462,7 +466,7 @@ export class Sim {
         h: Math.atan2(track.tx[ti], track.tz[ti]),
         vx: 0, vz: 0, speed: 0, slip: 0, steer: 0, yawRate: 0, accel: 0,
         ti, lat: off, lap: -1, rank: k + 1, wrongWay: 0,
-        hp: e.stats.hp, boost: 0, guard: 0, wall: 0, cloak: 0, nitro: 0, nitroOn: false, drifting: false,
+        hp: e.stats.hp, boost: 0, guard: 0, wall: 0, cloak: 0, c4: -1, nitro: 0, nitroOn: false, drifting: false,
         sec: e.sec, secAmmo: e.sec.ammo, sec2: e.sec2 ?? null, secAmmo2: e.sec2?.ammo ?? 0, secCd2: 0, gun: e.gun, assist: !!e.assist, assistK: 0, assistLift: 0, charge: 0, firePrev: false,
         jam: 0, jamT: 0, jamEvery: 0.5, jamDir: 1, beam: 0, beamT: 0, beamLen: [], beamHitAt: [],
         fireCd: 0, secCd: 0, gunSide: 1,
@@ -787,8 +791,8 @@ export class Sim {
       if (c.gun.kind === 'beam') this.stepCharge(c, inp.fire, dt);
       else if (c.gun.kind === 'emp') this.stepEmp(c, inp.fire && !c.firePrev, dt);
       else if (inp.fire && c.fireCd <= 0) this.fireGun(c);
-      if (inp.secondary && c.secCd <= 0 && c.secAmmo > 0 && this.secUseful(c, c.sec)) this.fireSecondary(c, 0);
-      if (inp.secondary2 && c.sec2 && c.secCd2 <= 0 && c.secAmmo2 > 0 && this.secUseful(c, c.sec2)) this.fireSecondary(c, 1);
+      if (inp.secondary) this.pressSecondary(c, c.sec, 0);
+      if (inp.secondary2 && c.sec2) this.pressSecondary(c, c.sec2, 1);
     } else if (c.gun.kind !== 'bullet') {
       c.charge = 0;
     }
@@ -1440,7 +1444,46 @@ export class Sim {
     if (g.id === 'shield') return c.guard <= 0.2;
     if (g.id === 'cloak') return c.cloak <= 0.2;
     if (g.id === 'block') return c.wall <= 0.2;
+    // the C4 is planted only while we have none of ours already lying somewhere
+    if (g.id === 'c4') return c.c4 < 0;
     return true;
+  }
+
+  /**
+   * One press of FIRE 2. Everything that holds the weapon back lives here: the rate of fire, an empty
+   * magazine and an effect that is already running. The C4 is the one that needs two presses – and the
+   * second one, the one that sets it off, costs no charge, because the charge is already in the ground.
+   */
+  private pressSecondary(c: Car, g: SecStats, slot: 0 | 1) {
+    if ((slot === 0 ? c.secCd : c.secCd2) > 0) return;
+    if (g.id === 'c4' && c.c4 >= 0) { this.blowC4(c, slot); return; }
+    const ammo = slot === 0 ? c.secAmmo : c.secAmmo2;
+    if (ammo <= 0 || !this.secUseful(c, g)) return;
+    this.fireSecondary(c, slot);
+  }
+
+  /** The second press: what this car planted goes up, and takes a quarter of the map with it. */
+  private blowC4(c: Car, slot: 0 | 1) {
+    const i = this.drops.findIndex((d) => d.id === c.c4);
+    c.c4 = -1;
+    if (i < 0) return;
+    const m = this.drops[i];
+    this.drops.splice(i, 1);
+    const g = m.def;
+    if (slot === 0) c.secCd = g.cd; else c.secCd2 = g.cd;
+    this.events.push({ t: 'nuke', x: m.x, y: m.gy, z: m.z, r: g.radius, car: c.id });
+    // a blast this size throws cars rather than nudges them, and its falloff is gentler, so that
+    // the far edge of it is still something nobody walks away from
+    this.explode(m.x, m.gy, m.z, g.radius, g.dmg, c.id, { kick: 115, lift: 20, falloff: 0.6, quiet: true });
+  }
+
+  /** Room for one more drop. The oldest goes – but never a planted C4, that one is irreplaceable. */
+  private trimDrops() {
+    while (this.drops.length >= MAX_DROPS) {
+      const i = this.drops.findIndex((d) => d.def.id !== 'c4');
+      if (i < 0) return;
+      this.drops.splice(i, 1);
+    }
   }
 
   private fireSecondary(c: Car, slot: 0 | 1) {
@@ -1477,13 +1520,25 @@ export class Sim {
         owner: c.id, target: -1, x: o.x, z: o.z, y: c.y + 0.9, vx: Math.sin(dir) * sp, vz: Math.cos(dir) * sp,
         state: 'fly', flown: 0, t: g.hold ?? 2.4, def: g, id: this.nextId++,
       });
+    } else if (g.id === 'c4') {
+      // planted just behind the rear bumper, and there it stays: nothing drives it off, nothing times
+      // it out and no other blast sets it off. The only thing that matters is the owner's second press.
+      const back = c.stats.shape.length / 2 + 1.1;
+      this.trimDrops();
+      const id = this.nextId++;
+      this.drops.push({
+        x: c.x - fx * back, z: c.z - fz * back, y: 0, gy: c.y,
+        vx: 0, vz: 0, vy: 0, roll: 0, yaw: c.h,
+        owner: c.id, arm: g.arm ?? 0.3, life: g.life ?? 1e9, fuse: -1, def: g, id,
+      });
+      c.c4 = id;
     } else if (g.id === 'mine' || g.id === 'ball') {
       // it is dropped just behind the rear bumper; it arms for a moment so the car does not throw it under itself
       const back = c.stats.shape.length / 2 + 0.9;
       const n = g.count ?? 1;
       const spread = g.spread ?? 0;
       for (let i = 0; i < n; i++) {
-        if (this.drops.length >= MAX_DROPS) this.drops.shift();
+        this.trimDrops();
         // the balls fly out in a fan to the rear and take some of the car's speed, so they roll further
         const a = spread ? c.h + Math.PI + (i / n - 0.5) * 2.2 + (this.rnd() - 0.5) * 0.5 : 0;
         const sp = spread ? spread * (0.55 + this.rnd() * 0.75) : 0;
@@ -1694,25 +1749,44 @@ export class Sim {
     else { m.roll += (sp * dt) / BALL_R; m.yaw = Math.atan2(m.vx, m.vz); }
   }
 
-  explode(x: number, y: number, z: number, radius: number, dmg: number, owner: number) {
-    this.events.push({ t: 'boom', x, z, y, size: radius / 8 });
-    // mines and balls in range are set off too – they go off with a small delay one after another
+  /**
+   * A blast at a point. `opts` is what tells a rocket from the C4:
+   *   kick     how hard it throws a car (a rocket nudges, the C4 launches)
+   *   lift     how far up it throws it – above zero the car leaves the ground
+   *   falloff  how much of the damage is lost out at the edge (0.75 = a quarter left there)
+   *   quiet    no 'boom' event: the caller is drawing something of its own
+   * The height it reaches up and down grows with the radius, otherwise a blast that covers a quarter
+   * of the map would politely stop at a car parked two metres higher up the hill.
+   */
+  explode(x: number, y: number, z: number, radius: number, dmg: number, owner: number,
+          opts: { kick?: number; lift?: number; falloff?: number; quiet?: boolean } = {}) {
+    const kick = opts.kick ?? 16, lift = opts.lift ?? 0, falloff = opts.falloff ?? 0.75;
+    const reach = Math.max(5, radius * 0.5);
+    if (!opts.quiet) this.events.push({ t: 'boom', x, z, y, size: radius / 8 });
+    // mines and balls in range are set off too – they go off with a small delay one after another.
+    // A planted C4 is not: somebody else's bang must not waste the one charge of the race.
     for (const m of this.drops) {
-      if (Math.abs(m.gy - y) > 5) continue;
+      if (m.def.id === 'c4') continue;
+      if (Math.abs(m.gy - y) > reach) continue;
       if (m.fuse < 0 && (m.x - x) ** 2 + (m.z - z) ** 2 < radius * radius) m.fuse = 0.06 + this.rnd() * 0.1;
     }
     for (const c of this.cars) {
       if (c.dead) continue;
-      if (Math.abs(c.y - y) > 5) continue;
+      if (Math.abs(c.y - y) > reach) continue;
       const dx = c.x - x, dz = c.z - z;
       const d = Math.hypot(dx, dz);
       if (d > radius) continue;
-      const f = 1 - (d / radius) * 0.75;
+      const f = 1 - (d / radius) * falloff;
       // behind the shield the whole blast scatters – it does not even throw the car
       if (c.guard <= 0) {
-        const imp = (16 * f) / c.stats.mass;
+        const imp = (kick * f) / c.stats.mass;
         const l = d > 0.01 ? d : 1;
         c.vx += (dx / l) * imp; c.vz += (dz / l) * imp;
+        if (lift > 0) {
+          c.vy += lift * f;
+          c.air = true;
+          c.airT = 0;
+        }
       }
       const ownerCar = this.cars[owner];
       let amount = dmg * f * (c.id === owner ? 0.4 : 1);

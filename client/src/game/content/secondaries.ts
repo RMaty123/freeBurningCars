@@ -14,6 +14,7 @@
  *   SHIELD   2 uses, a crate adds 1 (cap 3) – 4 s without taking a scratch, but you can't do anything either
  *   BLOCKER  2 uses, a crate adds 1 (cap 3) – for 5 s a wall stands behind you that nobody gets past
  *   INVISIBLE 2 uses, a crate adds 1 (cap 3) – for 5 s nobody sees you and nothing can lock onto you
+ *   C4       ONE charge for the whole race, no crate refills it – but it takes a quarter of the map with it
  *
  * REPAIR, NITRO, SHIELD, BLOCKER and INVISIBLE are not weapons: they are used on yourself.
  * The first two do the same thing as the crates on the track and are deliberately weaker than a crate
@@ -105,6 +106,19 @@ export const SECONDARIES: SecStats[] = [
     ammo: 2, maxAmmo: 3, pickup: 1, cd: 0.4,
     dmg: 0, radius: 0,
     self: true, hide: 5,
+  },
+  {
+    // One for the whole race and no crate brings it back, so the only question is when to use it.
+    // The radius is a quarter of the map (the circuits are about 570 x 340 m), the damage is set so that
+    // even the heaviest truck does not walk away from the very edge of it.
+    id: 'c4',
+    name: 'C4',
+    tagline: 'One charge for the whole race. Press once to plant it, press again and a quarter of the map goes.',
+    color: 0xff5a2b,
+    ammo: 1, maxAmmo: 1, pickup: 0, cd: 0.45,
+    dmg: 550, radius: 130,
+    // it is never set off by driving over it and it never times out – only its owner's second press matters
+    arm: 0.3, life: 1e9, trigger: 0,
   },
   {
     id: 'block',

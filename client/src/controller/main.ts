@@ -336,7 +336,7 @@ const KINDS: PickKind[] = ['car', 'gun', 'sec'];
 /** what the secondary weapon is called on the FIRE 2 button */
 const SEC_LABEL: Record<string, string> = {
   rocket: 'rockets', mine: 'mines', ball: 'balls', hook: 'hook', repair: 'repair', nitro: 'nitro',
-  shield: 'shield', block: 'blocker', cloak: 'invisible',
+  shield: 'shield', block: 'blocker', cloak: 'invisible', c4: 'C4',
 };
 const GRID: Record<PickKind, string> = { car: 'cs-grid', gun: 'gs-grid', sec: 'ss-grid' };
 const TITLE: Record<PickKind, string> = { car: 'PICK YOUR CAR', gun: 'PICK WEAPON · FIRE 1', sec: 'PICK WEAPON · FIRE 2' };

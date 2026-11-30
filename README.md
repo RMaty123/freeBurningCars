@@ -5,7 +5,7 @@ The game runs in a browser on a PC / TV, **the phones are the controllers** – 
 Its own Node.js server – no AirConsole and no internet needed.
 
 - up to **4 players** in split screen + **0 to 7 AI rivals** as you set them (at most 8 cars on track)
-- **4 primary weapons to choose from** (a minigun, a heavy machine gun, a pair of lasers on the doors, an EMP transmitter) and **4 secondary ones** (homing rockets, mines, balls poured out in eights, a grappling hook), plus repair, nitro, a force shield and an anti-overtaking blocker
+- **4 primary weapons to choose from** (a minigun, a heavy machine gun, a pair of lasers on the doors, an EMP transmitter) and **4 secondary ones** (homing rockets, mines, balls poured out in eights, a grappling hook), plus repair, nitro, a force shield, an anti-overtaking blocker, invisibility and one C4 charge a race that takes a quarter of the map with it
 - **5 tracks**: Sunset Canyon (a desert at sunset), Neon City (a night city), Alpine Rush (forest and mountains), Ghost Runway (an abandoned airport at night) and Test Strip (an eight-lane test oval)
 - **12 cars** that really do drive differently – from a formula car and a hypercar to a truck (up to a 1.6× difference per lap)
 - two-tone paint, four paint finishes, brake discs with coloured calipers – every car looks different
@@ -280,7 +280,7 @@ The animation is deliberately cheap: two thin rings (one along the ground, the o
 
 Right after the primary weapon comes the **secondary weapon picker** – the same screen, only a different catalogue. Every player picks their own, bots get theirs in rotation.
 
-Every secondary has **its own colour**, so they can be told apart at a glance in the HUD and on the track: the rockets are **yellow** (an olive body with yellow rings and a black tip), the mines **red** (a black body with a red light), the balls **white** (a red-and-white sphere), the hook **blue** (a steel head, a blue winch), the shield **light blue** (a dome above a projector), the blocker **purple** (two posts with a grid of energy between them) and invisibility **mint** (an emitter with a car above it that is halfway gone). The colour comes from `color` in `content/secondaries.ts` and is used by the HUD icon and by the menu model.
+Every secondary has **its own colour**, so they can be told apart at a glance in the HUD and on the track: the rockets are **yellow** (an olive body with yellow rings and a black tip), the mines **red** (a black body with a red light), the balls **white** (a red-and-white sphere), the hook **blue** (a steel head, a blue winch), the shield **light blue** (a dome above a projector), the blocker **purple** (two posts with a grid of energy between them) invisibility **mint** (an emitter with a car above it that is halfway gone) and the C4 **orange** (the charge itself, with the plunger detonator standing beside it). The colour comes from `color` in `content/secondaries.ts` and is used by the HUD icon and by the menu model.
 
 | Weapon | How it works | Magazine |
 | --- | --- | --- |
@@ -293,6 +293,7 @@ Every secondary has **its own colour**, so they can be told apart at a glance in
 | **SHIELD** | wraps the car in a force field for 4 s that swallows every hit. It shoots at nobody | 2 uses, a crate adds 1 (cap 3) |
 | **BLOCKER** | raises an energy wall across the track behind the car for 5 s – whoever is behind it does not get past | 2 uses, a crate adds 1 (cap 3) |
 | **INVISIBLE** | the car vanishes for 5 s – nobody sees it and nothing can lock onto it | 2 uses, a crate adds 1 (cap 3) |
+| **C4** | press once to plant it, press again and a quarter of the map goes up | **one** for the whole race, no crate brings it back |
 
 A mine is dropped just behind the rear bumper and **arms for 0.8 s** – whoever laid it can drive over it in peace and **it never goes off under their own wheels**. Once armed it goes off for any other car that gets closer than 2.2 m to its centre. It lies there for 30 seconds and then disappears by itself, so the track does not silt up. A blast (your own or somebody else's) **sets off the other mines in range**, so a laid heap goes off one after another. The delay between drops is 0.22 s, so they can be poured out like beads – and because there are 20 of them, a whole corner can be mined.
 
@@ -405,7 +406,43 @@ Measured on one car chased by a pack of four bots for 25 s with no crates on the
 * **the track itself.** Lava still burns and you can still drown. Invisibility is against being seen, not against the island.
 * **being wrecked.** A wreck is always visible – whoever takes you down sees what they hit.
 
-The AI uses its weapon according to what it got: it sends a rocket at a target ahead, the hook at somebody pulling away (and further than 12 m, so it is worth it), it drops mines and balls only when somebody is sitting on its tail, it saves the repair for when it is below 45 % bodywork, it fires nitro on a straight, it switches the shield on only when it is taking hits (below 70 % bodywork or within 2.5 s of a hit), it raises the blocker only when somebody really is on its tail (within 26 m), and it vanishes when it is being shot at or has somebody on its bumper. Bots only get attacking weapons in the main slot – a bot that could only repair would bother nobody in a race.
+**THE C4** is the one weapon you get **once a race**. No crate refills it, both FIRE 2 slots cannot stack it, and the whole of it comes down to picking a moment. The first press drops the charge behind the car and leaves it there: nothing drives it off, nothing times it out, and **no other explosion sets it off** – somebody else's rocket landing on it will not waste your one chance. The second press is the one that matters.
+
+While it is lying there, only you can see it: a column of light and a slowly turning marker stand over it in **your window and nobody else's**, the same way invisibility works in reverse. Your weapon box swaps its ammo count for a pulsing **SET**. Then you drive on and wait.
+
+| | |
+| --- | --- |
+| blast radius | **130 m** – the circuits are about 570 × 340 m, so it really is a quarter of the map |
+| damage | 550 at the middle, and the falloff is gentle enough that the heaviest truck in the game does not survive the far edge |
+| what it does to a car | throws it and lifts it off the ground – cars go through the air, not along it |
+| what stops it | the shield, and nothing else |
+
+Measured by planting one charge and lining cars up at known distances from it:
+
+| distance | car | health | thrown at |
+| --- | --- | --- | --- |
+| 10 m | BRUTE V8 | 120 → **wrecked** | 126 m/s |
+| 40 m | DUNE RAT | 80 → **wrecked** | 176 m/s |
+| 70 m | TITAN | 170 → **wrecked** | 65 m/s |
+| 100 m | NEEDLE | 70 → **wrecked** | 131 m/s |
+| 125 m | HAULER | 200 → **wrecked** | 36 m/s |
+| 150 m | PIXIE | 85 → 85, untouched | – |
+| 200 m | ROADKING | 100 → 100, untouched | – |
+
+So everything inside the radius goes, and one step outside it nothing does. **Including you**: your own charge takes 40 % off you instead of the full amount, which still kills every car in the game from the middle of it, so the whole trick is to be somewhere else when you press the button. A car with its shield up at 20 m walked away without a scratch; invisibility did not help at all, because the blast does not need to see anybody.
+
+**The explosion itself** is built in stages rather than scaled up from the ordinary one, because an explosion fifteen times the size of a rocket's does not look fifteen times better, it just looks wrong:
+
+* **the core** goes white for a fifth of a second – three flashes, the widest of them as big across as the blast
+* **the fireball** is a real sphere, not particles: it swells in under a tenth of a second, burns down white → yellow → orange → a dull red and drifts up as it dies, with a hundred and fifty fire particles thrown out ahead of it
+* **the shock front** runs out to the full radius in about a second, as a ring on the ground and a low wall of lit dust standing on it, with six rings of dust let go one after another so it reads as a front and not a puff
+* **debris** – a hundred and thirty embers thrown clear with gravity on them, falling back over the next two seconds
+* **the stem and the cap** make the mushroom: the column is spawned over the first second, the head over the second one at the height the column has reached, and it is deliberately kept low. A cloud a hundred metres up is realistic and completely invisible from a car, and a mushroom nobody can see is no mushroom at all.
+* **the scorch** stays. A burnt ring on the ground that fades over about half a minute, long after the smoke has gone.
+
+On top of that: **every window whites out**, hardest for whoever was closest; the camera is thrown about for everyone within nearly twice the radius, not just those caught in it; and the sound is not a bigger bang but a longer one – the crack, then a wall of low noise rolling over you, then the ground still grumbling three seconds later.
+
+The AI uses its weapon according to what it got: it sends a rocket at a target ahead, the hook at somebody pulling away (and further than 12 m, so it is worth it), it drops mines and balls only when somebody is sitting on its tail, it saves the repair for when it is below 45 % bodywork, it fires nitro on a straight, it switches the shield on only when it is taking hits (below 70 % bodywork or within 2.5 s of a hit), it raises the blocker only when somebody really is on its tail (within 26 m), it vanishes when it is being shot at or has somebody on its bumper, and it plants the C4 when somebody is close behind and then waits – it only presses the second time once a rival is within half the blast and it is itself more than three quarters of it away, because a bot blowing itself up is not clever. Bots only get attacking weapons in the main slot – a bot that could only repair would bother nobody in a race.
 
 ### Two FIRE 2 weapons at once
 

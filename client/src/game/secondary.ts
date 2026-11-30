@@ -13,11 +13,12 @@
  * `nitro`  = a can of nitro: kicks the car (same as the nitro crate),
  * `shield` = a force field around the car: swallows every hit for a while,
  * `block`  = an energy wall across the track behind the car: whoever is behind it does not get past,
- * `cloak`  = invisibility: for a few seconds nobody sees the car and nothing can lock onto it.
+ * `cloak`  = invisibility: for a few seconds nobody sees the car and nothing can lock onto it,
+ * `c4`     = one charge for the whole race: the first press plants it, the second takes out a quarter of the map.
  *
- * The last five shoot at nobody – they are used on yourself. In the data, `self` marks them.
+ * Five of them shoot at nobody – they are used on yourself. In the data, `self` marks them.
  */
-export type SecKind = 'rocket' | 'mine' | 'ball' | 'hook' | 'repair' | 'nitro' | 'shield' | 'block' | 'cloak';
+export type SecKind = 'rocket' | 'mine' | 'ball' | 'hook' | 'repair' | 'nitro' | 'shield' | 'block' | 'cloak' | 'c4';
 
 export interface SecStats {
   id: SecKind;
