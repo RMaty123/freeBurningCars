@@ -75,6 +75,12 @@ export interface SecStats {
   pull?: number;
   /** `hook` only: how long the rope pulls before it lets go (s) */
   hold?: number;
+  /**
+   * `hook` only: the ROPE BRAKE – how hard the shooter's brake pedal reaches through the rope and
+   * slows the hooked car (m/s², with the pedal all the way down). Scaled by the weight of the two
+   * cars, so a truck anchoring a hatchback is not the same as a hatchback anchoring a truck.
+   */
+  ropeBrake?: number;
   /** `hook` only: how close to a car the hook latches on (m) */
   grab?: number;
   /** `hook` only: how wide a cone ahead of the car is searched for a target (rad) */

@@ -104,7 +104,7 @@ export interface MirrorSnap {
   b: number[];
   /** rockets: x, y, z, h, speed */
   r: number[];
-  /** hooks: owner, x, y, z, id */
+  /** hooks: owner, x, y, z, id, target (-1 = nothing on it), taut 0…1 */
   k: number[];
   /** EMP waves: x, y, z, t, r, gun */
   w: number[];
@@ -222,7 +222,7 @@ export function packHooks(list: Hook[], max: number): number[] {
   const out: number[] = [];
   for (let i = 0; i < list.length && i < max; i++) {
     const h = list[i];
-    out.push(h.owner, q(h.x), q(h.y), q(h.z), h.id);
+    out.push(h.owner, q(h.x), q(h.y), q(h.z), h.id, h.target, q1(h.taut));
   }
   return out;
 }

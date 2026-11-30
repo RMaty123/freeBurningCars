@@ -316,6 +316,14 @@ export class RaceScreen implements Screen {
             session.buzz(this.playerOf(s, e.car), 45);
           }
           break;
+        case 'anchor':
+          // the rope brake: one of them is standing on the brakes, the other is losing speed by it
+          if (s.cars[e.car].pid) {
+            hud.message(e.car, 'DRAGGED BACK', 'bad small', 1.4);
+            session.buzz(this.playerOf(s, e.car), 70);
+          }
+          if (s.cars[e.by].pid) hud.message(e.by, 'ANCHORED', 'gold small', 1.4);
+          break;
         case 'launch':
           if ((e.kind === 'shield' || e.kind === 'block' || e.kind === 'cloak') && s.cars[e.car].pid) {
             hud.message(e.car, e.kind === 'shield' ? 'SHIELD' : e.kind === 'block' ? 'BLOCKER' : 'INVISIBLE', 'gold small', 1.1);

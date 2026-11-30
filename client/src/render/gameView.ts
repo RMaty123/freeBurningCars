@@ -1005,12 +1005,31 @@ export class GameView {
       d.rotation.z += h.id;                        // so the claws are not all the same
       d.updateMatrix();
       this.hookHeads.setMatrixAt(nh, d.matrix);
-      // the rope
+      // the rope. While the shooter stands on the brake it goes tight: it thickens and heats up,
+      // so anyone watching can see which of the two is anchoring the other.
+      const taut = h.target >= 0 ? Math.max(0, Math.min(1, h.taut)) : 0;
       const rope = this.rope(nh);
       rope.visible = true;
       rope.position.set(ox + dx / 2, oy + dy / 2, oz + dz / 2);
       rope.quaternion.setFromUnitVectors(FWD, this.tmpDir);
-      rope.scale.set(0.05, 0.05, len);
+      const th = 0.05 + 0.06 * taut;
+      rope.scale.set(th, th, len);
+      const rm = rope.material as THREE.MeshStandardMaterial;
+      rm.color.setRGB(0.35 + 0.45 * taut, 0.38 + 0.14 * taut, 0.43);
+      rm.emissive.setRGB(1.2 * taut, 0.4 * taut, 0.1 * taut);
+      // and the car on the other end drags its wheels along the asphalt
+      const tc = sim.cars[h.target];
+      const tv = tc && this.cars[h.target];
+      if (taut > 0.12 && tc && tv && !tc.air && Math.hypot(tc.vx, tc.vz) > 4) {
+        const tfx = Math.sin(tc.h), tfz = Math.cos(tc.h);
+        const bx = tc.x - tfx * (tc.stats.shape.length / 2), bz = tc.z - tfz * (tc.stats.shape.length / 2);
+        tv.tireAcc += dt * 52 * taut;
+        while (tv.tireAcc > 1) {
+          tv.tireAcc--;
+          const sx = Math.random() < 0.5 ? -0.8 : 0.8;
+          fx.tireSmoke(bx - tfz * sx + tfx * 0.5, bz + tfx * sx + tfz * 0.5, tc.vx * 0.6, tc.vz * 0.6, tc.y);
+        }
+      }
       nh++;
     }
     const hadHooks = this.hookHeads.count;

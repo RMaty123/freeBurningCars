@@ -191,8 +191,28 @@ export function aiThink(sim: Sim, c: Car, dt: number) {
     }
   }
 
+  // the rope brake: a bot with somebody on the hook stands on the brake and drags them back
+  brake = Math.max(brake, anchorBrake(sim, c));
+
   inp.steer = steer; inp.throttle = throttle; inp.brake = brake;
   inp.fire = fire; inp.secondary = sec; inp.secondary2 = sec2; inp.drift = false;
+}
+
+/**
+ * THE ROPE BRAKE from the bot's side: it has a car on the hook, so it stands on the brake and the rival
+ * loses speed with it. It only does it on a straight and only against somebody placed ahead of it –
+ * braking in a corner, or to spite a rival it is already beating, would only cost it the race itself.
+ */
+function anchorBrake(sim: Sim, c: Car): number {
+  if (c.finished) return 0;
+  const h = sim.hooks.find((k) => k.owner === c.id && k.state === 'hold');
+  if (!h || h.target < 0) return 0;
+  const tgt = sim.cars[h.target];
+  if (!tgt || tgt.dead || tgt.finished || tgt.rank >= c.rank) return 0;  // rank 1 = first
+  // not in a corner and not crawling – a rope brake is worth something only when there is speed to take
+  if (Math.abs(c.speed) < c.stats.top * 0.4) return 0;
+  const i = wrapIdx(sim.track, c.ti + 30);
+  return Math.abs(sim.track.curv[i]) < 0.004 ? 0.85 : 0;
 }
 
 /**

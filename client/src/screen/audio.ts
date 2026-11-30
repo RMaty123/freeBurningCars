@@ -138,6 +138,13 @@ export class GameAudio {
   charge(vol: number) { this.tone(vol * 0.18, 0.1, 'square', 330, 660, 0.01); }
   /** The hook bit into another car: a metallic click and the twang of a taut rope. */
   hook(vol: number) { this.burst(vol * 0.3, 0.07, 'bandpass', 900, 2400, 1.1); this.tone(vol * 0.22, 0.26, 'sawtooth', 240, 120, 0.02); }
+
+  /** The rope went tight: it groans under the strain and rubber screeches on the far end of it. */
+  anchor(vol: number) {
+    this.tone(vol * 0.26, 0.6, 'sawtooth', 155, 92, 0.01);
+    this.burst(vol * 0.3, 0.7, 'bandpass', 1600, 820, 2.6);
+    this.tone(vol * 0.11, 0.5, 'square', 430, 290, 0.06);
+  }
   /** A mine laid down: the click of a latch and a short beep that it is arming. */
   mine(vol: number) { this.burst(vol * 0.22, 0.05, 'highpass', 2200, 2600, 0.6); this.tone(vol * 0.18, 0.07, 'square', 520, 760, 0.05); }
   pickup(vol: number) { this.tone(vol * 0.25, 0.09, 'triangle', 660, 680); this.tone(vol * 0.25, 0.14, 'triangle', 990, 1010, 0.08); }

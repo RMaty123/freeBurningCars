@@ -8,7 +8,8 @@
  *   ROCKETS  2 rounds, a crate adds 3 (cap 6) – one hit nearly kills, but you get few shots
  *   MINES   20 rounds, a crate adds 6 (cap 20) – a weaker hit, but you can litter the track with them
  *   BALLS   15 volleys of eight, a crate adds 4 – one ball does a fifth of a mine, but eight of them lie there
- *   HOOK     4 shots, a crate adds 2 – kills nobody on its own, but reels you in to a rival
+ *   HOOK     4 shots, a crate adds 2 – kills nobody on its own, but reels you in to a rival,
+ *            and whoever brakes with somebody on the rope brakes them with it
  *   REPAIR   2 uses, a crate adds 1 (cap 3) – patches 45 % of the bodywork
  *   NITRO    3 uses, a crate adds 2 (cap 5) – kicks the car for 3 s
  *   SHIELD   2 uses, a crate adds 1 (cap 3) – 4 s without taking a scratch, but you can't do anything either
@@ -62,12 +63,16 @@ export const SECONDARIES: SecStats[] = [
   {
     id: 'hook',
     name: 'HOOK',
-    tagline: 'Fires a rope with a lead on the target. Whatever it catches, it reels you in to.',
+    tagline: 'Fires a rope with a lead on the target. It reels you in to whatever it catches – and if you brake, it brakes them.',
     color: 0x49d0ff,
     ammo: 4, maxAmmo: 6, pickup: 2, cd: 1.2,
     // does no harm by itself – its strength is that it puts you on a rival's bumper
     dmg: 0, radius: 0,
     hookSpeed: 120, hookRange: 95, grab: 6.5, pull: 30, hold: 2.4,
+    // 22 m/s² is about half of a car's own brakes (36–52). Together with the rope hauling them back
+    // it beats what an engine can pull at racing speed, so a rival loses speed even flat out –
+    // measured: 162 → 75 km/h in the 1.3 s a rope lasts when it is used as an anchor.
+    ropeBrake: 22,
     // the launcher leads the target in a cone ahead of the car and fires where the target will be
     cone: 0.4, aimMax: 0.5,
   },

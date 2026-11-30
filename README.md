@@ -5,7 +5,7 @@ The game runs in a browser on a PC / TV, **the phones are the controllers** – 
 Its own Node.js server – no AirConsole and no internet needed.
 
 - up to **4 players** in split screen + **0 to 7 AI rivals** as you set them (at most 8 cars on track)
-- **4 primary weapons to choose from** (a minigun, a heavy machine gun, a pair of lasers on the doors, an EMP transmitter) and **4 secondary ones** (homing rockets, mines, balls poured out in eights, a grappling hook), plus repair, nitro, a force shield, an anti-overtaking blocker, invisibility and a C4 charge that takes a quarter of the map with it
+- **4 primary weapons to choose from** (a minigun, a heavy machine gun, a pair of lasers on the doors, an EMP transmitter) and **4 secondary ones** (homing rockets, mines, balls poured out in eights, a grappling hook that brakes whoever it catches), plus repair, nitro, a force shield, an anti-overtaking blocker, invisibility and a C4 charge that takes a quarter of the map with it
 - **5 tracks**: Sunset Canyon (a desert at sunset), Neon City (a night city), Alpine Rush (forest and mountains), Ghost Runway (an abandoned airport at night) and Test Strip (an eight-lane test oval)
 - **12 cars** that really do drive differently – from a formula car and a hypercar to a truck (up to a 1.6× difference per lap)
 - two-tone paint, four paint finishes, brake discs with coloured calipers – every car looks different
@@ -109,7 +109,7 @@ So: whoever can hold a line gets through a whole race with the assist **without 
 | Key | Action |
 | --- | --- |
 | A D / left, right arrows | steering |
-| S / down arrow | brake, reverse |
+| S / down arrow | brake, reverse – and with somebody on the hook it brakes them too (the rope brake) |
 | Q (or SPACE) | FIRE 1 – the chosen weapon (with PRISM you hold to charge and release to fire, PULSE charges itself and a tap lets it go) |
 | W (or SHIFT) | drift |
 | E (or F) | the secondary weapon (rocket / mine / balls / hook / repair / nitro / shield / blocker) |
@@ -287,7 +287,7 @@ Every secondary has **its own colour**, so they can be told apart at a glance in
 | **ROCKETS** | a homing rocket straight ahead, 58 dmg within 8.5 m | 2 rounds, a crate adds 3 (cap 6) |
 | **MINES** | drops a mine behind the car; whoever drives over it takes 46 dmg within 6.5 m | 20 rounds, a crate adds 6 (cap 20) |
 | **BALLS** | scatters eight small red-and-white balls behind the car that fly out and roll; one does 9 dmg (a fifth of a mine) within 2.2 m | 15 volleys of eight, a crate adds 4 (cap 15) |
-| **HOOK** | fires a rope out to 95 m with a lead on the target; whatever it catches, it reels you in to. It does no harm itself | 4 shots, a crate adds 2 (cap 6) |
+| **HOOK** | fires a rope out to 95 m with a lead on the target; whatever it catches, it reels you in to – and **if you brake, it brakes them with you**. It does no harm itself | 4 shots, a crate adds 2 (cap 6) |
 | **REPAIR** | patches 45 % of the bodywork on the move. It shoots at nobody | 2 uses, a crate adds 1 (cap 3) |
 | **NITRO** | kicks the car for 3 s, whenever you feel like it | 3 uses, a crate adds 2 (cap 5) |
 | **SHIELD** | wraps the car in a force field for 4 s that swallows every hit. It shoots at nobody | 2 uses, a crate adds 1 (cap 3) |
@@ -317,6 +317,40 @@ The launcher **does not fire where the car's nose points, but where the target w
 A faster hook helps twice over: there is less time for an error in the prediction and the target has less time to turn.
 
 Once it latches on, the rope **pulls the shooter towards the hooked car** at 30 m/s² and at the same time more weakly (22 %) slows the hooked one – so that being held is noticeable. The shooter's nose turns itself along the rope, otherwise it would be dragged sideways. The rope lets go after 2.4 seconds, on closing to 5.5 m or when the rival breaks away beyond range. The pull is added in the simulation only **after** the car's step – if it went inside the physics, the lateral grip would eat it and the car would just scrape in place on the rope. Measured: from 29 metres the hook reels you in to 6 metres in about 1.5 seconds. Every car may have only one hook in the air.
+
+#### The rope brake – brake with somebody on the hook and they brake with you
+
+A rope has two ends, and that is the whole idea. Leave the brake pedal alone and the hook does what it always did: it **reels you in** to the rival. **Stand on the brake and the roles swap** – you stop being the one on the way somewhere and become an **anchor**, and the rival's speed goes with you. It is the only way in the game to take speed off somebody without hitting them.
+
+It is **your own pedal** that counts, not the brake assist: an anchor is something you decide to be, not something a cheat does for you on the way into a corner. The pedal is analogue, so half a pedal is half an anchor.
+
+What happens while the rope is tight (`taut` on the hook, 0…1, follows the pedal – up fast, down slower, because the other car is still being dragged):
+
+| | |
+| --- | --- |
+| **the brake through the rope** | `ropeBrake` **22 m/s²** × taut takes the rival's speed away wherever they are pointing – about half of what a car's own brakes do (36–52) |
+| **the haul back** | the weak 22 % tug on the rival rises to **50 %** of the pull, so they are dragged back towards you, not only slowed |
+| **the reeling stops** | braking digs you in: the pull on **you** drops by 55 %, so the rope no longer hauls you forward while you are anchoring |
+| **weight decides** | the drag is scaled by the **weight ratio of the two cars** (clamped 0.6–1.5), so a Hauler anchoring a Needle is not the same thing as a Needle anchoring a Hauler |
+| **the rope pays for it** | a rope under strain does not hold as long: the hold timer burns at up to **1.8×**, so a full anchor is over in about **1.3 s** instead of 2.4 |
+
+Measured on the flat with both cars flat out and equal (1.0 mass), 1.2 s on the rope – without a rope the rival would have gone from 162 up to **198** km/h:
+
+| the pedal | the rival | the anchor keeps |
+| --- | --- | --- |
+| off | 162 → 180 km/h | 269 km/h (the old behaviour – you get reeled in) |
+| a quarter | 162 → 159 km/h | 233 km/h |
+| half | 162 → 137 km/h | 195 km/h |
+| three quarters | 162 → 113 km/h | 152 km/h |
+| **all the way** | **162 → 89 km/h** | 103 km/h |
+
+So the anchor is not free: you lose most of your own speed with them, and the gap **grows** (12 → 29 m) instead of closing. It is a trade – you give up your own run to take somebody else's.
+
+You can see it as well as feel it: the **rope thickens and heats up** (it glows orange as the strain rises), the car on the other end **drags its tyres** and smokes off the rear wheels, whoever is being dragged gets **DRAGGED BACK** in their window and a buzz on their phone, the one anchoring gets **ANCHORED**, and the rope **groans** while rubber screeches on the far end of it (`audio.anchor`). The message goes out once per pull (above 35 % of the pedal), not every frame, and the strain travels in the snapshot, so the mirrored PCs show it too.
+
+A shield or going invisible still snaps the rope, so a rival with either in hand is not helpless.
+
+The bots use it too (`anchorBrake` in `ai.ts`), but carefully: only on a straight, only above 40 % of their top speed, and only against somebody **placed ahead of them** – braking in a corner, or to spite a rival they are already beating, would only cost them the race.
 
 **REPAIR and NITRO are not weapons** – they are used on yourself and do what the crates on the track do. They are deliberately a bit weaker than a crate (which patches 50 %, and crate nitro runs for 5 s), so that picking crates up around the track still pays off.
 
@@ -442,7 +476,7 @@ So everything inside the radius goes, and one step outside it nothing does. **In
 
 On top of that: **every window whites out**, hardest for whoever was closest; the camera is thrown about for everyone within nearly twice the radius, not just those caught in it; and the sound is not a bigger bang but a longer one – the crack, then a wall of low noise rolling over you, then the ground still grumbling three seconds later.
 
-The AI uses its weapon according to what it got: it sends a rocket at a target ahead, the hook at somebody pulling away (and further than 12 m, so it is worth it), it drops mines and balls only when somebody is sitting on its tail, it saves the repair for when it is below 45 % bodywork, it fires nitro on a straight, it switches the shield on only when it is taking hits (below 70 % bodywork or within 2.5 s of a hit), it raises the blocker only when somebody really is on its tail (within 26 m), it vanishes when it is being shot at or has somebody on its bumper, and it plants the C4 when somebody is close behind and then waits – it only presses the second time once a rival is within half the blast and it is itself more than three quarters of it away, because a bot blowing itself up is not clever, and with a spare in the bag it plants the next one the same way. Bots only get attacking weapons in the main slot – a bot that could only repair would bother nobody in a race.
+The AI uses its weapon according to what it got: it sends a rocket at a target ahead, the hook at somebody pulling away (and further than 12 m, so it is worth it) and then stands on the brake to drag them back, it drops mines and balls only when somebody is sitting on its tail, it saves the repair for when it is below 45 % bodywork, it fires nitro on a straight, it switches the shield on only when it is taking hits (below 70 % bodywork or within 2.5 s of a hit), it raises the blocker only when somebody really is on its tail (within 26 m), it vanishes when it is being shot at or has somebody on its bumper, and it plants the C4 when somebody is close behind and then waits – it only presses the second time once a rival is within half the blast and it is itself more than three quarters of it away, because a bot blowing itself up is not clever, and with a spare in the bag it plants the next one the same way. Bots only get attacking weapons in the main slot – a bot that could only repair would bother nobody in a race.
 
 ### Two FIRE 2 weapons at once
 

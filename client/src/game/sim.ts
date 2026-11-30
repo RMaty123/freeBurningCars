@@ -155,7 +155,8 @@ export interface Rocket { x: number; y: number; z: number; h: number; speed: num
  */
 /**
  * The grappling hook. First it flies forward (`fly`), when it hits another car it latches on (`hold`)
- * and the rope pulls the shooter towards the hooked car. If it misses or time runs out, it reels back (`back`).
+ * and the rope pulls the shooter towards the hooked car – or, if the shooter brakes, drags the hooked
+ * car back instead (see the rope brake in `stepHooks`). If it misses or time runs out, it reels back (`back`).
  * Every car may have only one in the air.
  */
 /**
@@ -188,6 +189,14 @@ export interface Hook {
   flown: number;
   /** remaining pull time (s) */
   t: number;
+  /**
+   * How taut the rope is (0…1). It follows the shooter's brake pedal: let off and the rope only reels
+   * you in, stand on it and it goes tight and starts dragging the other car back. The renderer draws
+   * a tight rope differently and the hooked car's tyres smoke by it.
+   */
+  taut: number;
+  /** has the 'anchor' message already gone out for this pull? (so it is sent once, not every frame) */
+  strained: boolean;
   def: SecStats;
   id: number;
 }
@@ -233,6 +242,8 @@ export type SimEvent =
   | { t: 'nuke'; x: number; y: number; z: number; r: number; car: number }
   | { t: 'launch'; car: number; kind: SecKind }
   | { t: 'hooked'; car: number; x: number; z: number; y?: number }
+  /** the rope went tight: `car` is being dragged back by `by`, who is standing on the brakes */
+  | { t: 'anchor'; car: number; by: number }
   | { t: 'wave'; car: number; x: number; z: number; y?: number }
   | { t: 'charge'; car: number }
   | { t: 'jammed'; car: number }
@@ -1518,7 +1529,7 @@ export class Sim {
       }
       this.hooks.push({
         owner: c.id, target: -1, x: o.x, z: o.z, y: c.y + 0.9, vx: Math.sin(dir) * sp, vz: Math.cos(dir) * sp,
-        state: 'fly', flown: 0, t: g.hold ?? 2.4, def: g, id: this.nextId++,
+        state: 'fly', flown: 0, t: g.hold ?? 2.4, taut: 0, strained: false, def: g, id: this.nextId++,
       });
     } else if (g.id === 'c4') {
       // planted just behind the rear bumper, and there it stays: nothing drives it off, nothing times
@@ -1683,14 +1694,55 @@ export class Sim {
         if (h.t <= 0 || d < 5.5 || d > (g.hookRange ?? 95) * 1.25) { h.state = 'back'; continue; }
         const ux = dx / d, uz = dz / d;
         const pull = g.pull ?? 30;
-        me.vx += ux * pull * dt; me.vz += uz * pull * dt;
-        // the rope pulls the other side too, only more weakly – the rival feels somebody holding them
-        tgt.vx -= ux * pull * 0.22 * dt; tgt.vz -= uz * pull * 0.22 * dt;
+
+        /*
+         * ---- THE ROPE BRAKE ------------------------------------------------------------------
+         * The rope has two ends, so it works both ways. Let the brake pedal alone and the hook does
+         * what it always did: it reels the shooter in to the rival. Stand on the brake and the roles
+         * swap – the shooter digs in and becomes an anchor, and the rival's speed goes with them.
+         *
+         * It is the driver's own pedal that counts, not the brake assist: an anchor is something you
+         * decide to be, not something a cheat does for you around a corner.
+         *
+         * `taut` is the rope tightening instead of snapping tight in one frame: fast when the pedal
+         * goes down, slower when it comes up, because the other car is still being dragged.
+         */
+        const want = clamp(me.input.brake, 0, 1);
+        h.taut = approach(h.taut, want, (want > h.taut ? 8 : 4) * dt);
+        if (h.taut > 0.35 && !h.strained) {
+          h.strained = true;
+          this.events.push({ t: 'anchor', car: tgt.id, by: me.id });
+        } else if (h.taut < 0.18) h.strained = false;
+
+        // standing on the brakes digs the shooter in: the rope stops reeling them in so eagerly
+        const reel = pull * (1 - 0.55 * h.taut);
+        me.vx += ux * reel * dt; me.vz += uz * reel * dt;
+
+        // the rope pulls the other side too – weakly while it hangs slack, hard once it is tight
+        const haul = pull * (0.22 + 0.28 * h.taut);
+        tgt.vx -= ux * haul * dt; tgt.vz -= uz * haul * dt;
+
+        if (h.taut > 0.02) {
+          // the brake itself: it takes the rival's speed away wherever they are pointing, and the
+          // weight of the two cars decides how much of it gets through
+          const w = clamp(me.stats.mass / tgt.stats.mass, 0.6, 1.5);
+          const dec = (g.ropeBrake ?? 26) * h.taut * w;
+          const tv = Math.hypot(tgt.vx, tgt.vz);
+          if (tv > 0.5) {
+            // never more than the speed they have – the rope slows them down, it does not reverse them
+            const cut = Math.min(tv, dec * dt);
+            tgt.vx -= (tgt.vx / tv) * cut; tgt.vz -= (tgt.vz / tv) * cut;
+          }
+          // a rope under strain does not hold as long: a full anchor burns the 2.4 s in about 1.3 s
+          h.t -= dt * h.taut * 0.8;
+        }
+
         // and it turns the shooter's nose along the rope, so it does not drag them sideways
         const da = angDiff(Math.atan2(ux, uz), me.h);
         me.h += clamp(da, -1.6 * dt, 1.6 * dt);
       } else {
-        // reeling back to the launcher
+        // reeling back to the launcher – there is nothing on the end of it any more, so the rope hangs
+        h.taut = 0;
         const dx = o.x - h.x, dz = o.z - h.z;
         const d = Math.hypot(dx, dz);
         if (d < 2.5) { this.hooks.splice(i, 1); continue; }

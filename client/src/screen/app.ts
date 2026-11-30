@@ -369,6 +369,13 @@ export class App {
           this.view.effects.sparks(e.x, 0.8, e.z, 6, 10, 2.2, 3.4, 4.2);
           break;
         }
+        case 'anchor': {
+          // the rope took the strain – the groan and the screech come from the car being dragged
+          const c = s.cars[e.car];
+          a.anchor(this.volAt(c.x, c.z));
+          this.view.effects.sparks(c.x, 0.5, c.z, 8, 7, 2.4, 2.4, 2.6);
+          break;
+        }
         case 'launch': {
           const c = s.cars[e.car];
           const v = this.volAt(c.x, c.z);

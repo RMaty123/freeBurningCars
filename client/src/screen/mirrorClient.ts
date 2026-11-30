@@ -245,11 +245,16 @@ export class MirrorClient {
   }
 
   private hooks(sim: Sim, s: MirrorSnap) {
-    const n = (s.k.length / 5) | 0;
-    const list = this.fit(sim.hooks, n, () => ({ owner: 0, target: -1, x: 0, z: 0, y: 0, vx: 0, vz: 0, state: 'fly' as const, flown: 0, t: 0, def: HOOK_DEF, id: 0 }));
+    const n = (s.k.length / 7) | 0;
+    const list = this.fit(sim.hooks, n, () => ({
+      owner: 0, target: -1, x: 0, z: 0, y: 0, vx: 0, vz: 0, state: 'fly' as const,
+      flown: 0, t: 0, taut: 0, strained: false, def: HOOK_DEF, id: 0,
+    }));
     for (let i = 0; i < n; i++) {
-      const o = i * 5, h = list[i];
+      const o = i * 7, h = list[i];
       h.owner = s.k[o]; h.x = s.k[o + 1]; h.y = s.k[o + 2]; h.z = s.k[o + 3]; h.id = s.k[o + 4];
+      // the target and how tight the rope is: the mirror draws the strain and the smoking tyres by them
+      h.target = s.k[o + 5]; h.taut = s.k[o + 6];
     }
   }
 
