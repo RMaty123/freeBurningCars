@@ -90,7 +90,13 @@ Tilt reads `deviceorientation`: ±5° around zero is the dead zone, **±46° is 
 
 `F` used to be a second key for the first slot; now it is the fourth slot's own key, so each of the four has exactly one. A phone stops at two, because the FIRE 2 button only splits into two halves. "On a computer" means the keyboard player on the main screen **and** anyone whose page is in PC mode – so a second computer mirroring the game gets its four as well.
 
-In the picker the panel then reads **PICK FOUR WEAPONS · FIRE 2** and shows four boxes labelled by their keys (`E` `R` `T` `F`) instead of the phone's LEFT / RIGHT HALF, with the whole catalogue below marked with the same letters. Empty slots are filled in on entry with the next different weapons in the catalogue, so nobody ever starts a race with an empty slot. In the race each slot gets its own counter in the window – with three or four of them on screen all the counters are drawn smaller and tighter, so the corner does not fill up with them.
+In the picker the panel then reads **PICK UP TO FOUR WEAPONS · FIRE 2** and shows four boxes labelled by their keys (`E` `R` `T` `F`) instead of the phone's LEFT / RIGHT HALF, with the whole catalogue below marked with the same letters.
+
+**The slots are an offer, not a quota.** Nothing is ever filled in for the player: the ones they have not picked stay `— empty —`, one weapon is enough to confirm, and whatever is still empty when the race starts simply is not there. **The window then shows exactly as many counters as the player picked** – pick one and you get one, pick three and you get three. The only thing guaranteed is the first slot, because a car with no FIRE 2 at all would have a dead button. The same now goes for the junk cars and their two slots, and for the phone: it used to insist on both before it let you confirm, and now it says `· you may add one more` instead.
+
+With three or four counters on screen they are all drawn smaller and tighter, so the corner of the window does not fill up with them.
+
+Measured end to end in the browser: the picker opened at **1 of 4** (just the weapon under the cursor), picking two more made it **3 of 4** with `F` still empty – and in the race the HUD showed **three counters**, the fourth hidden.
 
 Measured (one car, all four slots, 1.5 s of holding each key): `E` rockets 2 → 0, `R` mines 20 → 13, `T` balls 15 → 10, `F` hook 4 → 2 – each key its own slot, its own magazine and its own rate of fire. With `U` on as well: all four held down for 6 seconds and the counters never moved, while the same car without the cheat emptied every one of them.
 

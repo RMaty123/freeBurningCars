@@ -417,8 +417,8 @@ function renderPick() {
   for (const t of $(GRID[kind]).children) t.classList.toggle('on', sel.includes(Number((t as HTMLElement).dataset.i)));
     // after confirming, the catalogue locks: the other tiles grey out and CONFIRM becomes CHANGE
   $('s-cars').classList.toggle('locked', pickReady);
-    // with two slots you can only confirm once both weapons are chosen
-  const full = sel.length >= (two ? 2 : 1);
+    // one weapon is enough to confirm; the second slot stays on offer until the race starts
+  const full = sel.length >= 1;
   $('cs-confirm').hidden = pickReady;
   $('cs-confirm').classList.toggle('off', !full);
   $('cs-change').hidden = !pickReady;
@@ -426,7 +426,7 @@ function renderPick() {
   const label = $('cs-carname');
   label.classList.toggle('two', names.length > 1);
   label.textContent = names.length
-    ? (pickReady ? '✔ ' : '') + names.join(' + ') + (two && !full ? ' · pick one more' : '')
+    ? (pickReady ? '✔ ' : '') + names.join(' + ') + (two && names.length < 2 ? ' · you may add one more' : '')
     : '—';
     // let the FIRE buttons show what you are running
   const gun = catalog.gun[picked.gun];
@@ -436,8 +436,8 @@ function renderPick() {
 }
 
 tap('cs-confirm', () => {
-    // without both weapons the button does nothing (it is greyed out)
-  if (pickKind === 'sec' && secSlots > 1 && secPicks().length < 2) return;
+  // one weapon is enough – the second slot is there to be used, not to be filled in
+  if (pickKind === 'sec' && !secPicks().length) return;
   pickReady = true; renderPick(); send({ type: 'ready', on: true });
 });
 tap('cs-change', () => { pickReady = false; renderPick(); send({ type: 'ready', on: false }); });

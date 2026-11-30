@@ -109,9 +109,9 @@ export class WeaponSelectScreen implements Screen {
     this.setPicks(p, cur.length < slots ? [...cur, i] : [...cur.slice(1), i]);
   }
 
-  /** Can the player confirm? With two slots only once both weapons are chosen. */
+  /** Can the player confirm? One weapon is enough – the other slots are there to be used, not filled. */
   private canReady(p: Player): boolean {
-    return this.picks(p).length >= this.slots(p);
+    return this.picks(p).length >= 1;
   }
 
   // ------------------------------------------------------------ player panels
@@ -164,7 +164,7 @@ export class WeaponSelectScreen implements Screen {
       const q = (s: string) => panel.el.querySelector(s) as HTMLElement;
       const two = slots > 1;
       panel.el.classList.toggle('two', two);
-      q('.cs-car').textContent = two ? `${slots} FIRE 2 WEAPONS` : this.step.name(sel[0]);
+      q('.cs-car').textContent = two ? `${sel.length} OF ${slots} FIRE 2 WEAPONS` : this.step.name(sel[0]);
       // On the junk cars you can see what sits in the left and in the right half of the FIRE 2 button,
       // and the whole catalogue with the cursor below it – so the choice reads at a glance.
       q('.ws-slots').hidden = !two;
@@ -194,10 +194,9 @@ export class WeaponSelectScreen implements Screen {
         }
       }
       panel.el.classList.toggle('ready', p.ready);
-      const need = slots - sel.length;
       q('.cs-status').textContent = p.ready ? '✔ CONFIRMED'
-        : !this.app.local(p) ? (need > 0 ? `pick ${need} more · on the phone` : 'picking on the phone…')
-          : two ? '←/→ cursor · SPACE adds / removes · ENTER confirm'
+        : !this.app.local(p) ? 'picking on the phone…'
+          : two ? `←/→ cursor · SPACE adds / removes · ENTER confirm (${sel.length} of ${slots}, fewer is fine)`
             : '←/→ pick · ENTER confirm';
     });
     const all = this.allReady();
@@ -208,7 +207,7 @@ export class WeaponSelectScreen implements Screen {
     const btn = this.kind === 'gun' ? 'FIRE 1' : 'FIRE 2';
     const most = Math.max(1, ...players.map((p) => this.slots(p)));
     const words = ['', 'ONE', 'TWO', 'THREE', 'FOUR'][most] ?? String(most);
-    $('ws-title').textContent = most > 1 ? `PICK ${words} WEAPONS · FIRE 2` : this.step.title;
+    $('ws-title').textContent = most > 1 ? `PICK UP TO ${words} WEAPONS · FIRE 2` : this.step.title;
     $('ws-hint').textContent = all
       ? 'EVERYONE CONFIRMED!'
       : `CONFIRM YOUR WEAPON (THE ${btn} BUTTON) · WAITING FOR: ${waiting.join(', ')}`;
@@ -219,19 +218,19 @@ export class WeaponSelectScreen implements Screen {
     return players.length > 0 && players.every((p) => p.ready);
   }
 
-  /** With two slots the second weapon has to be filled in on entry, so the player is not left with nothing. */
+  /**
+   * On entry: only what the player has actually picked stays, trimmed to the slots they have.
+   *
+   * Nothing is filled in for them. The extra slots are an offer, not a quota – pick one weapon and you
+   * race with one, and then the HUD shows one counter and not four. The only thing guaranteed is that
+   * the first slot is never empty, because a car with no FIRE 2 at all would have a dead button.
+   */
   private fillSlots(p: Player) {
     if (this.kind !== 'sec') return;
     const slots = this.slots(p);
-    // whatever is already picked stays; the empty slots are filled with the next weapons in the
-    // catalogue, each one different, so nobody ever drops into a race with an empty slot
     const list: number[] = [];
     for (const i of this.picks(p)) if (list.length < slots && !list.includes(i)) list.push(i);
     if (!list.length) list.push(p.secIdx >= 0 ? p.secIdx : 0);
-    for (let step = 1; list.length < slots && step <= SECONDARIES.length; step++) {
-      const i = (list[0] + step) % SECONDARIES.length;
-      if (!list.includes(i)) list.push(i);
-    }
     this.setPicks(p, list);
   }
 
